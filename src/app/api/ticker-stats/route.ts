@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { getCampaignMetrics, gaqlQuery, resolvePipeboardToken } from '@/lib/pipeboard-google';
 import { fetchAccountCurrency } from '@/lib/meta-api';
+import { getRedis } from '@/lib/redis';
+import { readTickerCache, tickerCacheKey, tickerUtcDay, writeTickerCache } from '@/lib/ticker-stats-cache';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
@@ -79,6 +81,14 @@ export async function GET(request: NextRequest) {
   if (!profile || !['admin', 'founder', 'strategist'].includes(profile.role)) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
+
+  const key = tickerCacheKey({
+    role: profile.role,
+    brandId: profile.brand_id,
+    utcDay: tickerUtcDay(new Date()),
+  });
+  const cached = await readTickerCache(getRedis(), key);
+  if (cached) return NextResponse.json(cached);
 
   // Fetch brands (founders see only their brand)
   // Active brands only — archived_at IS NULL (never hardcode brand slugs like MTE).
@@ -190,8 +200,10 @@ export async function GET(request: NextRequest) {
   const directResults = await Promise.all(directTasks);
   const results = directResults.filter((r): r is TickerRow => r !== null);
 
-  return NextResponse.json({
+  const body = {
     rows: results,
     as_of: new Date().toISOString(),
-  });
+  };
+  await writeTickerCache(getRedis(), key, body);
+  return NextResponse.json(body);
 }
