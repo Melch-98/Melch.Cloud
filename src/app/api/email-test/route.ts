@@ -118,7 +118,7 @@ function buildSampleTemplate(name: TemplateName, callerName: string): EmailTempl
           brandName: 'Nimi Skincare',
           brandId: 'sample-brand-id',
           source: 'shopify',
-          errorMessage: 'Sample error — rate limited by Shopify Admin API (429).',
+          errorMessage: 'Sample error — the upstream request was rate limited (429).',
           occurredAt: new Date().toISOString(),
           context: {
             'Since Date': '2026-04-01',

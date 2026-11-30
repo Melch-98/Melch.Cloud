@@ -171,7 +171,7 @@ export const GENERIC_LANDING_OPTIONS: ProductChoice[] = [
   { product_key: 'none', product_label: 'No landing page', product_kind: 'none' },
 ];
 
-export const NO_PRODUCTS_SYNCED_NOTE = 'No products synced for this brand yet';
+export const NO_PRODUCTS_SYNCED_NOTE = 'Type a product name, or pick Homepage, Shop All, or No landing page.';
 
 export type ShopifyProductRow = {
   title?: string | null;

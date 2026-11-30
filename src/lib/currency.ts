@@ -1,11 +1,12 @@
 /**
  * Shared reporting-currency + FX helpers.
  *
- * Model: one reporting currency per brand = Shopify/store settlement currency.
+ * Model: one reporting currency per brand. Callers pass Meta and Google account
+ * currencies. A shop override is optional and unused by the current pages.
  * Meta/Google spend in a different native currency is converted into reporting
- * before MER / aMER / CM (and before persistence into daily_pnl when syncing).
+ * before MER / aMER / CM.
  *
- * FX source: open.er-api.com USD pivot (same as BFCM / Geo). rates[cur] =
+ * FX source: open.er-api.com USD pivot. rates[cur] =
  * units of `cur` per 1 USD. value_reporting = value_native * rates[reporting] / rates[native].
  */
 
@@ -69,7 +70,7 @@ export function toReportingCurrency(
   return amount * (rBase / rNative);
 }
 
-/** Alias used by geo/BFCM naming. */
+/** Alias used by geo naming. */
 export const toBase = toReportingCurrency;
 
 export interface ReportingCurrencySources {

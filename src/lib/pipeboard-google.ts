@@ -1,8 +1,7 @@
 // ─── Pipeboard Google MCP — direct Google Ads reporting (post-Windsor) ───
 // Windsor.ai was cancelled Aug 2026. This is the replacement: a plain HTTP
 // JSON-RPC endpoint that hits the Google Ads API directly by customer_id.
-// It covers every brand (including Mintier, which has no shopify_store_domain),
-// unlike Triple Whale's ads_table which is keyed off the Shopify domain.
+// It covers every brand by Google Ads customer id.
 //
 // Endpoint + token: https://google-ads.mcp.pipeboard.co/?token=<PIPEBOARD_API_TOKEN>
 // Tool list: 62 tools incl. get_google_ads_campaign_metrics, get_google_ads_campaigns,
@@ -154,7 +153,7 @@ export async function fetchGoogleAdsCustomer(
   }
 }
 
-// Account currency for FX into brand reporting currency (Shopify settlement).
+// Account currency for FX into the brand reporting currency.
 export async function fetchGoogleAdsCurrency(
   token: string,
   customerId: string | null | undefined

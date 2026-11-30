@@ -106,8 +106,8 @@ function parseShopInfo(shopInfo: unknown): Record<string, unknown> | null {
 }
 
 /**
- * Hosts the brand actually owns: website_url, shopify_store_domain,
- * shopify_stores.shop_domain, and shop.json domain / myshopify_domain.
+ * Hosts the brand owns. The live sync passes website_url. Extra hosts are
+ * accepted when a caller already has them.
  */
 export function hostsFromBrandConfig(input: {
   websiteUrl?: string | null;
@@ -250,8 +250,8 @@ export function mapNormalized(
 }
 
 /**
- * A /products/<handle> URL is this brand's product when that handle is in its
- * Shopify catalog, including when the host is another site the brand sells on.
+ * A /products/<handle> URL is this brand's product when that handle is in the
+ * supplied product list, including when the host is another site the brand sells on.
  * Same-domain URLs, including unknown handles, stay on mapNormalized.
  */
 function catalogProductOnOtherHost(

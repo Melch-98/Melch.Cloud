@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import { currencyFromShopInfo, resolveReportingCurrency } from '@/lib/currency';
 import { resolvePipeboardToken } from '@/lib/pipeboard-google';
-import { loadWebhookStatuses } from '@/lib/shopify/webhook-status';
 
 export const dynamic = 'force-dynamic';
 
@@ -59,7 +57,7 @@ export async function GET(request: NextRequest) {
   let brandQuery = supabase
     .from('brands')
     .select(
-      'id, name, website_url, meta_ad_account_id, google_ads_customer_id, shopify_store_domain, shopify_client_id, shopify_client_secret, dropbox_folder_path'
+      'id, name, website_url, meta_ad_account_id, google_ads_customer_id, dropbox_folder_path'
     )
     .is('archived_at', null)
     .order('name');
@@ -72,37 +70,6 @@ export async function GET(request: NextRequest) {
   }
   if (!brands || brands.length === 0) {
     return NextResponse.json({ brands: [] as BrandHealth[], checked_at: new Date().toISOString() });
-  }
-
-  const brandIds = brands.map((b) => b.id);
-  const webhookStatusByBrand = await loadWebhookStatuses(supabase);
-
-  // Shopify OAuth installs (no tokens returned)
-  const { data: stores } = await supabase
-    .from('shopify_stores')
-    .select('brand_id, shop_domain, uninstalled_at, shop_info, registered_webhooks, access_token')
-    .in('brand_id', brandIds);
-
-  const storesByBrand = new Map<string, any[]>();
-  for (const s of stores || []) {
-    if (!s.brand_id) continue;
-    const list = storesByBrand.get(s.brand_id) || [];
-    list.push(s);
-    storesByBrand.set(s.brand_id, list);
-  }
-
-  // Latest daily_pnl sync per brand
-  const lastSyncByBrand = new Map<string, string>();
-  for (const id of brandIds) {
-    const { data: row } = await supabase
-      .from('daily_pnl')
-      .select('synced_at')
-      .eq('brand_id', id)
-      .not('synced_at', 'is', null)
-      .order('synced_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (row?.synced_at) lastSyncByBrand.set(id, row.synced_at);
   }
 
   // Dropbox app connection (global)
@@ -132,118 +99,6 @@ export async function GET(request: NextRequest) {
 
   const results: BrandHealth[] = brands.map((brand) => {
     const chips: HealthChip[] = [];
-
-    // Shopify
-    const brandStores = (storesByBrand.get(brand.id) || []).filter(
-      (s) => !s.uninstalled_at && s.access_token && s.access_token !== 'gadget-managed'
-    );
-    const hasOauth = brandStores.length > 0;
-    const hasCustom =
-      !!(brand.shopify_client_id && brand.shopify_client_secret) ||
-      !!brand.shopify_store_domain;
-    if (hasOauth) {
-      chips.push({
-        key: 'shopify',
-        label: 'Shopify',
-        status: 'green',
-        detail: `OAuth connected (${brandStores[0].shop_domain || 'store'})`,
-      });
-    } else if (brand.shopify_client_id && brand.shopify_client_secret) {
-      chips.push({
-        key: 'shopify',
-        label: 'Shopify',
-        status: 'yellow',
-        detail: 'Custom-app credentials set (no OAuth install)',
-      });
-    } else if (brand.shopify_store_domain) {
-      chips.push({
-        key: 'shopify',
-        label: 'Shopify',
-        status: 'yellow',
-        detail: `Domain set (${brand.shopify_store_domain}) — missing OAuth/creds`,
-      });
-    } else {
-      chips.push({
-        key: 'shopify',
-        label: 'Shopify',
-        status: 'red',
-        detail: 'Not connected',
-      });
-    }
-
-    const webhookStatus = webhookStatusByBrand.get(brand.id);
-    const hasCustomCreds = !!(brand.shopify_client_id && brand.shopify_client_secret);
-    if (!hasOauth && !hasCustomCreds && brand.shopify_store_domain) {
-      chips.push({
-        key: 'shopify_webhooks',
-        label: 'Webhooks',
-        status: 'yellow',
-        detail:
-          'No Shopify app token — orders sync from Triple Whale. Shopify webhooks cannot be registered.',
-      });
-    } else if (webhookStatus?.missing_scope) {
-      chips.push({
-        key: 'shopify_webhooks',
-        label: 'Webhooks',
-        status: 'red',
-        detail: `Missing ${webhookStatus.missing_scope} scope — order webhooks were not registered`,
-      });
-    } else if (webhookStatus?.ok) {
-      const when = webhookStatus.updated_at
-        ? `${webhookStatus.updated_at.replace('T', ' ').slice(0, 16)}Z`
-        : '';
-      chips.push({
-        key: 'shopify_webhooks',
-        label: 'Webhooks',
-        status: 'green',
-        detail: `orders/create, orders/updated, orders/cancelled${when ? ` · ${when}` : ''}`,
-      });
-    } else if (webhookStatus) {
-      const missing = (webhookStatus.topics || [])
-        .filter((topic) => topic.status !== 'already_registered' && topic.status !== 'created')
-        .map((topic) => topic.topic);
-      chips.push({
-        key: 'shopify_webhooks',
-        label: 'Webhooks',
-        status: 'yellow',
-        detail: missing.length
-          ? `Not registered: ${missing.join(', ')}`
-          : 'Order webhooks incomplete',
-      });
-    } else if (hasOauth) {
-      const wanted = ['orders/create', 'orders/updated', 'orders/cancelled'];
-      const recorded = brandStores.flatMap((store) =>
-        Array.isArray(store.registered_webhooks) ? store.registered_webhooks : []
-      );
-      const present = wanted.filter((topic) =>
-        recorded.some((row: { topic?: string; id?: number | null }) => row?.topic === topic && row.id)
-      );
-      chips.push(
-        present.length === wanted.length
-          ? {
-              key: 'shopify_webhooks',
-              label: 'Webhooks',
-              status: 'green',
-              detail: 'Registered by the Melch.Cloud app install',
-            }
-          : {
-              key: 'shopify_webhooks',
-              label: 'Webhooks',
-              status: 'yellow',
-              detail:
-                present.length === 0
-                  ? 'Melch.Cloud app installed — order webhook registration was not recorded'
-                  : `Install is missing ${wanted.filter((topic) => !present.includes(topic)).join(', ')}`,
-            }
-      );
-    } else if (hasCustomCreds) {
-      chips.push({
-        key: 'shopify_webhooks',
-        label: 'Webhooks',
-        status: 'yellow',
-        detail: 'Custom app connected — order webhooks not registered yet',
-      });
-    }
 
     // Meta
     if (!brand.meta_ad_account_id) {
@@ -329,101 +184,6 @@ export async function GET(request: NextRequest) {
         status: 'green',
         detail: `Connected · ${brand.dropbox_folder_path}`,
       });
-    }
-
-    // Triple Whale (optional): used when shopify_store_domain is the TW shopId
-    // and the brand has no direct Shopify connection (OAuth or custom-app creds).
-    // Do not treat website_url / domain-alone as "healthy TW".
-    const hasShopifyCreds = !!(brand.shopify_client_id && brand.shopify_client_secret);
-    const twConfigured = !!brand.shopify_store_domain && !hasOauth && !hasShopifyCreds;
-    const twApiKeyConfigured = !!process.env.TRIPLEWHALE_API_KEY;
-    if (!twConfigured) {
-      chips.push({
-        key: 'triple_whale',
-        label: 'Triple Whale',
-        status: 'gray',
-        detail: 'N/A — not configured (no TW shopId without Shopify path)',
-      });
-    } else if (!twApiKeyConfigured) {
-      chips.push({
-        key: 'triple_whale',
-        label: 'Triple Whale',
-        status: 'yellow',
-        detail: `shopId set (${brand.shopify_store_domain}) — TRIPLEWHALE_API_KEY missing`,
-      });
-    } else {
-      chips.push({
-        key: 'triple_whale',
-        label: 'Triple Whale',
-        status: 'green',
-        detail: `Configured · shopId ${brand.shopify_store_domain}`,
-      });
-    }
-
-    // Currency
-    const shopInfo =
-      brandStores.find((s) => s.shop_info)?.shop_info ||
-      (storesByBrand.get(brand.id) || []).find((s) => s.shop_info)?.shop_info;
-    const shopCurrency = currencyFromShopInfo(shopInfo);
-    const reporting = resolveReportingCurrency({ shopCurrency });
-    if (reporting.source === 'shop') {
-      chips.push({
-        key: 'currency',
-        label: 'Currency',
-        status: 'green',
-        detail: `${reporting.code} (Shopify settlement)`,
-      });
-    } else if (reporting.source === 'default_usd' && !hasOauth && !hasCustom) {
-      chips.push({
-        key: 'currency',
-        label: 'Currency',
-        status: 'red',
-        detail: 'Unknown — no Shopify source',
-      });
-    } else {
-      chips.push({
-        key: 'currency',
-        label: 'Currency',
-        status: 'yellow',
-        detail: `${reporting.code} (${reporting.source})`,
-      });
-    }
-
-    // Last sync
-    const syncedAt = lastSyncByBrand.get(brand.id);
-    if (!syncedAt) {
-      chips.push({
-        key: 'last_sync',
-        label: 'Last sync',
-        status: 'red',
-        detail: 'No daily_pnl sync yet',
-      });
-    } else {
-      const ageMs = Date.now() - new Date(syncedAt).getTime();
-      const ageHours = ageMs / (1000 * 60 * 60);
-      const when = new Date(syncedAt).toISOString().replace('T', ' ').slice(0, 16) + 'Z';
-      if (ageHours <= 36) {
-        chips.push({
-          key: 'last_sync',
-          label: 'Last sync',
-          status: 'green',
-          detail: when,
-        });
-      } else if (ageHours <= 24 * 7) {
-        chips.push({
-          key: 'last_sync',
-          label: 'Last sync',
-          status: 'yellow',
-          detail: when,
-        });
-      } else {
-        chips.push({
-          key: 'last_sync',
-          label: 'Last sync',
-          status: 'red',
-          detail: when,
-        });
-      }
     }
 
     return { brandId: brand.id, brandName: brand.name, chips };

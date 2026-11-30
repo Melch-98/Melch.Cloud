@@ -11,8 +11,6 @@ import {
   FolderOpen,
   Users,
   BarChart3,
-  ShoppingBag,
-  Globe,
   Plus,
   ArrowLeft,
   Archive,
@@ -33,7 +31,6 @@ interface Brand {
   website_url: string | null;
   meta_ad_account_id: string | null;
   google_ads_customer_id: string | null;
-  shopify_store_domain: string | null;
   gross_margin_pct: number | null;
   dropbox_folder_path: string | null;
   archived_at: string | null;
@@ -142,7 +139,6 @@ export default function OnboardPage() {
   /* Integration form */
   const [metaAdAccountId, setMetaAdAccountId] = useState('');
   const [googleAdsCustomerId, setGoogleAdsCustomerId] = useState('');
-  const [shopifyDomain, setShopifyDomain] = useState('');
 
   /* Dropbox */
   const [dropboxPath, setDropboxPath] = useState('');
@@ -276,7 +272,6 @@ export default function OnboardPage() {
         brand_id: createdBrandId,
         meta_ad_account_id: metaAdAccountId || null,
         google_ads_customer_id: googleAdsCustomerId || null,
-        shopify_store_domain: shopifyDomain || null,
       }),
     });
 
@@ -286,7 +281,7 @@ export default function OnboardPage() {
     }
     setSaving(false);
     setStep('dropbox');
-  }, [createdBrandId, metaAdAccountId, googleAdsCustomerId, shopifyDomain]);
+  }, [createdBrandId, metaAdAccountId, googleAdsCustomerId]);
 
   const handleSaveDropbox = useCallback(async () => {
     if (!createdBrandId) return;
@@ -465,7 +460,7 @@ export default function OnboardPage() {
 
   const completionChecks = {
     brand: !!createdBrandId,
-    integrations: !!(metaAdAccountId || googleAdsCustomerId || shopifyDomain),
+    integrations: !!(metaAdAccountId || googleAdsCustomerId),
     dropbox: !!dropboxPath,
     users: newUsers.some((u) => u.email.trim()),
     review: false,
@@ -516,7 +511,6 @@ export default function OnboardPage() {
                     {[
                       b.meta_ad_account_id && 'Meta',
                       b.google_ads_customer_id && 'Google',
-                      b.shopify_store_domain && 'Shopify',
                       b.dropbox_folder_path && 'Dropbox',
                     ]
                       .filter(Boolean)
@@ -776,16 +770,6 @@ export default function OnboardPage() {
               />
             </div>
 
-            <div style={{ marginBottom: 24 }}>
-              <label style={labelStyle}>Shopify Store Domain</label>
-              <input
-                value={shopifyDomain}
-                onChange={(e) => setShopifyDomain(e.target.value)}
-                placeholder="store-name.myshopify.com"
-                style={inputStyle}
-              />
-            </div>
-
             <div style={{ display: 'flex', gap: 12 }}>
               <button onClick={() => setStep('brand')} style={btnSecondary}>Back</button>
               <button onClick={handleSaveIntegrations} disabled={saving} style={btnPrimary}>
@@ -925,11 +909,11 @@ export default function OnboardPage() {
               <ReviewRow
                 label="Ad Accounts"
                 value={
-                  [metaAdAccountId && 'Meta', googleAdsCustomerId && 'Google Ads', shopifyDomain && 'Shopify']
+                  [metaAdAccountId && 'Meta', googleAdsCustomerId && 'Google Ads']
                     .filter(Boolean)
                     .join(', ') || 'None configured'
                 }
-                done={!!(metaAdAccountId || googleAdsCustomerId || shopifyDomain)}
+                done={!!(metaAdAccountId || googleAdsCustomerId)}
                 onEdit={() => setStep('integrations')}
               />
               <ReviewRow

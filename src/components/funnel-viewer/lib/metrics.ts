@@ -30,7 +30,7 @@
  * Metric catalog for the space: the axis and bin pickers, the hover card and
  * the detail drawer. Trimmed from Atelier's Creative Analysis catalog to the
  * metrics the backend returns (SPEC.md Ad) plus the ratios lib/adModel
- * derives from them. No AI, Triple Whale or custom metrics.
+ * derives from them. No AI or custom metrics.
  */
 
 export type MetricFormat = 'dollar' | 'number' | 'percent' | 'decimal' | 'text'

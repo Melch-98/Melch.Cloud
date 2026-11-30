@@ -77,7 +77,6 @@ export async function POST(request: NextRequest) {
     const { brandId, field, value } = body;
     const allowedFields = [
       'google_ads_customer_id', 'meta_ad_account_id', 'website_url',
-      'shopify_store_domain', 'shopify_client_id', 'shopify_client_secret',
       'gross_margin_pct',
       'target_roas', 'roas_floor', 'nc_share_pct',
       'ltv_3m_mult', 'ltv_6m_mult', 'ltv_12m_mult',
@@ -101,7 +100,6 @@ export async function POST(request: NextRequest) {
     const { brandName, fields } = body; // fields: { key: value }
     const allowedFields = [
       'google_ads_customer_id', 'meta_ad_account_id', 'website_url',
-      'shopify_store_domain', 'shopify_client_id', 'shopify_client_secret',
       'gross_margin_pct', 'name', 'slug',
       'target_roas', 'roas_floor', 'nc_share_pct',
       'ltv_3m_mult', 'ltv_6m_mult', 'ltv_12m_mult',
@@ -120,15 +118,6 @@ export async function POST(request: NextRequest) {
 
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
     results.push({ action: 'set_fields', data });
-  }
-
-  if (action === 'clear_other_spend') {
-    const { brandId } = body;
-    let query = supabase.from('daily_pnl').update({ other_spend: 0 }).gt('other_spend', 0);
-    if (brandId) query = query.eq('brand_id', brandId);
-    const { data: updated, error } = await query.select('id');
-    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-    results.push({ action: 'clear_other_spend', rowsUpdated: updated?.length || 0 });
   }
 
   if (action === 'archive') {

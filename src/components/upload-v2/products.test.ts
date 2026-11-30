@@ -51,7 +51,7 @@ describe('upload-v2 product choices', () => {
       'No landing page',
     ]);
     expect(productChoicesForBrand([])).toEqual(GENERIC_LANDING_OPTIONS);
-    expect(NO_PRODUCTS_SYNCED_NOTE).toBe('No products synced for this brand yet');
+    expect(NO_PRODUCTS_SYNCED_NOTE).toBe('Type a product name, or pick Homepage, Shop All, or No landing page.');
   });
 
   it('falls back to a typed product name when nothing is synced', () => {

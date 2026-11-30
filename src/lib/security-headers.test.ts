@@ -25,22 +25,17 @@ function header(pathname: string, key: string) {
 }
 
 describe('security headers', () => {
-  it('denies framing on the login page and keeps Shopify framing on /app', () => {
+  it('denies framing on every page', () => {
     expect(header('/', 'X-Frame-Options')).toEqual(['DENY']);
     expect(header('/', 'Content-Security-Policy')).toEqual(["frame-ancestors 'none'"]);
     expect(header('/dashboard', 'X-Frame-Options')).toEqual(['DENY']);
-    expect(header('/app', 'X-Frame-Options')).toEqual([]);
-    expect(header('/app', 'Content-Security-Policy')).toEqual([
-      'frame-ancestors https://*.myshopify.com https://admin.shopify.com',
-    ]);
-    expect(header('/app/embed', 'Content-Security-Policy')).toEqual([
-      'frame-ancestors https://*.myshopify.com https://admin.shopify.com',
-    ]);
+    expect(header('/app', 'X-Frame-Options')).toEqual(['DENY']);
+    expect(header('/app', 'Content-Security-Policy')).toEqual(["frame-ancestors 'none'"]);
     expect(header('/apple', 'X-Frame-Options')).toEqual(['DENY']);
   });
 
   it('sends nosniff, a strict referrer, and HSTS, and does not send a wildcard CORS header', () => {
-    for (const pathname of ['/', '/dashboard', '/app', '/app/embed']) {
+    for (const pathname of ['/', '/dashboard', '/app']) {
       expect(header(pathname, 'X-Content-Type-Options')).toEqual(['nosniff']);
       expect(header(pathname, 'Referrer-Policy')).toEqual(['strict-origin-when-cross-origin']);
       expect(header(pathname, 'Strict-Transport-Security')).toEqual([
