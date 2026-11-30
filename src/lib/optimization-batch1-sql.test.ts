@@ -29,7 +29,11 @@ describe('optimization batch 1 SQL', () => {
 
   it('unschedules kick-pending-dropbox-syncs only inside a DO block that checks cron.job', () => {
     const code = executable(sql);
-    const blocks = [...code.matchAll(/DO\s+\$\$[\s\S]*?END\s+\$\$;/g)].map((match) => match[0]);
+    const blocks: string[] = [];
+    const blockPattern = /DO\s+\$\$[\s\S]*?END\s+\$\$;/g;
+    for (let match = blockPattern.exec(code); match; match = blockPattern.exec(code)) {
+      blocks.push(match[0]);
+    }
     const guarding = blocks.filter(
       (block) =>
         block.includes("to_regclass('cron.job')") &&
