@@ -31,6 +31,8 @@ export default defineConfig({
       'src/app/api/submissions/sync-drive/**/*.test.ts',
       'src/lib/security-headers.test.ts',
       'src/lib/security-lockdown-sql.test.ts',
+      'src/lib/optimization-batch1-sql.test.ts',
+      'src/lib/ticker-stats-cache.test.ts',
       'src/app/admin/dropbox/**/*.test.ts',
     ],
   },

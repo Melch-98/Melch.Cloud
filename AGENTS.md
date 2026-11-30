@@ -59,6 +59,8 @@ Design: dark `#0a0a0a`, text `#f5f5f8`, gold `#c8b89a` (`brand.*` in Tailwind).
 | `/releases`, `/feature-requests`, `/account` | role-gated | App releases, FR board, profile |
 | `/app` | — | Retired. Permanent redirect to `/dashboard` (`next.config.mjs`). |
 
+`/dashboard` loads `GET /api/ticker-stats` on open and every 60 seconds. The route stores `{ rows, as_of }` in Upstash Redis for 180 seconds under `ticker-stats:{role}:{all|brand:<id>}:{UTC date}`. An admin, and a non-admin with no brand_id, uses `all`. A non-admin with a brand_id uses that brand. A missing Redis client or a Redis error uses the live Meta and Google fetch. The JSON body stays `{ rows, as_of }`.
+
 **`/team` vs `/admin`:** `/team` = users & access; `/admin` = creative queue / admin tooling. Archive or restore brands via **`POST /api/admin/brand-setup`** (`action: 'archive' | 'unarchive'`) or onboard’s `archive_brand` / `restore_brand`. Soft-delete = `brands.archived_at`.
 
 ## Data essentials

@@ -10,7 +10,6 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.82.0",
     "@sentry/nextjs": "^10.47.0",
     "@supabase/ssr": "^0.10.0",
     "@supabase/supabase-js": "^2.101.1",
@@ -18,12 +17,10 @@
     "@upstash/redis": "^1.37.0",
     "@vercel/blob": "^2.3.3",
     "@vercel/speed-insights": "^2.0.0",
-    "googleapis": "^144.0.0",
     "jszip": "^3.10.1",
     "lucide-react": "^1.7.0",
     "next": "14.2.35",
     "posthog-js": "^1.364.7",
-    "posthog-node": "^5.28.11",
     "react": "^18",
     "react-dom": "^18",
     "recharts": "^3.8.1",
