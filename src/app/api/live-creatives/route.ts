@@ -25,15 +25,12 @@ export async function GET(request: NextRequest) {
   const access = liveCreativeAccess(role, userBrandId, brandId);
   if (access === 'none') return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
-  const [{ data, error }, productsResult] = await Promise.all([
-    supabase
-      .from('live_creatives')
-      .select(ROW_COLUMNS)
-      .eq('brand_id', brandId)
-      .eq('platform', 'meta')
-      .order('ad_name', { ascending: true }),
-    supabase.from('shopify_products').select('handle, title').eq('brand_id', brandId),
-  ]);
+  const { data, error } = await supabase
+    .from('live_creatives')
+    .select(ROW_COLUMNS)
+    .eq('brand_id', brandId)
+    .eq('platform', 'meta')
+    .order('ad_name', { ascending: true });
 
   if (error) {
     const missing = /live_creatives/i.test(error.message);
@@ -82,9 +79,16 @@ export async function GET(request: NextRequest) {
     };
   });
 
+  const catalog = rows
+    .filter((row: { product_kind?: string | null; product_key?: string | null }) => row.product_kind === 'product' && typeof row.product_key === 'string' && row.product_key.startsWith('product:'))
+    .map((row: { product_key: string; product_label?: string | null }) => ({
+      handle: row.product_key.slice('product:'.length),
+      title: row.product_label,
+    }));
+
   return NextResponse.json({
     rows,
-    choices: overrideChoices(productsResult.data || []),
+    choices: overrideChoices(catalog),
     access,
   });
 }

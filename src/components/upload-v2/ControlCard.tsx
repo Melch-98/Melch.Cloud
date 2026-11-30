@@ -22,7 +22,6 @@ import {
   batchFileNamePreview,
   formatBytes,
   isOverStructureCap,
-  mapProductRows,
   mediaRatioLabel,
   modeSummary,
   nameTypeForModes,
@@ -36,12 +35,10 @@ import {
   type LocalMedia,
   type ProductChoice,
   type ReplaceTarget,
-  type ShopifyProductRow,
   type UploadBrand,
   type UploadModes,
 } from '@/components/upload-v2/model';
 import { normalizeLandingPageUrl } from '@/lib/landing-page-url';
-import { createClient } from '@/lib/supabase';
 import { localToday, usageEndDateError } from '@/lib/usage-end-date';
 
 const inputClass =
@@ -242,35 +239,7 @@ function ProductField({
   }, [creativeId, productLabel]);
 
   useEffect(() => {
-    if (!brandId) {
-      setLoad({ status: 'idle' });
-      return;
-    }
-    let cancelled = false;
-    setLoad({ status: 'loading' });
-    const supabase = createClient();
-    if (!supabase) {
-      setLoad({ status: 'error' });
-      return;
-    }
-    void (async () => {
-      const { data, error } = await supabase
-        .from('shopify_products')
-        .select('title, handle')
-        .eq('brand_id', brandId)
-        .eq('status', 'active')
-        .order('title');
-      if (cancelled) return;
-      if (error) {
-        setLoad({ status: 'error' });
-        return;
-      }
-      const products = mapProductRows((data ?? []) as ShopifyProductRow[]);
-      setLoad(products.length === 0 ? { status: 'empty' } : { status: 'ready', products });
-    })();
-    return () => {
-      cancelled = true;
-    };
+    setLoad(brandId ? { status: 'empty' } : { status: 'idle' });
   }, [brandId]);
 
   useEffect(() => {

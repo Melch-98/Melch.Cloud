@@ -354,38 +354,8 @@ async function fetchPosts(input: {
   return { map, truncated, failed };
 }
 
-async function hostsForBrand(supabase: any, brand: {
-  website_url?: string | null;
-  shopify_store_domain?: string | null;
-}): Promise<string[]> {
-  const hosts = new Set(hostsFromBrandConfig({
-    websiteUrl: brand.website_url,
-    shopifyStoreDomain: brand.shopify_store_domain,
-  }));
-  const { data } = await supabase
-    .from('shopify_stores')
-    .select('shop_domain, shop_info')
-    .eq('brand_id', (brand as { id?: string }).id);
-  for (const store of data || []) {
-    for (const host of hostsFromBrandConfig({
-      shopDomains: [store.shop_domain],
-      shopInfo: store.shop_info,
-    })) {
-      hosts.add(host);
-    }
-  }
-  return Array.from(hosts);
-}
-
-async function productsForBrand(supabase: any, brandId: string): Promise<Array<{ handle: string; title: string }>> {
-  const { data, error } = await supabase.from('shopify_products').select('handle, title').eq('brand_id', brandId);
-  if (error) return [];
-  return (data || [])
-    .filter((row: { handle?: string | null }) => !!row.handle)
-    .map((row: { handle: string; title?: string | null }) => ({
-      handle: row.handle,
-      title: row.title || '',
-    }));
+function hostsForBrand(brand: { website_url?: string | null }): string[] {
+  return hostsFromBrandConfig({ websiteUrl: brand.website_url });
 }
 
 async function existingByKey(
@@ -443,7 +413,7 @@ export async function syncLiveCreatives(input: {
 
   let brandQuery = input.supabase
     .from('brands')
-    .select('id, name, website_url, shopify_store_domain, meta_ad_account_id')
+    .select('id, name, website_url, meta_ad_account_id')
     .is('archived_at', null)
     .not('meta_ad_account_id', 'is', null)
     .order('name');
@@ -490,7 +460,6 @@ async function syncBrand(input: {
     id: string;
     name?: string | null;
     website_url?: string | null;
-    shopify_store_domain?: string | null;
   };
   account: string;
   token: string;
@@ -549,8 +518,8 @@ async function syncBrand(input: {
   if (posts.truncated) base.truncated = true;
   base.postFetchFailed = posts.failed;
 
-  const hosts = await hostsForBrand(input.supabase, input.brand);
-  const products = await productsForBrand(input.supabase, input.brand.id);
+  const hosts = hostsForBrand(input.brand);
+  const products: Array<{ handle: string; title: string }> = [];
   const nowIso = input.now.toISOString();
   const drafts = ads.flatMap((ad) => {
     const adId = String(ad?.id || '');

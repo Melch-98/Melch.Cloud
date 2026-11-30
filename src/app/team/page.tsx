@@ -15,7 +15,6 @@ import {
   X,
   UserPlus,
   Settings2,
-  Globe,
   Copy,
   Eye,
   EyeOff,
@@ -54,9 +53,6 @@ interface Brand {
   website_url: string | null;
   meta_ad_account_id: string | null;
   google_ads_customer_id: string | null;
-  shopify_store_domain: string | null;
-  shopify_client_id: string | null;
-  shopify_client_secret: string | null;
   gross_margin_pct: number | null;
   // Financial settings
   target_roas: number | null;
@@ -372,13 +368,7 @@ function TeamCard({
   const [adAccountValue, setAdAccountValue] = useState(brand.meta_ad_account_id || '');
   const [googleAdsValue, setGoogleAdsValue] = useState(brand.google_ads_customer_id || '');
   const [websiteValue, setWebsiteValue] = useState(brand.website_url || '');
-  const [shopifyDomain, setShopifyDomain] = useState(brand.shopify_store_domain || '');
-  const [shopifyClientId, setShopifyClientId] = useState(brand.shopify_client_id || '');
-  const [shopifyClientSecret, setShopifyClientSecret] = useState(brand.shopify_client_secret || '');
-  const [shopifyMargin, setShopifyMargin] = useState(String(brand.gross_margin_pct ?? '62'));
-  const [showShopifySecret, setShowShopifySecret] = useState(false);
-  const [twSyncing, setTwSyncing] = useState(false);
-  const [twSyncResult, setTwSyncResult] = useState<string | null>(null);
+  const [grossMargin, setGrossMargin] = useState(String(brand.gross_margin_pct ?? '62'));
   // Financial settings state
   const [targetRoas, setTargetRoas] = useState(String(brand.target_roas ?? '1.5'));
   const [roasFloor, setRoasFloor] = useState(String(brand.roas_floor ?? '1.5'));
@@ -469,36 +459,6 @@ function TeamCard({
     (u) => !u.brand_id && u.role !== 'admin'
   );
 
-  const triggerTripleWhaleSync = async (brandId: string) => {
-    setTwSyncing(true);
-    setTwSyncResult(null);
-    try {
-      const supabase = createClient();
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) { setTwSyncResult('Not authenticated'); setTwSyncing(false); return; }
-
-      const res = await fetch('/api/triplewhale-sync', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${session.access_token}`,
-        },
-        body: JSON.stringify({ brandId }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        setTwSyncResult(`Error: ${data.details || data.error || 'Sync failed'}`);
-      } else {
-        setTwSyncResult(`Synced ${data.daysUpserted} days (${data.dateRange.start} to ${data.dateRange.end})`);
-      }
-    } catch {
-      setTwSyncResult('Error: Something went wrong');
-    } finally {
-      setTwSyncing(false);
-    }
-  };
-
   return (
     <div
       className="rounded-xl overflow-hidden"
@@ -554,18 +514,6 @@ function TeamCard({
             Google
           </span>
         )}
-        {brand.shopify_store_domain && (
-          <span
-            className="text-[10px] font-medium px-2 py-0.5 rounded hidden sm:inline"
-            style={{
-              backgroundColor: 'rgba(150,191,72,0.1)',
-              color: '#96BF48',
-            }}
-          >
-            Shopify
-          </span>
-        )}
-
         {/* Settings gear */}
         <button
           onClick={(e) => {
@@ -732,160 +680,6 @@ function TeamCard({
             </div>
           </div>
 
-          {/* Shopify section */}
-          <div className="pt-3 mt-3" style={{ borderTop: '1px solid rgba(255,255,255,0.04)' }}>
-            <p className="text-[10px] text-gray-500 font-bold uppercase tracking-wider mb-2.5" style={{ color: '#96BF48' }}>
-              Shopify Connection
-            </p>
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-              <div>
-                <label className="text-[10px] text-gray-500 font-medium block mb-1.5 uppercase tracking-wider">
-                  Store Domain
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={shopifyDomain}
-                    onChange={(e) => setShopifyDomain(e.target.value)}
-                    placeholder="mystore.myshopify.com"
-                    className="flex-1 px-3 py-1.5 rounded-lg text-xs outline-none"
-                    style={{
-                      backgroundColor: 'rgba(255,255,255,0.04)',
-                      border: '1px solid rgba(255,255,255,0.08)',
-                      color: '#F5F5F8',
-                    }}
-                  />
-                  <button
-                    onClick={() => onUpdateBrand(brand.id, 'shopify_store_domain', shopifyDomain)}
-                    className="px-2 py-1 rounded-lg"
-                    style={{ backgroundColor: 'rgba(150,191,72,0.15)', color: '#96BF48' }}
-                  >
-                    <Check size={12} />
-                  </button>
-                </div>
-              </div>
-              <div>
-                <label className="text-[10px] text-gray-500 font-medium block mb-1.5 uppercase tracking-wider">
-                  Client ID
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={shopifyClientId}
-                    onChange={(e) => setShopifyClientId(e.target.value)}
-                    placeholder="Enter a new client id to replace the saved one"
-                    className="flex-1 px-3 py-1.5 rounded-lg text-xs outline-none"
-                    style={{
-                      backgroundColor: 'rgba(255,255,255,0.04)',
-                      border: '1px solid rgba(255,255,255,0.08)',
-                      color: '#F5F5F8',
-                    }}
-                  />
-                  <button
-                    onClick={() => {
-                      const next = shopifyClientId.trim();
-                      if (!next) return;
-                      onUpdateBrand(brand.id, 'shopify_client_id', next);
-                    }}
-                    className="px-2 py-1 rounded-lg"
-                    style={{ backgroundColor: 'rgba(150,191,72,0.15)', color: '#96BF48' }}
-                  >
-                    <Check size={12} />
-                  </button>
-                </div>
-              </div>
-              <div>
-                <label className="text-[10px] text-gray-500 font-medium block mb-1.5 uppercase tracking-wider">
-                  Client Secret
-                </label>
-                <div className="flex gap-2">
-                  <div className="relative flex-1">
-                    <input
-                      type={showShopifySecret ? 'text' : 'password'}
-                      value={shopifyClientSecret}
-                      onChange={(e) => setShopifyClientSecret(e.target.value)}
-                      placeholder="Enter a new client secret to replace the saved one"
-                      className="w-full px-3 py-1.5 rounded-lg text-xs outline-none pr-8"
-                      style={{
-                        backgroundColor: 'rgba(255,255,255,0.04)',
-                        border: '1px solid rgba(255,255,255,0.08)',
-                        color: '#F5F5F8',
-                      }}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowShopifySecret(!showShopifySecret)}
-                      className="absolute right-2 top-1/2 -translate-y-1/2"
-                      style={{ color: '#555' }}
-                    >
-                      {showShopifySecret ? <EyeOff size={12} /> : <Eye size={12} />}
-                    </button>
-                  </div>
-                  <button
-                    onClick={() => {
-                      const next = shopifyClientSecret.trim();
-                      if (!next) return;
-                      onUpdateBrand(brand.id, 'shopify_client_secret', next);
-                    }}
-                    className="px-2 py-1 rounded-lg"
-                    style={{ backgroundColor: 'rgba(150,191,72,0.15)', color: '#96BF48' }}
-                  >
-                    <Check size={12} />
-                  </button>
-                </div>
-              </div>
-              <div>
-                <label className="text-[10px] text-gray-500 font-medium block mb-1.5 uppercase tracking-wider">
-                  Gross Margin %
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    type="number"
-                    min="0"
-                    max="100"
-                    value={shopifyMargin}
-                    onChange={(e) => setShopifyMargin(e.target.value)}
-                    placeholder="62"
-                    className="flex-1 px-3 py-1.5 rounded-lg text-xs outline-none"
-                    style={{
-                      backgroundColor: 'rgba(255,255,255,0.04)',
-                      border: '1px solid rgba(255,255,255,0.08)',
-                      color: '#F5F5F8',
-                    }}
-                  />
-                  <button
-                    onClick={() => onUpdateBrand(brand.id, 'gross_margin_pct', shopifyMargin)}
-                    className="px-2 py-1 rounded-lg"
-                    style={{ backgroundColor: 'rgba(150,191,72,0.15)', color: '#96BF48' }}
-                  >
-                    <Check size={12} />
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Triple Whale Sync */}
-            <div className="mt-3 flex items-center gap-3">
-              <button
-                onClick={() => triggerTripleWhaleSync(brand.id)}
-                disabled={!brand.shopify_store_domain || twSyncing}
-                className="px-3 py-1.5 rounded-lg text-xs font-medium transition-all disabled:opacity-50"
-                style={{
-                  backgroundColor: 'rgba(147,51,234,0.15)',
-                  color: '#A855F7',
-                  border: '1px solid rgba(147,51,234,0.2)',
-                }}
-              >
-                {twSyncing ? 'Syncing...' : 'Sync from Triple Whale'}
-              </button>
-              {twSyncResult && (
-                <span className={`text-[11px] ${twSyncResult.startsWith('Error') ? 'text-red-400' : 'text-green-400'}`}>
-                  {twSyncResult}
-                </span>
-              )}
-            </div>
-          </div>
-
           {/* Trybe */}
           <div className="pt-3 mt-3" style={{ borderTop: '1px solid rgba(255,255,255,0.04)' }}>
             <div className="flex items-center gap-2 mb-2.5">
@@ -962,7 +756,7 @@ function TeamCard({
             </p>
             <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
               {[
-                { label: 'Gross Margin %', value: shopifyMargin, set: setShopifyMargin, field: 'gross_margin_pct', color: '#C8B89A' },
+                { label: 'Gross Margin %', value: grossMargin, set: setGrossMargin, field: 'gross_margin_pct', color: '#C8B89A' },
                 { label: 'Processing Fee %', value: processingPct, set: setProcessingPct, field: 'payment_processing_pct', color: '#C8B89A' },
                 { label: 'Returns Rate %', value: returnsPct, set: setReturnsPct, field: 'returns_rate_pct', color: '#C8B89A' },
               ].map(({ label, value, set, field, color }) => (
@@ -1644,157 +1438,6 @@ function InviteMemberModal({
 
 /* ─── Main Page ──────────────────────────────────────────────── */
 
-function OrderBackfillPanel({ brands }: { brands: Brand[] }) {
-  const supabase = createClient();
-  const year = new Date().getUTCFullYear() - 1;
-  const [brandId, setBrandId] = useState(brands[0]?.id || '');
-  const [startDate, setStartDate] = useState(`${year}-11-15`);
-  const [endDate, setEndDate] = useState(`${year}-12-05`);
-  const [running, setRunning] = useState(false);
-  const [result, setResult] = useState<string | null>(null);
-  const [ok, setOk] = useState(true);
-
-  useEffect(() => {
-    if (!brandId && brands[0]) setBrandId(brands[0].id);
-  }, [brandId, brands]);
-
-  const run = async () => {
-    if (!brandId || !startDate || !endDate || endDate < startDate) {
-      setOk(false);
-      setResult('Choose a brand and a start date on or before the end date.');
-      return;
-    }
-    setRunning(true);
-    setResult(null);
-    setOk(true);
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) {
-        setOk(false);
-        setResult('Not signed in');
-        setRunning(false);
-        return;
-      }
-      const headers = {
-        Authorization: `Bearer ${session.access_token}`,
-        'Content-Type': 'application/json',
-      };
-      const body = { brand_id: brandId, start_date: startDate, end_date: endDate };
-      const lines: string[] = [];
-      let truncated = true;
-      let guard = 0;
-      while (truncated && guard < 30) {
-        const res = await fetch('/api/admin/shopify-order-backfill', {
-          method: 'POST',
-          headers,
-          body: JSON.stringify(body),
-        });
-        const last = await res.json().catch(() => ({}));
-        lines.push(
-          `Pull ${guard + 1}: ${res.status} · fetched ${last.fetched ?? 0} · upserted ${last.upserted ?? 0}` +
-          `${last.truncated ? ' · truncated' : ''}` +
-          `${last.warning ? ` · ${last.warning}` : ''}` +
-          `${last.error ? ` · ${last.error}` : ''}`
-        );
-        if (!res.ok && !last.truncated) {
-          setOk(false);
-          setResult(lines.join('\n'));
-          setRunning(false);
-          return;
-        }
-        truncated = last.truncated === true;
-        guard += 1;
-      }
-      if (truncated) {
-        setOk(false);
-        setResult(`${lines.join('\n')}\nStill truncated. Run it again to continue.`);
-        setRunning(false);
-        return;
-      }
-      const rebuildRes = await fetch('/api/admin/rebuild-daily-pnl', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(body),
-      });
-      const rebuild = await rebuildRes.json().catch(() => ({}));
-      if (!rebuildRes.ok) {
-        setOk(false);
-        lines.push(`P&L rebuild failed: ${rebuild.error || rebuildRes.status}`);
-      } else {
-        lines.push(`P&L rebuilt · ${rebuild.days_written ?? 0} days · ${rebuild.orders_read ?? 0} orders`);
-      }
-      setResult(lines.join('\n'));
-    } catch (err) {
-      setOk(false);
-      setResult(err instanceof Error ? err.message : 'Backfill failed');
-    }
-    setRunning(false);
-  };
-
-  return (
-    <div
-      className="mb-6 rounded-xl p-4"
-      style={{ backgroundColor: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)' }}
-    >
-      <h2 className="text-xs font-bold uppercase tracking-wider mb-3" style={{ color: '#888' }}>
-        Backfill orders + rebuild P&L
-      </h2>
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="text-xs" style={{ color: '#777' }}>
-          Brand
-          <select
-            value={brandId}
-            onChange={(event) => setBrandId(event.target.value)}
-            className="mt-1 block rounded-lg px-2 py-1.5 text-sm"
-            style={{ backgroundColor: '#0A0A0A', color: '#F5F5F8', border: '1px solid rgba(255,255,255,0.08)' }}
-          >
-            {brands.map((brand) => (
-              <option key={brand.id} value={brand.id}>{brand.name}</option>
-            ))}
-          </select>
-        </label>
-        <label className="text-xs" style={{ color: '#777' }}>
-          Start
-          <input
-            type="date"
-            value={startDate}
-            onChange={(event) => setStartDate(event.target.value)}
-            className="mt-1 block rounded-lg px-2 py-1.5 text-sm"
-            style={{ backgroundColor: '#0A0A0A', color: '#F5F5F8', border: '1px solid rgba(255,255,255,0.08)' }}
-          />
-        </label>
-        <label className="text-xs" style={{ color: '#777' }}>
-          End
-          <input
-            type="date"
-            value={endDate}
-            onChange={(event) => setEndDate(event.target.value)}
-            className="mt-1 block rounded-lg px-2 py-1.5 text-sm"
-            style={{ backgroundColor: '#0A0A0A', color: '#F5F5F8', border: '1px solid rgba(255,255,255,0.08)' }}
-          />
-        </label>
-        <button
-          type="button"
-          onClick={run}
-          disabled={running || !brandId}
-          className="rounded-lg px-3 py-2 text-sm font-medium"
-          style={{ backgroundColor: '#C8B89A', color: '#0A0A0A', opacity: running ? 0.6 : 1 }}
-        >
-          {running ? 'Running…' : 'Backfill orders + rebuild P&L'}
-        </button>
-      </div>
-      {result && (
-        <pre
-          className="mt-3 whitespace-pre-wrap text-xs"
-          style={{ color: ok ? '#F5F5F8' : '#fca5a5' }}
-        >
-          {result}
-        </pre>
-      )}
-    </div>
-  );
-}
-
 export default function TeamPage() {
   const router = useRouter();
   const supabase = createClient();
@@ -2271,8 +1914,6 @@ export default function TeamPage() {
             </button>
           </div>
         </div>
-
-        <OrderBackfillPanel brands={brands.filter((brand) => brand.name !== 'Test Brand')} />
 
         {resendNotice && (
           <div

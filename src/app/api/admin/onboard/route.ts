@@ -101,7 +101,7 @@ export async function POST(request: NextRequest) {
   /*  Set integrations                                                 */
   /* ---------------------------------------------------------------- */
   if (action === 'set_integrations') {
-    const { brand_id, meta_ad_account_id, google_ads_customer_id, shopify_store_domain } = body;
+    const { brand_id, meta_ad_account_id, google_ads_customer_id } = body;
     if (!brand_id) return NextResponse.json({ error: 'brand_id required' }, { status: 400 });
     const blocked = onboardActionBlock(profile, action, brand_id);
     if (blocked) return NextResponse.json({ error: blocked }, { status: 403 });
@@ -112,7 +112,6 @@ export async function POST(request: NextRequest) {
       // Strip dashes from Google Ads ID
       update.google_ads_customer_id = google_ads_customer_id?.replace(/-/g, '') || null;
     }
-    if (shopify_store_domain !== undefined) update.shopify_store_domain = shopify_store_domain;
 
     const { error } = await supabase
       .from('brands')

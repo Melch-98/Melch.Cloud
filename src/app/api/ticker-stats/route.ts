@@ -7,7 +7,6 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
 
 // Returns today's spend + ROAS per brand for Meta and Google.
-// Falls back to Triple Whale data when direct API calls fail (e.g. token permissions).
 // Used by the founder dashboard ticker.
 
 interface TickerRow {
@@ -24,7 +23,6 @@ interface BrandRow {
   name: string;
   meta_ad_account_id: string | null;
   google_ads_customer_id: string | null;
-  shopify_store_domain: string | null;
 }
 
 // ─── FX (USD pivot) ─────────────────────────────────────────────
@@ -86,7 +84,7 @@ export async function GET(request: NextRequest) {
   // Active brands only — archived_at IS NULL (never hardcode brand slugs like MTE).
   let brandsQuery = supabase
     .from('brands')
-    .select('id, name, meta_ad_account_id, google_ads_customer_id, shopify_store_domain, archived_at')
+    .select('id, name, meta_ad_account_id, google_ads_customer_id, archived_at')
     .is('archived_at', null)
     .order('name');
 
@@ -112,7 +110,6 @@ export async function GET(request: NextRequest) {
     if (settings?.value) metaToken = settings.value;
   }
 
-  const twApiKey = process.env.TRIPLEWHALE_API_KEY || '';
   const pipeboardToken = await resolvePipeboardToken(process.env.PIPEBOARD_API_TOKEN, async (key) => {
     const { data: settings } = await supabase
       .from('app_settings')
@@ -121,7 +118,6 @@ export async function GET(request: NextRequest) {
       .single();
     return settings?.value || null;
   });
-  const today = new Date().toISOString().split('T')[0];
   const fxRates = await getFxRates();
 
   const fetchMeta = async (brand: BrandRow): Promise<TickerRow | null> => {
@@ -153,9 +149,7 @@ export async function GET(request: NextRequest) {
     }
   };
 
-  // Google spend via Pipeboard Google MCP (direct Google Ads API by customer_id).
-  // Windsor was cancelled; Pipeboard is the correct replacement and covers every
-  // brand including Mintier (which has no shopify_store_domain).
+  // Google spend via Pipeboard (direct Google Ads API by customer id).
   const fetchGoogle = async (brand: BrandRow): Promise<TickerRow | null> => {
     if (!brand.google_ads_customer_id || !pipeboardToken) return null;
     try {
@@ -188,65 +182,13 @@ export async function GET(request: NextRequest) {
     }
   };
 
-  // Triple Whale fallback — used when direct Meta/Google API calls fail
-  // (e.g. token doesn't have permission for a specific ad account)
-  const fetchTwFallback = async (brand: BrandRow): Promise<TickerRow | null> => {
-    if (!brand.shopify_store_domain || !twApiKey) return null;
-    try {
-      const res = await fetch('https://api.triplewhale.com/api/v2/orcabase/api/sql', {
-        method: 'POST',
-        headers: { 'x-api-key': twApiKey, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          shopId: brand.shopify_store_domain,
-          query: 'SELECT SUM(spend) AS spend, SUM(order_revenue) AS revenue FROM blended_stats_tvf WHERE event_date = @startDate',
-          currency: 'USD',
-          period: { startDate: today, endDate: today },
-        }),
-      });
-      if (!res.ok) return null;
-      const data = await res.json();
-      const rows = Array.isArray(data) ? data : data.data || [];
-      const row = rows[0];
-      if (!row) return null;
-      const spend = parseFloat(row.spend || '0');
-      const revenue = parseFloat(row.revenue || '0');
-      if (spend === 0 && revenue === 0) return null;
-      return {
-        brand_id: brand.id,
-        brand_name: brand.name,
-        channel: 'meta', // TW fallback — attribute to primary paid channel
-        spend,
-        revenue,
-        roas: spend > 0 ? revenue / spend : 0,
-      };
-    } catch {
-      return null;
-    }
-  };
-
-  // Phase 1: Fan out direct Meta + Google API calls in parallel
   const directTasks: Promise<TickerRow | null>[] = [];
   for (const b of brands || []) {
     directTasks.push(fetchMeta(b));
     directTasks.push(fetchGoogle(b));
   }
   const directResults = await Promise.all(directTasks);
-
-  // Phase 2: Run TW fallback for brands that got NO direct API results
-  const brandsWithResults = new Set<string>();
-  for (const r of directResults) {
-    if (r) brandsWithResults.add(r.brand_id);
-  }
-
-  const fallbackTasks: Promise<TickerRow | null>[] = [];
-  for (const b of brands || []) {
-    if (!brandsWithResults.has(b.id)) {
-      fallbackTasks.push(fetchTwFallback(b));
-    }
-  }
-  const fallbackResults = fallbackTasks.length > 0 ? await Promise.all(fallbackTasks) : [];
-
-  const results = [...directResults, ...fallbackResults].filter((r): r is TickerRow => r !== null);
+  const results = directResults.filter((r): r is TickerRow => r !== null);
 
   return NextResponse.json({
     rows: results,

@@ -1,7 +1,6 @@
 export type LiveCreativeAccess = 'write' | 'read' | 'none';
 
 /**
- * Mirrors bfcm_goals.
  * Admins read and write every brand.
  * Founders read and write their own brand.
  * Strategists read their own brand.

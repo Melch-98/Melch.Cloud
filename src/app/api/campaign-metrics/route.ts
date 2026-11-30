@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { fetchAccountCurrency } from '@/lib/meta-api';
 import {
-  currencyFromShopInfo,
   getFxRates,
   resolveReportingCurrency,
   toReportingCurrency,
@@ -347,16 +346,8 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  // Convert Meta/Google native amounts into Shopify reporting currency.
-  let shopCurrency: string | null = null;
-  if (brand.shopify_store_domain) {
-    const { data: storeRow } = await supabase
-      .from('shopify_stores')
-      .select('shop_info')
-      .eq('shop_domain', brand.shopify_store_domain)
-      .maybeSingle();
-    shopCurrency = currencyFromShopInfo(storeRow?.shop_info);
-  }
+  // Convert Meta and Google native amounts into one reporting currency.
+  // Account currency wins. There is no store-settlement lookup.
   let metaCurrency: string | null = null;
   if (brand.meta_ad_account_id && metaToken) {
     try {
@@ -381,7 +372,7 @@ export async function GET(request: NextRequest) {
     } catch { /* optional */ }
   }
 
-  const reporting = resolveReportingCurrency({ shopCurrency, metaCurrency, googleCurrency });
+  const reporting = resolveReportingCurrency({ metaCurrency, googleCurrency });
   const fxRates = await getFxRates();
   const conv = (v: number, native: string | null) =>
     Math.round(toReportingCurrency(v, native || reporting.code, reporting.code, fxRates) * 100) / 100;
