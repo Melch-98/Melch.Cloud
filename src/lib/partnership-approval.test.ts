@@ -1,15 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import {
   agreementLengthError,
+  approvalReadCopy,
   approvalStatusLabel,
   cantReadMessage,
+  emptyResolution,
+  emptyResolutionStep,
   matchCreatorPermission,
   metaCreatedTimeIso,
   missingMetaScopes,
   observeApproval,
   pickInstagramAccount,
+  scopeNames,
   shouldPollPartnershipApproval,
   stopDateFromAcceptance,
+  type ApprovalDiagnostics,
   type ApprovalRow,
 } from '@/lib/partnership-approval';
 
@@ -160,6 +165,70 @@ describe('partnership agreement stop dates', () => {
       usage_end_date: null,
       agreement_length_days: 14,
     }))).toBe(false);
+  });
+});
+
+function diagnostics(overrides: Partial<ApprovalDiagnostics> = {}): ApprovalDiagnostics {
+  return {
+    scope_source: 'debug_token',
+    scopes_granted: ['ads_read'],
+    scopes_missing: [],
+    resolution: emptyResolution(),
+    meta_error_code: null,
+    meta_error_message: null,
+    ...overrides,
+  };
+}
+
+describe('partnership approval diagnostics', () => {
+  it('tells an admin the token is missing a scope and drops anything that is not a scope name', () => {
+    expect(scopeNames(['instagram_basic', 'EAA-token-value'])).toEqual(['instagram_basic']);
+    const copy = approvalReadCopy(diagnostics({
+      scopes_missing: ['instagram_basic', 'business_management'],
+    }));
+    expect(copy.adminDetail).toBe('token missing instagram_basic, business_management');
+    expect(copy.reason).toBe("Can't read Meta approvals. The Meta token is missing instagram_basic, business_management.");
+    expect(JSON.stringify(copy)).not.toContain('EAA');
+  });
+
+  it('says the page has no linked Instagram when both page fields were empty', () => {
+    const pages = emptyResolutionStep('promote_pages');
+    pages.count = 1;
+    pages.page_ids = ['111'];
+    pages.instagram_business_account = 0;
+    pages.connected_instagram_account = 0;
+    const accounts = emptyResolutionStep('instagram_accounts');
+    accounts.count = 0;
+    accounts.account_ids = [];
+    const copy = approvalReadCopy(diagnostics({
+      resolution: { steps: [pages, accounts], chosen_step: null, ig_user_id: null },
+    }));
+    expect(copy.adminDetail).toBe('page 111 has no linked Instagram');
+    expect(copy.reason).toContain("No Instagram account is linked to this brand's Facebook page");
+  });
+
+  it('keeps a Meta error code when no page was returned', () => {
+    const pages = emptyResolutionStep('promote_pages');
+    pages.error_code = 200;
+    pages.error_message = 'Permissions error';
+    const copy = approvalReadCopy(diagnostics({
+      resolution: { steps: [pages], chosen_step: null, ig_user_id: null },
+      meta_error_code: 200,
+      meta_error_message: 'Permissions error',
+    }));
+    expect(copy.adminDetail).toBe('(#200) Permissions error');
+    expect(copy.reason).toContain('(#200) Permissions error');
+  });
+
+  it('does not choose among several Instagram accounts', () => {
+    const accounts = emptyResolutionStep('instagram_accounts');
+    accounts.count = 2;
+    accounts.account_ids = ['ig-1', 'ig-2'];
+    const copy = approvalReadCopy(diagnostics({
+      resolution: { steps: [accounts], chosen_step: null, ig_user_id: null },
+    }));
+    expect(copy.adminDetail).toBe('instagram_accounts returned 2 accounts');
+    expect(copy.reason).toContain('None was chosen');
   });
 });
 
