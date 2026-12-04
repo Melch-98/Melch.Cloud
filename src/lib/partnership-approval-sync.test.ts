@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { syncPartnershipApprovals, readGrantedMetaScopes } from '@/lib/partnership-approval-sync';
+import { approvalReadCopy, emptyResolution, type ApprovalDiagnostics } from '@/lib/partnership-approval';
+import { syncPartnershipApprovals, readGrantedMetaScopes, resolveBrandInstagramUser } from '@/lib/partnership-approval-sync';
 
 const TOKEN = 'meta-token-should-not-leak';
 const createdUnix = Date.parse('2026-12-01T00:00:00Z') / 1000;
@@ -221,6 +222,59 @@ describe('partnership approval sync', () => {
     expect(String(syncRows[0]?.last_error)).toContain("Can't read Meta approvals");
     expect(JSON.stringify(syncRows)).not.toContain(TOKEN);
     expect(JSON.stringify(result)).not.toContain(TOKEN);
+  });
+
+  it('stores page ids when the Facebook page has no Instagram, and uses a connected account when that is the only one', async () => {
+    const blank = (): ApprovalDiagnostics => ({
+      scope_source: 'me/permissions',
+      scopes_granted: ['instagram_basic', 'instagram_branded_content_ads_brand', 'business_management'],
+      scopes_missing: [],
+      resolution: emptyResolution(),
+      meta_error_code: null,
+      meta_error_message: null,
+    });
+
+    const none = blank();
+    const unresolved = await resolveBrandInstagramUser(async (url: string) => {
+      if (url.includes('/promote_pages')) return { data: [{ id: '111' }] };
+      if (url.includes('/instagram_accounts')) return { data: [] };
+      if (url.includes('fields=business')) return { business: { id: 'biz-1' } };
+      if (url.includes('/me/accounts')) return { data: [{ id: '111', business: { id: 'biz-1' } }] };
+      throw new Error(`unexpected ${url}`);
+    }, TOKEN, 'act_1', none);
+    expect(unresolved.id).toBeNull();
+    expect(none.resolution.steps.find((step) => step.step === 'promote_pages')).toMatchObject({
+      count: 1,
+      page_ids: ['111'],
+      instagram_business_account: 0,
+      connected_instagram_account: 0,
+    });
+    expect(approvalReadCopy(none).adminDetail).toBe('page 111 has no linked Instagram');
+    expect(JSON.stringify(none)).not.toContain(TOKEN);
+
+    const connected = blank();
+    const resolved = await resolveBrandInstagramUser(async (url: string) => {
+      if (url.includes('/promote_pages')) {
+        return { data: [{ id: '111', connected_instagram_account: { id: 'ig-9' } }] };
+      }
+      throw new Error(`unexpected ${url}`);
+    }, TOKEN, 'act_1', connected);
+    expect(resolved.id).toBe('ig-9');
+    expect(connected.resolution.chosen_step).toBe('promote_pages connected_instagram_account');
+
+    const fromMe = blank();
+    const viaAccounts = await resolveBrandInstagramUser(async (url: string) => {
+      if (url.includes('/promote_pages')) throw new Error('(#100) nonexisting field (promote_pages)');
+      if (url.includes('/instagram_accounts')) return { data: [] };
+      if (url.includes('fields=business')) return { business: { id: 'biz-1' } };
+      if (url.includes('/me/accounts')) {
+        return { data: [{ id: '222', business: { id: 'biz-1' }, instagram_business_account: { id: 'ig-3' } }] };
+      }
+      throw new Error(`unexpected ${url}`);
+    }, TOKEN, 'act_1', fromMe);
+    expect(viaAccounts.id).toBe('ig-3');
+    expect(fromMe.resolution.chosen_step).toBe('me_accounts instagram_business_account');
+    expect(fromMe.resolution.steps.find((step) => step.step === 'promote_pages')?.error_code).toBe(100);
   });
 
   it('keeps the token out of a scope check', async () => {

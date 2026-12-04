@@ -1,17 +1,25 @@
 import { readMetaToken } from '@/lib/live-creatives/sync';
 import { metaGraphGet, scrubSecret, type GraphFetch } from '@/lib/live-creatives/graph';
 import {
-  cantReadMessage,
-  instagramAccountsFromPages,
+  approvalReadCopy,
+  emptyResolution,
+  emptyResolutionStep,
   matchCreatorPermission,
   missingMetaScopes,
   observeApproval,
+  pageInstagramIds,
+  pagesForBusiness,
   permissionListUrl,
-  pickInstagramAccount,
+  scopeNames,
   shouldPollPartnershipApproval,
+  singleId,
+  uniqueIds,
+  type ApprovalDiagnostics,
   type ApprovalPatch,
   type ApprovalRow,
   type MetaPermission,
+  type PageInstagramNode,
+  type ResolutionStep,
 } from '@/lib/partnership-approval';
 import { utcToday } from '@/lib/usage-end-date';
 
@@ -74,53 +82,210 @@ async function readPages<T>(graph: GraphGet, token: string, firstUrl: string, ma
   return rows;
 }
 
+export interface InstagramResolution {
+  id: string | null;
+  diagnostics: ApprovalDiagnostics;
+}
+
+function metaParts(error: unknown, token: string): { code: number | null; message: string } {
+  const message = graphMessage(error, token);
+  const match = /\(#(\d+)\)/.exec(message);
+  const coded = error && typeof error === 'object' && 'code' in error && typeof (error as { code?: unknown }).code === 'number'
+    ? (error as { code: number }).code
+    : (match ? Number(match[1]) : null);
+  return { code: coded, message };
+}
+
+function stepError(step: ResolutionStep, error: unknown, token: string): ResolutionStep {
+  const parts = metaParts(error, token);
+  return { ...step, error_code: parts.code, error_message: parts.message };
+}
+
+async function readEdge<T>(
+  graph: GraphGet,
+  token: string,
+  url: string,
+): Promise<{ rows: T[]; error: unknown | null }> {
+  try {
+    const rows = await readPages<T>(graph, token, url);
+    return { rows, error: null };
+  } catch (error) {
+    return { rows: [], error };
+  }
+}
+
+async function readNode(
+  graph: GraphGet,
+  token: string,
+  url: string,
+): Promise<{ json: Record<string, unknown> | null; error: unknown | null }> {
+  try {
+    const json = await graph(url, token);
+    return { json: json as Record<string, unknown>, error: null };
+  } catch (error) {
+    return { json: null, error };
+  }
+}
+
+function fillPageStep(step: ResolutionStep, pages: readonly PageInstagramNode[], fieldsRead: { business: boolean; connected: boolean }): ResolutionStep {
+  const ids = pageInstagramIds(pages);
+  return {
+    ...step,
+    count: pages.length,
+    page_ids: uniqueIds(pages.map((page) => page.id)),
+    instagram_business_account: fieldsRead.business ? ids.business.length : null,
+    connected_instagram_account: fieldsRead.connected ? ids.connected.length : null,
+    account_ids: uniqueIds([...ids.business, ...ids.connected]),
+  };
+}
+
 /**
- * The brand Instagram id is not on brands. Resolve it from the ad account's
- * Facebook pages, then from the ad account's Instagram accounts.
- * Zero or several ids is an error. Nothing is guessed.
+ * Instagram id for one ad account. Nothing is guessed.
+ * Order: promote_pages instagram_business_account, then
+ * connected_instagram_account on those pages, then /{act}/instagram_accounts,
+ * then /me/accounts pages whose business matches the ad account.
  */
 export async function resolveBrandInstagramUser(
   graph: GraphGet,
   token: string,
   adAccountId: string,
-): Promise<{ id: string } | { error: string }> {
+  diagnostics: ApprovalDiagnostics,
+): Promise<InstagramResolution> {
+  const resolution = diagnostics.resolution;
   const act = accountId(adAccountId);
-  if (!act) return { error: cantReadMessage('No Meta ad account is saved for this brand.') };
+  if (!act) {
+    diagnostics.meta_error_message = 'No Meta ad account is saved for this brand.';
+    return { id: null, diagnostics };
+  }
   const base = 'https://graph.facebook.com/v21.0';
-  let pageFailure: string | null = null;
-  try {
-    const pages = await readPages<{ instagram_business_account?: { id?: string | null } | null }>(
+  const pageFields = [
+    'id,instagram_business_account{id},connected_instagram_account{id}',
+    'id,instagram_business_account{id}',
+    'id',
+  ];
+  let pages: PageInstagramNode[] = [];
+  let pageStep = emptyResolutionStep('promote_pages');
+  let fieldsRead = { business: false, connected: false };
+  for (let index = 0; index < pageFields.length; index += 1) {
+    const fields = pageFields[index];
+    const read = await readEdge<PageInstagramNode>(
       graph,
       token,
-      `${base}/${act}/promote_pages?fields=id,instagram_business_account{id}&limit=50`,
+      `${base}/${act}/promote_pages?fields=${fields}&limit=50`,
     );
-    const picked = pickInstagramAccount(
-      instagramAccountsFromPages(pages),
-      "No Instagram account is connected to this brand's Facebook page.",
-    );
-    if ('id' in picked) return picked;
-    if (pages.length > 0) return picked;
-    pageFailure = picked.error;
-  } catch (error) {
-    pageFailure = graphMessage(error, token);
+    if (!read.error) {
+      pages = read.rows;
+      fieldsRead = {
+        business: fields.includes('instagram_business_account'),
+        connected: fields.includes('connected_instagram_account'),
+      };
+      pageStep = fillPageStep(pageStep, pages, fieldsRead);
+      break;
+    }
+    pageStep = stepError(pageStep, read.error, token);
+    if (metaParts(read.error, token).code !== 100 || index === pageFields.length - 1) break;
+  }
+  resolution.steps.push(pageStep);
+  rememberMetaError(diagnostics, pageStep);
+
+  const fromBusiness = fieldsRead.business ? singleId(pageInstagramIds(pages).business) : null;
+  if (fromBusiness) return chosen(diagnostics, 'promote_pages instagram_business_account', fromBusiness);
+  const fromConnected = fieldsRead.connected ? singleId(pageInstagramIds(pages).connected) : null;
+  if (fromConnected) return chosen(diagnostics, 'promote_pages connected_instagram_account', fromConnected);
+
+  const accountsRead = await readEdge<{ id?: string }>(
+    graph,
+    token,
+    `${base}/${act}/instagram_accounts?fields=id,username&limit=25`,
+  );
+  const accountStep = emptyResolutionStep('instagram_accounts');
+  if (accountsRead.error) {
+    resolution.steps.push(stepError(accountStep, accountsRead.error, token));
+  } else {
+    const ids = uniqueIds(accountsRead.rows.map((row) => row.id));
+    resolution.steps.push({ ...accountStep, count: accountsRead.rows.length, account_ids: ids });
+  }
+  rememberMetaError(diagnostics, resolution.steps[resolution.steps.length - 1]);
+  const fromAccounts = singleId(resolution.steps[resolution.steps.length - 1].account_ids);
+  if (fromAccounts) return chosen(diagnostics, 'instagram_accounts', fromAccounts);
+
+  const businessRead = await readNode(graph, token, `${base}/${act}?fields=business{id}`);
+  const businessStep = emptyResolutionStep('ad_account');
+  const businessId = !businessRead.error && businessRead.json
+    ? String((businessRead.json.business as { id?: string } | undefined)?.id || '').trim()
+    : '';
+  if (businessRead.error) {
+    resolution.steps.push(stepError(businessStep, businessRead.error, token));
+  } else {
+    resolution.steps.push({ ...businessStep, count: businessId ? 1 : 0, business_id: businessId || null });
+  }
+  rememberMetaError(diagnostics, resolution.steps[resolution.steps.length - 1]);
+
+  const meStep = emptyResolutionStep('me_accounts');
+  if (!businessId) {
+    resolution.steps.push({
+      ...meStep,
+      error_message: 'Ad account has no business id, so /me/accounts was not used.',
+    });
+    return { id: null, diagnostics };
   }
 
-  try {
-    const accounts = await readPages<{ id?: string }>(
+  const meFields = [
+    'id,business{id},instagram_business_account{id},connected_instagram_account{id}',
+    'id,business{id},instagram_business_account{id}',
+    'id,business{id}',
+  ];
+  let mePages: PageInstagramNode[] = [];
+  let meFieldsRead = { business: false, connected: false };
+  for (let index = 0; index < meFields.length; index += 1) {
+    const read = await readEdge<PageInstagramNode>(
       graph,
       token,
-      `${base}/${act}/instagram_accounts?fields=id,username&limit=25`,
+      `${base}/me/accounts?fields=${meFields[index]}&limit=50`,
     );
-    const picked = pickInstagramAccount(
-      accounts,
-      "No Instagram account is connected to this brand's Facebook page.",
-    );
-    if ('id' in picked) return picked;
-    if (accounts.length === 0 && pageFailure) return { error: cantReadMessage(pageFailure) };
-    return picked;
-  } catch (error) {
-    return { error: cantReadMessage(pageFailure || graphMessage(error, token)) };
+    if (!read.error) {
+      mePages = pagesForBusiness(read.rows, businessId);
+      meFieldsRead = {
+        business: meFields[index].includes('instagram_business_account'),
+        connected: meFields[index].includes('connected_instagram_account'),
+      };
+      const filled = fillPageStep(meStep, mePages, meFieldsRead);
+      resolution.steps.push({ ...filled, business_id: businessId, matched: mePages.length, count: read.rows.length });
+      break;
+    }
+    const failed = stepError(meStep, read.error, token);
+    if (metaParts(read.error, token).code !== 100 || index === meFields.length - 1) {
+      resolution.steps.push({ ...failed, business_id: businessId });
+      rememberMetaError(diagnostics, failed);
+      break;
+    }
   }
+  const meRecorded = resolution.steps[resolution.steps.length - 1];
+  if (meRecorded.step === 'me_accounts' && !meRecorded.error_code) {
+    const ids = pageInstagramIds(mePages);
+    const picked = (meFieldsRead.business ? singleId(ids.business) : null)
+      || (meFieldsRead.connected ? singleId(ids.connected) : null);
+    if (picked) {
+      const via = ids.business.length === 1 ? 'me_accounts instagram_business_account' : 'me_accounts connected_instagram_account';
+      return chosen(diagnostics, via, picked);
+    }
+  }
+  return { id: null, diagnostics };
+}
+
+function chosen(diagnostics: ApprovalDiagnostics, step: string, id: string): InstagramResolution {
+  diagnostics.resolution.chosen_step = step;
+  diagnostics.resolution.ig_user_id = id;
+  diagnostics.meta_error_code = null;
+  diagnostics.meta_error_message = null;
+  return { id, diagnostics };
+}
+
+function rememberMetaError(diagnostics: ApprovalDiagnostics, step: ResolutionStep): void {
+  if (diagnostics.meta_error_code || diagnostics.meta_error_message) return;
+  if (!step.error_code && !step.error_message) return;
+  diagnostics.meta_error_code = step.error_code;
+  diagnostics.meta_error_message = step.error_message;
 }
 
 interface ScopeRead {
@@ -136,19 +301,43 @@ interface ScopeRead {
 export async function readGrantedMetaScopes(
   token: string,
   fetchImpl: GraphFetch = fetch,
-): Promise<{ granted: string[]; source: 'me/permissions' | 'debug_token' | 'unavailable'; missing: string[] }> {
+): Promise<{
+  granted: string[];
+  source: 'me/permissions' | 'debug_token' | 'unavailable';
+  missing: string[];
+  error_code: number | null;
+  error_message: string | null;
+}> {
   const fromPermissions = await readMePermissions(token, fetchImpl);
   if (fromPermissions && missingMetaScopes(fromPermissions.granted).length === 0) {
-    return { ...fromPermissions, missing: [] };
+    return { granted: fromPermissions.granted, source: fromPermissions.source, missing: [], error_code: null, error_message: null };
   }
   const fromDebug = await readDebugTokenScopes(token, fetchImpl);
-  if (fromDebug) {
-    return { ...fromDebug, missing: missingMetaScopes(fromDebug.granted) };
+  if (fromDebug.granted) {
+    return {
+      granted: fromDebug.granted.granted,
+      source: fromDebug.granted.source,
+      missing: missingMetaScopes(fromDebug.granted.granted),
+      error_code: null,
+      error_message: null,
+    };
   }
   if (fromPermissions) {
-    return { ...fromPermissions, missing: missingMetaScopes(fromPermissions.granted) };
+    return {
+      granted: fromPermissions.granted,
+      source: fromPermissions.source,
+      missing: missingMetaScopes(fromPermissions.granted),
+      error_code: fromDebug.error_code,
+      error_message: fromDebug.error_message,
+    };
   }
-  return { granted: [], source: 'unavailable', missing: [] };
+  return {
+    granted: [],
+    source: 'unavailable',
+    missing: [],
+    error_code: fromDebug.error_code,
+    error_message: fromDebug.error_message,
+  };
 }
 
 async function readMePermissions(token: string, fetchImpl: GraphFetch): Promise<ScopeRead | null> {
@@ -170,16 +359,26 @@ async function readMePermissions(token: string, fetchImpl: GraphFetch): Promise<
   }
 }
 
-async function readDebugTokenScopes(token: string, fetchImpl: GraphFetch): Promise<ScopeRead | null> {
+async function readDebugTokenScopes(
+  token: string,
+  fetchImpl: GraphFetch,
+): Promise<{ granted: ScopeRead | null; error_code: number | null; error_message: string | null }> {
   const url = new URL('https://graph.facebook.com/v21.0/debug_token');
   url.searchParams.set('input_token', token);
   url.searchParams.set('access_token', token);
   try {
     const res = await fetchImpl(url.toString(), { headers: { Authorization: `Bearer ${token}` } });
     const json = await res.json().catch(() => ({})) as {
+      error?: { code?: number; message?: string };
       data?: { scopes?: unknown; granular_scopes?: Array<{ scope?: string }> };
     };
-    if (!res.ok || !json.data) return null;
+    if (!res.ok || !json.data) {
+      return {
+        granted: null,
+        error_code: typeof json.error?.code === 'number' ? json.error.code : res.status,
+        error_message: scrubSecret(json.error?.message || `Meta HTTP ${res.status}`, token),
+      };
+    }
     const granted = new Set<string>();
     if (Array.isArray(json.data.scopes)) {
       for (const scope of json.data.scopes) {
@@ -191,23 +390,46 @@ async function readDebugTokenScopes(token: string, fetchImpl: GraphFetch): Promi
         if (row?.scope) granted.add(row.scope);
       }
     }
-    if (granted.size === 0) return null;
-    return { granted: Array.from(granted), source: 'debug_token' };
-  } catch {
-    return null;
+    if (granted.size === 0) {
+      return { granted: null, error_code: null, error_message: null };
+    }
+    return { granted: { granted: scopeNames(Array.from(granted)), source: 'debug_token' }, error_code: null, error_message: null };
+  } catch (error) {
+    return { granted: null, error_code: null, error_message: graphMessage(error, token) };
   }
+}
+
+function diagnosticsFromScopes(scopes: {
+  source: ApprovalDiagnostics['scope_source'];
+  granted: string[];
+  missing: string[];
+}): ApprovalDiagnostics {
+  return {
+    scope_source: scopes.source,
+    scopes_granted: scopeNames(scopes.granted),
+    scopes_missing: scopeNames(scopes.missing),
+    resolution: emptyResolution(),
+    meta_error_code: null,
+    meta_error_message: null,
+  };
 }
 
 async function rememberSync(
   supabase: ServiceClient,
   brandId: string,
-  patch: { ig_user_id?: string | null; last_error: string | null; ok: boolean },
+  patch: { ig_user_id?: string | null; last_error: string | null; ok: boolean; diagnostics: ApprovalDiagnostics },
   now: Date,
 ): Promise<void> {
   const row: Record<string, unknown> = {
     brand_id: brandId,
     last_error: patch.last_error,
     last_checked_at: now.toISOString(),
+    scope_source: patch.diagnostics.scope_source,
+    scopes_granted: patch.diagnostics.scopes_granted,
+    scopes_missing: patch.diagnostics.scopes_missing,
+    resolution: patch.diagnostics.resolution,
+    meta_error_code: patch.diagnostics.meta_error_code,
+    meta_error_message: patch.diagnostics.meta_error_message,
   };
   if (patch.ig_user_id) row.ig_user_id = patch.ig_user_id;
   if (patch.ok) row.last_ok_at = now.toISOString();
@@ -272,9 +494,11 @@ export async function syncPartnershipApprovals(
 
   const token = deps.token ?? await readMetaToken(supabase);
   if (!token) {
-    const message = cantReadMessage('META_ACCESS_TOKEN is not configured.');
+    const diagnostics = diagnosticsFromScopes({ source: 'unavailable', granted: [], missing: [] });
+    diagnostics.meta_error_message = 'META_ACCESS_TOKEN is not configured.';
+    const copy = approvalReadCopy(diagnostics);
     for (const brandId of Array.from(byBrand.keys())) {
-      await rememberSync(supabase, brandId, { last_error: message, ok: false }, now);
+      await rememberSync(supabase, brandId, { last_error: copy.reason, ok: false, diagnostics }, now);
     }
     return { ...empty, unreadable: byBrand.size };
   }
@@ -286,10 +510,13 @@ export async function syncPartnershipApprovals(
   };
   // debug_token is the authoritative scope list. /me/permissions can be a
   // partial list for a system user, so a miss there still tries the read.
+  // Only brands with an eligible file partnership are in byBrand. Archived
+  // brands are skipped below. A brand with no such row is not synced.
   if (scopes.source === 'debug_token' && scopes.missing.length > 0) {
-    const message = cantReadMessage(`The Meta token is missing ${scopes.missing.join(', ')}.`);
+    const diagnostics = diagnosticsFromScopes(scopes);
+    const copy = approvalReadCopy(diagnostics);
     for (const brandId of Array.from(byBrand.keys())) {
-      await rememberSync(supabase, brandId, { last_error: message, ok: false }, now);
+      await rememberSync(supabase, brandId, { last_error: copy.reason, ok: false, diagnostics }, now);
     }
     return { ...result, unreadable: byBrand.size };
   }
@@ -307,10 +534,12 @@ export async function syncPartnershipApprovals(
   for (const [brandId, rows] of Array.from(byBrand.entries())) {
     const brand = brandById.get(brandId);
     if (!brand || brand.archived_at) continue;
+    const diagnostics = diagnosticsFromScopes(scopes);
     try {
-      const resolved = await resolveBrandInstagramUser(graph, token, brand.meta_ad_account_id || '');
-      if ('error' in resolved) {
-        await rememberSync(supabase, brandId, { last_error: resolved.error, ok: false }, now);
+      const resolved = await resolveBrandInstagramUser(graph, token, brand.meta_ad_account_id || '', diagnostics);
+      if (!resolved.id) {
+        const copy = approvalReadCopy(resolved.diagnostics);
+        await rememberSync(supabase, brandId, { last_error: copy.reason, ok: false, diagnostics: resolved.diagnostics }, now);
         result.unreadable += 1;
         continue;
       }
@@ -331,9 +560,22 @@ export async function syncPartnershipApprovals(
         }
         if (patch.permission_accepted_source === 'meta') result.accepted += 1;
       }
-      await rememberSync(supabase, brandId, { ig_user_id: resolved.id, last_error: null, ok: true }, now);
+      await rememberSync(supabase, brandId, {
+        ig_user_id: resolved.id,
+        last_error: null,
+        ok: true,
+        diagnostics: resolved.diagnostics,
+      }, now);
     } catch (error) {
-      await rememberSync(supabase, brandId, { last_error: cantReadMessage(graphMessage(error, token)), ok: false }, now);
+      const failed = diagnosticsFromScopes(scopes);
+      const parts = metaParts(error, token);
+      failed.meta_error_code = parts.code;
+      failed.meta_error_message = parts.message;
+      await rememberSync(supabase, brandId, {
+        last_error: approvalReadCopy(failed).reason,
+        ok: false,
+        diagnostics: failed,
+      }, now);
       result.unreadable += 1;
     }
   }

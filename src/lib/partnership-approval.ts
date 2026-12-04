@@ -261,3 +261,173 @@ export function permissionListUrl(igUserId: string): string {
   const fields = 'creator_username,permission_status,permission_created_time,creator_ig_id';
   return `https://graph.facebook.com/v21.0/${encodeURIComponent(igUserId)}/branded_content_ad_permissions?fields=${fields}&limit=100`;
 }
+
+/** Scope names only. Anything else is dropped so a token cannot be stored. */
+export function scopeNames(values: readonly string[]): string[] {
+  const seen = new Set<string>();
+  for (const value of values) {
+    const name = value.trim();
+    if (/^[a-z0-9_]+$/i.test(name)) seen.add(name);
+  }
+  return Array.from(seen);
+}
+
+export interface ResolutionStep {
+  step: 'promote_pages' | 'instagram_accounts' | 'ad_account' | 'me_accounts';
+  count: number;
+  page_ids: string[];
+  instagram_business_account: number | null;
+  connected_instagram_account: number | null;
+  account_ids: string[];
+  business_id: string | null;
+  matched: number | null;
+  error_code: number | null;
+  error_message: string | null;
+}
+
+export interface ResolutionLog {
+  steps: ResolutionStep[];
+  chosen_step: string | null;
+  ig_user_id: string | null;
+}
+
+export interface ApprovalDiagnostics {
+  scope_source: 'me/permissions' | 'debug_token' | 'unavailable';
+  scopes_granted: string[];
+  scopes_missing: string[];
+  resolution: ResolutionLog;
+  meta_error_code: number | null;
+  meta_error_message: string | null;
+}
+
+export function emptyResolutionStep(step: ResolutionStep['step']): ResolutionStep {
+  return {
+    step,
+    count: 0,
+    page_ids: [],
+    instagram_business_account: null,
+    connected_instagram_account: null,
+    account_ids: [],
+    business_id: null,
+    matched: null,
+    error_code: null,
+    error_message: null,
+  };
+}
+
+export function emptyResolution(): ResolutionLog {
+  return { steps: [], chosen_step: null, ig_user_id: null };
+}
+
+export interface PageInstagramNode {
+  id?: string | null;
+  business?: { id?: string | null } | null;
+  instagram_business_account?: { id?: string | null } | null;
+  connected_instagram_account?: { id?: string | null } | null;
+}
+
+export function uniqueIds(values: readonly (string | null | undefined)[]): string[] {
+  const seen = new Set<string>();
+  for (const value of values) {
+    const id = String(value || '').trim();
+    if (id) seen.add(id);
+  }
+  return Array.from(seen);
+}
+
+export function pageInstagramIds(pages: readonly PageInstagramNode[]): { business: string[]; connected: string[] } {
+  return {
+    business: uniqueIds(pages.map((page) => page.instagram_business_account?.id)),
+    connected: uniqueIds(pages.map((page) => page.connected_instagram_account?.id)),
+  };
+}
+
+/** One id is usable. Several ids are left unchosen. */
+export function singleId(ids: readonly string[]): string | null {
+  return ids.length === 1 ? ids[0] : null;
+}
+
+export function pagesForBusiness(
+  pages: readonly PageInstagramNode[],
+  businessId: string | null,
+): PageInstagramNode[] {
+  if (!businessId) return [];
+  return pages.filter((page) => String(page.business?.id || '') === businessId);
+}
+
+/**
+ * Short tracker line plus the admin detail.
+ * A missing scope is "token missing instagram_basic".
+ * Pages with neither Instagram field are "page {id} has no linked Instagram".
+ */
+export function approvalReadCopy(input: ApprovalDiagnostics): { reason: string; adminDetail: string } {
+  const missing = scopeNames(input.scopes_missing);
+  const steps = input.resolution?.steps || [];
+  const pages = steps.find((step) => step.step === 'promote_pages');
+  const accounts = steps.find((step) => step.step === 'instagram_accounts');
+  const mine = steps.find((step) => step.step === 'me_accounts');
+  const pageIds = pages?.page_ids?.length ? pages.page_ids : (mine?.page_ids || []);
+  const igIds = uniqueIds([
+    ...(pages?.account_ids || []),
+    ...(accounts?.account_ids || []),
+    ...(mine?.account_ids || []),
+  ]);
+  const pagesRead = (pages?.count || 0) > 0 && !pages?.error_code;
+  const pagesHaveNoInstagram = pagesRead
+    && (pages?.instagram_business_account ?? 0) === 0
+    && (pages?.connected_instagram_account ?? 0) === 0
+    && (accounts?.account_ids.length || 0) === 0
+    && (mine?.account_ids.length || 0) === 0;
+
+  if (missing.length > 0 && igIds.length === 0 && !pagesRead) {
+    return {
+      reason: cantReadMessage(`The Meta token is missing ${missing.join(', ')}.`),
+      adminDetail: `token missing ${missing.join(', ')}`,
+    };
+  }
+
+  if (pagesHaveNoInstagram && pageIds.length > 0) {
+    const detail = pageIds.length === 1
+      ? `page ${pageIds[0]} has no linked Instagram`
+      : `pages ${pageIds.join(', ')} have no linked Instagram`;
+    return {
+      reason: cantReadMessage("No Instagram account is linked to this brand's Facebook page."),
+      adminDetail: detail,
+    };
+  }
+
+  if (igIds.length > 1) {
+    const fromAccounts = (accounts?.account_ids.length || 0) > 1;
+    return {
+      reason: cantReadMessage('More than one Instagram account is connected to this brand. None was chosen.'),
+      adminDetail: fromAccounts
+        ? `instagram_accounts returned ${accounts?.account_ids.length} accounts`
+        : `promote_pages returned ${pages?.account_ids.length || mine?.account_ids.length || igIds.length} Instagram accounts`,
+    };
+  }
+
+  const coded = graphDetail(input, steps);
+  if (coded) {
+    return {
+      reason: cantReadMessage(coded),
+      adminDetail: coded,
+    };
+  }
+
+  return {
+    reason: cantReadMessage("No Instagram account is connected to this brand's Facebook page."),
+    adminDetail: "No Instagram account is connected to this brand's Facebook page.",
+  };
+}
+
+function graphDetail(input: ApprovalDiagnostics, steps: readonly ResolutionStep[]): string | null {
+  const code = input.meta_error_code;
+  const message = (input.meta_error_message || '').trim();
+  if (code || message) {
+    return code ? `(#${code}) ${message || 'Meta could not be read'}` : message;
+  }
+  const failed = steps.find((step) => step.error_code || step.error_message);
+  if (!failed) return null;
+  const text = (failed.error_message || 'Meta could not be read').trim();
+  return failed.error_code ? `${failed.step} (#${failed.error_code}) ${text}` : `${failed.step} ${text}`;
+}

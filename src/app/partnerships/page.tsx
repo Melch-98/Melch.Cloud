@@ -22,8 +22,11 @@ import BatchKindBadges from '@/components/BatchKindBadges';
 import { createClient } from '@/lib/supabase';
 import {
   agreementLengthError,
+  approvalReadCopy,
   approvalStatusLabel,
+  emptyResolution,
   shouldPollPartnershipApproval,
+  type ApprovalDiagnostics,
 } from '@/lib/partnership-approval';
 import {
   EXPIRY_GROUP_LABEL,
@@ -595,17 +598,47 @@ function PartnershipCard({
   );
 }
 
+interface ApprovalSyncRow {
+  brand_id: string;
+  last_error: string | null;
+  last_checked_at: string | null;
+  scope_source: ApprovalDiagnostics['scope_source'] | null;
+  scopes_granted: string[] | null;
+  scopes_missing: string[] | null;
+  resolution: ApprovalDiagnostics['resolution'] | null;
+  meta_error_code: number | null;
+  meta_error_message: string | null;
+}
+
+function approvalDetail(row: ApprovalSyncRow): string {
+  const copy = approvalReadCopy({
+    scope_source: row.scope_source || 'unavailable',
+    scopes_granted: row.scopes_granted || [],
+    scopes_missing: row.scopes_missing || [],
+    resolution: row.resolution || emptyResolution(),
+    meta_error_code: row.meta_error_code,
+    meta_error_message: row.meta_error_message,
+  });
+  const checked = row.last_checked_at
+    ? `Checked ${row.last_checked_at.slice(0, 16).replace('T', ' ')} UTC.`
+    : '';
+  if (!copy.adminDetail) return checked;
+  return checked ? `${copy.adminDetail}. ${checked}` : copy.adminDetail;
+}
+
 function BrandSection({
   name,
   count,
   expiringOrOverdue,
   error,
+  detail,
   children,
 }: {
   name: string;
   count: number;
   expiringOrOverdue: number;
   error: string | null;
+  detail: string | null;
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(expiringOrOverdue > 0);
@@ -631,6 +664,7 @@ function BrandSection({
           </span>
         ) : null}
         {error ? <span className="text-sm" style={{ color: '#C8B89A' }}>{error}</span> : null}
+        {detail ? <span className="text-xs text-gray-400">{detail}</span> : null}
       </summary>
       <div className="space-y-2 px-3 pb-3">{children}</div>
     </details>
@@ -647,6 +681,7 @@ export default function PartnershipsPage() {
   const [downloading, setDownloading] = useState<string | null>(null);
   const [brandFilter, setBrandFilter] = useState('all');
   const [approvalErrors, setApprovalErrors] = useState<Record<string, string>>({});
+  const [approvalDetails, setApprovalDetails] = useState<Record<string, string>>({});
   const [view, setView] = useState<'status' | 'expiry'>('status');
   const [unreadIds, setUnreadIds] = useState<Set<string>>(new Set());
   const [liveRows, setLiveRows] = useState<Array<{ brand_id: string; ad_id: string; last_active: string | null }>>([]);
@@ -727,17 +762,22 @@ export default function PartnershipsPage() {
     if (brandIds.length > 0) {
       const { data: syncRows, error: syncError } = await supabase
         .from('partnership_approval_sync')
-        .select('brand_id, last_error')
+        .select('brand_id, last_error, last_checked_at, scope_source, scopes_granted, scopes_missing, resolution, meta_error_code, meta_error_message')
         .in('brand_id', brandIds);
       if (!syncError) {
         const next: Record<string, string> = {};
-        for (const sync of (syncRows || []) as Array<{ brand_id: string; last_error: string | null }>) {
-          if (sync.last_error) next[sync.brand_id] = sync.last_error;
+        const details: Record<string, string> = {};
+        for (const sync of (syncRows || []) as ApprovalSyncRow[]) {
+          if (!sync.last_error) continue;
+          next[sync.brand_id] = sync.last_error;
+          if (admin) details[sync.brand_id] = approvalDetail(sync);
         }
         setApprovalErrors(next);
+        setApprovalDetails(details);
       }
     } else {
       setApprovalErrors({});
+      setApprovalDetails({});
     }
     const ids = mapped.map((batch) => batch.id);
     if (ids.length > 0) {
@@ -1017,6 +1057,9 @@ export default function PartnershipsPage() {
             style={{ backgroundColor: 'rgba(200,184,154,0.08)', border: '1px solid rgba(200,184,154,0.28)', color: '#C8B89A' }}
           >
             {brands.length > 1 ? `${name}: ` : ''}{approvalErrors[id]}
+            {isAdmin && approvalDetails[id] ? (
+              <div className="mt-1 text-xs text-gray-400">{approvalDetails[id]}</div>
+            ) : null}
           </div>
         )) : null}
 
@@ -1094,6 +1137,7 @@ export default function PartnershipsPage() {
               count={section.count}
               expiringOrOverdue={section.expiringOrOverdue}
               error={approvalErrors[section.brandId] || null}
+              detail={isAdmin ? (approvalDetails[section.brandId] || null) : null}
             >
               {section.rows.map((batch) => (
                 <PartnershipCard key={batch.id} {...cardProps(batch)} />
