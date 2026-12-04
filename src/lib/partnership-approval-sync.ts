@@ -1,6 +1,6 @@
-import { readMetaToken } from '@/lib/live-creatives/sync';
 import { metaGraphGet, scrubSecret, type GraphFetch } from '@/lib/live-creatives/graph';
 import {
+  PARTNERSHIP_TOKEN_UNSET,
   approvalReadCopy,
   emptyResolution,
   emptyResolutionStep,
@@ -13,8 +13,10 @@ import {
   scopeNames,
   shouldPollPartnershipApproval,
   singleId,
+  tokenIdentityFromDebug,
   uniqueIds,
   type ApprovalDiagnostics,
+  type TokenIdentity,
   type ApprovalPatch,
   type ApprovalRow,
   type MetaPermission,
@@ -298,37 +300,35 @@ interface ScopeRead {
  * /me/permissions uses the Authorization header only.
  * debug_token is Meta's documented check and is reduced to scope names.
  */
-export async function readGrantedMetaScopes(
-  token: string,
-  fetchImpl: GraphFetch = fetch,
-): Promise<{
+export function readPartnershipToken(override?: string | null): string {
+  if (override !== undefined && override !== null) return override.trim();
+  return (process.env.META_PARTNERSHIP_TOKEN || '').trim();
+}
+
+export interface PartnershipTokenDebug {
   granted: string[];
-  source: 'me/permissions' | 'debug_token' | 'unavailable';
+  source: 'debug_token' | 'unavailable';
   missing: string[];
   error_code: number | null;
   error_message: string | null;
-}> {
-  const fromPermissions = await readMePermissions(token, fetchImpl);
-  if (fromPermissions && missingMetaScopes(fromPermissions.granted).length === 0) {
-    return { granted: fromPermissions.granted, source: fromPermissions.source, missing: [], error_code: null, error_message: null };
-  }
+  identity: TokenIdentity | null;
+}
+
+/** debug_token on the partnership token. The ads token is not read. */
+export async function readPartnershipTokenDebug(
+  token: string,
+  fetchImpl: GraphFetch = fetch,
+): Promise<PartnershipTokenDebug> {
   const fromDebug = await readDebugTokenScopes(token, fetchImpl);
   if (fromDebug.granted) {
+    const granted = fromDebug.granted.granted;
     return {
-      granted: fromDebug.granted.granted,
-      source: fromDebug.granted.source,
-      missing: missingMetaScopes(fromDebug.granted.granted),
+      granted,
+      source: 'debug_token',
+      missing: missingMetaScopes(granted),
       error_code: null,
       error_message: null,
-    };
-  }
-  if (fromPermissions) {
-    return {
-      granted: fromPermissions.granted,
-      source: fromPermissions.source,
-      missing: missingMetaScopes(fromPermissions.granted),
-      error_code: fromDebug.error_code,
-      error_message: fromDebug.error_message,
+      identity: fromDebug.identity,
     };
   }
   return {
@@ -337,32 +337,14 @@ export async function readGrantedMetaScopes(
     missing: [],
     error_code: fromDebug.error_code,
     error_message: fromDebug.error_message,
+    identity: null,
   };
-}
-
-async function readMePermissions(token: string, fetchImpl: GraphFetch): Promise<ScopeRead | null> {
-  try {
-    const res = await fetchImpl('https://graph.facebook.com/v21.0/me/permissions', {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    const json = await res.json().catch(() => ({})) as {
-      data?: Array<{ permission?: string; status?: string }>;
-    };
-    if (!res.ok || !Array.isArray(json.data)) return null;
-    const granted = json.data
-      .filter((row) => row.status === 'granted' && row.permission)
-      .map((row) => String(row.permission));
-    if (granted.length === 0) return null;
-    return { granted, source: 'me/permissions' };
-  } catch {
-    return null;
-  }
 }
 
 async function readDebugTokenScopes(
   token: string,
   fetchImpl: GraphFetch,
-): Promise<{ granted: ScopeRead | null; error_code: number | null; error_message: string | null }> {
+): Promise<{ granted: ScopeRead | null; error_code: number | null; error_message: string | null; identity: TokenIdentity | null }> {
   const url = new URL('https://graph.facebook.com/v21.0/debug_token');
   url.searchParams.set('input_token', token);
   url.searchParams.set('access_token', token);
@@ -375,6 +357,7 @@ async function readDebugTokenScopes(
     if (!res.ok || !json.data) {
       return {
         granted: null,
+        identity: null,
         error_code: typeof json.error?.code === 'number' ? json.error.code : res.status,
         error_message: scrubSecret(json.error?.message || `Meta HTTP ${res.status}`, token),
       };
@@ -390,12 +373,18 @@ async function readDebugTokenScopes(
         if (row?.scope) granted.add(row.scope);
       }
     }
+    const identity = tokenIdentityFromDebug(json.data);
     if (granted.size === 0) {
-      return { granted: null, error_code: null, error_message: null };
+      return { granted: null, identity, error_code: null, error_message: null };
     }
-    return { granted: { granted: scopeNames(Array.from(granted)), source: 'debug_token' }, error_code: null, error_message: null };
+    return {
+      granted: { granted: scopeNames(Array.from(granted)), source: 'debug_token' },
+      identity,
+      error_code: null,
+      error_message: null,
+    };
   } catch (error) {
-    return { granted: null, error_code: null, error_message: graphMessage(error, token) };
+    return { granted: null, identity: null, error_code: null, error_message: graphMessage(error, token) };
   }
 }
 
@@ -403,21 +392,30 @@ function diagnosticsFromScopes(scopes: {
   source: ApprovalDiagnostics['scope_source'];
   granted: string[];
   missing: string[];
-}): ApprovalDiagnostics {
+  error_code?: number | null;
+  error_message?: string | null;
+  identity?: TokenIdentity | null;
+}): ApprovalDiagnostics & { token_identity: TokenIdentity | null } {
   return {
     scope_source: scopes.source,
     scopes_granted: scopeNames(scopes.granted),
     scopes_missing: scopeNames(scopes.missing),
     resolution: emptyResolution(),
-    meta_error_code: null,
-    meta_error_message: null,
+    meta_error_code: scopes.error_code ?? null,
+    meta_error_message: scopes.error_message ?? null,
+    token_identity: scopes.identity ?? null,
   };
 }
 
 async function rememberSync(
   supabase: ServiceClient,
   brandId: string,
-  patch: { ig_user_id?: string | null; last_error: string | null; ok: boolean; diagnostics: ApprovalDiagnostics },
+  patch: {
+    ig_user_id?: string | null;
+    last_error: string | null;
+    ok: boolean;
+    diagnostics: ApprovalDiagnostics & { token_identity?: TokenIdentity | null };
+  },
   now: Date,
 ): Promise<void> {
   const row: Record<string, unknown> = {
@@ -430,6 +428,7 @@ async function rememberSync(
     resolution: patch.diagnostics.resolution,
     meta_error_code: patch.diagnostics.meta_error_code,
     meta_error_message: patch.diagnostics.meta_error_message,
+    token_identity: patch.diagnostics.token_identity ?? null,
   };
   if (patch.ig_user_id) row.ig_user_id = patch.ig_user_id;
   if (patch.ok) row.last_ok_at = now.toISOString();
@@ -465,7 +464,7 @@ function updateFromPatch(patch: ApprovalPatch): Record<string, unknown> {
 export async function syncPartnershipApprovals(
   supabase: ServiceClient,
   now = new Date(),
-  deps: { graph?: GraphGet; fetch?: GraphFetch; token?: string } = {},
+  deps: { graph?: GraphGet; fetch?: GraphFetch; token?: string | null } = {},
 ): Promise<ApprovalSyncResult> {
   const today = utcToday(now);
   const graph = deps.graph ?? ((url: string, token: string) => metaGraphGet(url, token, deps.fetch));
@@ -492,28 +491,29 @@ export async function syncPartnershipApprovals(
   };
   if (byBrand.size === 0) return empty;
 
-  const token = deps.token ?? await readMetaToken(supabase);
+  const token = readPartnershipToken('token' in deps ? deps.token : undefined);
   if (!token) {
     const diagnostics = diagnosticsFromScopes({ source: 'unavailable', granted: [], missing: [] });
-    diagnostics.meta_error_message = 'META_ACCESS_TOKEN is not configured.';
-    const copy = approvalReadCopy(diagnostics);
     for (const brandId of Array.from(byBrand.keys())) {
-      await rememberSync(supabase, brandId, { last_error: copy.reason, ok: false, diagnostics }, now);
+      await rememberSync(supabase, brandId, { last_error: PARTNERSHIP_TOKEN_UNSET, ok: false, diagnostics }, now);
     }
     return { ...empty, unreadable: byBrand.size };
   }
 
-  const scopes = await readGrantedMetaScopes(token, deps.fetch);
+  const scopes = await readPartnershipTokenDebug(token, deps.fetch);
   const result: ApprovalSyncResult = {
     ...empty,
     scopes: { source: scopes.source, missing: scopes.missing },
   };
-  // debug_token is the authoritative scope list. /me/permissions can be a
-  // partial list for a system user, so a miss there still tries the read.
   // Only brands with an eligible file partnership are in byBrand. Archived
   // brands are skipped below. A brand with no such row is not synced.
-  if (scopes.source === 'debug_token' && scopes.missing.length > 0) {
+  // A missing scope, or a debug_token failure, stops before any page read
+  // so an empty page list is not described as a missing Instagram account.
+  if (scopes.missing.length > 0 || scopes.source !== 'debug_token') {
     const diagnostics = diagnosticsFromScopes(scopes);
+    if (!diagnostics.meta_error_message && scopes.missing.length === 0) {
+      diagnostics.meta_error_message = 'debug_token did not return scopes.';
+    }
     const copy = approvalReadCopy(diagnostics);
     for (const brandId of Array.from(byBrand.keys())) {
       await rememberSync(supabase, brandId, { last_error: copy.reason, ok: false, diagnostics }, now);

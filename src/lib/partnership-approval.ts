@@ -10,7 +10,12 @@ export const REQUIRED_META_SCOPES = [
   'instagram_branded_content_ads_brand',
   'instagram_basic',
   'business_management',
+  'pages_show_list',
+  'pages_read_engagement',
 ] as const;
+
+/** Shown when META_PARTNERSHIP_TOKEN is unset. The ads token is not used. */
+export const PARTNERSHIP_TOKEN_UNSET = 'Partnership Meta token not set up yet';
 
 export const CANT_READ_META = "Can't read Meta approvals";
 
@@ -360,8 +365,59 @@ export function pagesForBusiness(
  * A missing scope is "token missing instagram_basic".
  * Pages with neither Instagram field are "page {id} has no linked Instagram".
  */
+export interface TokenGranularScope {
+  scope: string;
+  target_ids: string[];
+}
+
+/** Non-secret fields from debug_token. No user id and no token. */
+export interface TokenIdentity {
+  type: string | null;
+  app_id: string | null;
+  application: string | null;
+  expires_at: number | null;
+  is_valid: boolean | null;
+  granular_scopes: TokenGranularScope[];
+}
+
+export function tokenIdentityFromDebug(data: unknown): TokenIdentity | null {
+  if (!data || typeof data !== 'object') return null;
+  const row = data as Record<string, unknown>;
+  const granular: TokenGranularScope[] = [];
+  if (Array.isArray(row.granular_scopes)) {
+    for (const item of row.granular_scopes) {
+      if (!item || typeof item !== 'object') continue;
+      const scope = scopeNames([String((item as { scope?: unknown }).scope || '')])[0];
+      if (!scope) continue;
+      const rawIds = (item as { target_ids?: unknown }).target_ids;
+      const target_ids = Array.isArray(rawIds)
+        ? rawIds.map((id) => String(id).trim()).filter((id) => /^\d+$/.test(id))
+        : [];
+      granular.push({ scope, target_ids });
+    }
+  }
+  const expires = row.expires_at;
+  return {
+    type: typeof row.type === 'string' ? row.type : null,
+    app_id: row.app_id === undefined || row.app_id === null ? null : String(row.app_id),
+    application: typeof row.application === 'string' ? row.application : null,
+    expires_at: typeof expires === 'number' && Number.isFinite(expires) ? expires : null,
+    is_valid: typeof row.is_valid === 'boolean' ? row.is_valid : null,
+    granular_scopes: granular,
+  };
+}
+
 export function approvalReadCopy(input: ApprovalDiagnostics): { reason: string; adminDetail: string } {
-  const missing = scopeNames(input.scopes_missing);
+  const recorded = scopeNames(input.scopes_missing);
+  const implied = input.scopes_granted.length ? missingMetaScopes(scopeNames(input.scopes_granted)) : [];
+  const missing = scopeNames([...recorded, ...implied]);
+  if (missing.length > 0) {
+    return {
+      reason: cantReadMessage(`The Meta token is missing ${missing.join(', ')}.`),
+      adminDetail: `token missing ${missing.join(', ')}`,
+    };
+  }
+
   const steps = input.resolution?.steps || [];
   const pages = steps.find((step) => step.step === 'promote_pages');
   const accounts = steps.find((step) => step.step === 'instagram_accounts');
