@@ -1,0 +1,581 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import {
+  AlertCircle,
+  Archive,
+  ArrowRight,
+  Check,
+  Copy,
+  Download,
+  Hammer,
+  Inbox,
+  Loader,
+  Rocket,
+} from 'lucide-react';
+import Navbar from '@/components/Navbar';
+import BatchKindBadges from '@/components/BatchKindBadges';
+import { createClient } from '@/lib/supabase';
+import { hidesPartnershipDownload, usageEndLabel } from '@/lib/partnerships';
+import { localToday, usageEndDateError } from '@/lib/usage-end-date';
+
+type BatchStatus = 'new' | 'building' | 'ready' | 'launched';
+
+interface PartnershipFile {
+  id: string;
+  file_name: string;
+  product_name?: string | null;
+}
+
+interface PartnershipBatch {
+  id: string;
+  batch_name: string;
+  brand_id: string;
+  brand_name: string;
+  creative_type: string;
+  creator_name: string;
+  creator_social_handle: string | null;
+  is_carousel: boolean;
+  is_flexible: boolean;
+  is_whitelist: boolean;
+  batch_status: BatchStatus;
+  file_count: number;
+  created_at: string;
+  launched_at: string | null;
+  usage_end_date: string | null;
+  usage_start_date: string | null;
+  usage_perpetual: boolean;
+  partnership_delivery: string | null;
+  ad_code: string | null;
+  rights_terms: string | null;
+  platform: string | null;
+  product_name: string | null;
+  notion_page_url: string | null;
+  files: PartnershipFile[];
+}
+
+const statusConfig: Record<BatchStatus, { label: string; color: string; bg: string; icon: typeof Inbox }> = {
+  new: { label: 'New', color: '#C8B89A', bg: 'rgba(200,184,154,0.10)', icon: Inbox },
+  building: { label: 'Building', color: '#9AADCC', bg: 'rgba(154,173,204,0.10)', icon: Hammer },
+  ready: { label: 'Ready to Launch', color: '#9AC8A7', bg: 'rgba(154,200,167,0.10)', icon: Rocket },
+  launched: { label: 'Launched', color: '#6B6560', bg: 'rgba(107,101,96,0.08)', icon: Archive },
+};
+
+const SELECT = `
+  id, batch_name, brand_id, creative_type, creator_name, creator_social_handle,
+  is_carousel, is_flexible, is_whitelist, batch_status, file_count, created_at, launched_at,
+  usage_end_date, usage_start_date, usage_perpetual, partnership_delivery, ad_code,
+  rights_terms, platform, product_name, notion_page_url,
+  brands:brand_id (name, archived_at),
+  submission_files (id, file_name, product_name)
+`;
+
+function timeAgo(dateStr: string) {
+  const diff = Date.now() - new Date(dateStr).getTime();
+  const mins = Math.floor(diff / 60000);
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  return `${Math.floor(hrs / 24)}d ago`;
+}
+
+function productOf(batch: PartnershipBatch): string | null {
+  const own = batch.product_name?.trim();
+  if (own) return own;
+  const fromFile = batch.files.find((file) => file.product_name?.trim())?.product_name?.trim();
+  return fromFile || null;
+}
+
+function PartnershipCard({
+  batch,
+  isAdmin,
+  onStatus,
+  onDownload,
+  downloading,
+}: {
+  batch: PartnershipBatch;
+  isAdmin: boolean;
+  onStatus: (id: string, status: BatchStatus) => void;
+  onDownload: (id: string) => void;
+  downloading: boolean;
+}) {
+  const [usageEndDate, setUsageEndDate] = useState((batch.usage_end_date || '').slice(0, 10));
+  const [usageMessage, setUsageMessage] = useState('');
+  const [usageBusy, setUsageBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const config = statusConfig[batch.batch_status];
+  const endLabel = usageEndLabel(batch);
+  const product = productOf(batch);
+  const showDownload = !hidesPartnershipDownload(batch);
+  const dateIsSet = endLabel !== null && endLabel !== 'Perpetual';
+
+  const saveUsageDate = async () => {
+    const dateError = usageEndDateError(usageEndDate, localToday());
+    if (dateError) {
+      setUsageMessage(dateError);
+      return;
+    }
+    setUsageBusy(true);
+    setUsageMessage('');
+    try {
+      const supabase = createClient();
+      const { data: { session } } = await supabase.auth.getSession();
+      const res = await fetch('/api/submissions/usage-task', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
+        },
+        body: JSON.stringify({
+          submission_id: batch.id,
+          usage_end_date: usageEndDate || null,
+        }),
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setUsageMessage(payload.error || 'Could not save the usage end date');
+        return;
+      }
+      if (payload.taskOk === false) setUsageMessage('Saved. The usage task will retry.');
+      else if (payload.action === 'updated') setUsageMessage('Notion due date updated');
+      else if (payload.action === 'created') setUsageMessage('Notion task saved');
+      else if (payload.action === 'missing_key') setUsageMessage('Saved. Notion is not configured yet.');
+      else setUsageMessage('Saved');
+    } catch {
+      setUsageMessage('Saved date could not reach the usage task');
+    } finally {
+      setUsageBusy(false);
+    }
+  };
+
+  const copyCode = async () => {
+    if (!batch.ad_code) return;
+    try {
+      await navigator.clipboard.writeText(batch.ad_code);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  return (
+    <article
+      id={`batch-${batch.id}`}
+      className="rounded-xl p-4"
+      style={{ backgroundColor: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}
+    >
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            {batch.brand_name ? (
+              <span
+                className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded"
+                style={{ backgroundColor: 'rgba(200,184,154,0.15)', color: '#C8B89A' }}
+              >
+                {batch.brand_name}
+              </span>
+            ) : null}
+            <span className="font-semibold text-sm text-[#F5F5F8]">{batch.batch_name}</span>
+            <BatchKindBadges
+              isCarousel={batch.is_carousel}
+              isFlexible={batch.is_flexible}
+              isPartnership
+            />
+          </div>
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
+            <span>{batch.creator_name || 'No creator name'}</span>
+            {batch.creator_social_handle ? <span>{batch.creator_social_handle}</span> : null}
+            {product ? <span>{product}</span> : null}
+            <span>{batch.file_count} file{batch.file_count === 1 ? '' : 's'}</span>
+            <span>{timeAgo(batch.created_at)}</span>
+            {batch.platform ? <span className="uppercase">{batch.platform}</span> : null}
+          </div>
+        </div>
+        <span
+          className="text-xs font-semibold px-2.5 py-1 rounded-lg shrink-0"
+          style={{ backgroundColor: config.bg, color: config.color }}
+        >
+          {config.label}
+        </span>
+      </div>
+
+      {endLabel || dateIsSet ? (
+        <div className="mt-3 text-xs">
+          <span className="text-gray-500">Usage </span>
+          {batch.usage_start_date ? (
+            <span className="text-gray-300">{batch.usage_start_date.slice(0, 10)} – </span>
+          ) : null}
+          {endLabel === 'Perpetual' ? (
+            <span style={{ color: '#C8B89A' }}>Perpetual</span>
+          ) : dateIsSet ? (
+            <span className="inline-flex flex-wrap items-center gap-2">
+              <input
+                type="date"
+                value={usageEndDate}
+                min={localToday()}
+                disabled={usageBusy}
+                onChange={(event) => setUsageEndDate(event.target.value)}
+                className="bg-transparent text-gray-300 focus:outline-none"
+                style={{ colorScheme: 'dark' }}
+                aria-label="Usage end date"
+              />
+              <button
+                type="button"
+                disabled={usageBusy}
+                onClick={() => void saveUsageDate()}
+                className="font-semibold disabled:opacity-50"
+                style={{ color: '#C8B89A' }}
+              >
+                {usageBusy ? 'Saving…' : 'Save'}
+              </button>
+              {batch.notion_page_url ? (
+                <a href={batch.notion_page_url} target="_blank" rel="noopener noreferrer" style={{ color: '#9AADCC' }}>
+                  Notion task
+                </a>
+              ) : null}
+            </span>
+          ) : (
+            <span className="text-gray-300">{endLabel}</span>
+          )}
+          {usageMessage ? <span className="ml-2 text-gray-500">{usageMessage}</span> : null}
+        </div>
+      ) : null}
+
+      {batch.ad_code ? (
+        <div className="mt-3 flex items-start gap-2">
+          <pre
+            className="min-w-0 flex-1 whitespace-pre-wrap break-all rounded-lg px-3 py-2 text-xs text-[#F5F5F8]"
+            style={{ backgroundColor: 'rgba(255,255,255,0.04)' }}
+          >
+            {batch.ad_code}
+          </pre>
+          <button
+            type="button"
+            onClick={() => void copyCode()}
+            className="flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold"
+            style={{ color: '#C8B89A', backgroundColor: 'rgba(200,184,154,0.12)' }}
+          >
+            {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+            {copied ? 'Copied' : 'Copy'}
+          </button>
+        </div>
+      ) : null}
+
+      {batch.rights_terms ? (
+        <p className="mt-3 text-xs text-gray-400 whitespace-pre-wrap">{batch.rights_terms}</p>
+      ) : null}
+
+      {batch.files.length > 0 ? (
+        <ul className="mt-3 space-y-1">
+          {batch.files.map((file) => (
+            <li key={file.id} className="truncate text-xs text-gray-500">
+              {file.file_name}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {isAdmin && batch.batch_status === 'new' ? (
+          <button
+            type="button"
+            onClick={() => onStatus(batch.id, 'building')}
+            className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
+            style={{ backgroundColor: 'rgba(154,173,204,0.15)', color: '#9AADCC' }}
+          >
+            <Hammer className="w-3.5 h-3.5" />
+            Start Building
+          </button>
+        ) : null}
+        {isAdmin && batch.batch_status === 'building' ? (
+          <button
+            type="button"
+            onClick={() => onStatus(batch.id, 'ready')}
+            className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
+            style={{ backgroundColor: 'rgba(154,200,167,0.15)', color: '#9AC8A7' }}
+          >
+            Mark Ready
+          </button>
+        ) : null}
+        {isAdmin && batch.batch_status === 'ready' ? (
+          <button
+            type="button"
+            onClick={() => onStatus(batch.id, 'launched')}
+            className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
+            style={{ backgroundColor: 'rgba(200,184,154,0.2)', color: '#C8B89A' }}
+          >
+            <Rocket className="w-3.5 h-3.5" />
+            Launched
+          </button>
+        ) : null}
+        {showDownload ? (
+          <button
+            type="button"
+            onClick={() => onDownload(batch.id)}
+            disabled={downloading}
+            className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
+            style={{ backgroundColor: 'rgba(154,173,204,0.12)', color: '#9AADCC' }}
+          >
+            <Download className="w-3.5 h-3.5" />
+            {downloading ? 'Downloading…' : 'Download'}
+          </button>
+        ) : null}
+        {batch.batch_status === 'launched' && batch.launched_at ? (
+          <span className="text-xs text-gray-500">
+            Launched {new Date(batch.launched_at).toLocaleDateString()}
+          </span>
+        ) : null}
+      </div>
+    </article>
+  );
+}
+
+export default function PartnershipsPage() {
+  const router = useRouter();
+  const supabase = createClient();
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [batches, setBatches] = useState<PartnershipBatch[]>([]);
+  const [downloading, setDownloading] = useState<string | null>(null);
+  const [brandFilter, setBrandFilter] = useState('all');
+
+  const load = useCallback(async () => {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) {
+      router.push('/');
+      return;
+    }
+    const { data: profile } = await supabase
+      .from('users_profile')
+      .select('role, brand_id')
+      .eq('id', session.user.id)
+      .single();
+    if (!profile || !['admin', 'strategist', 'founder'].includes(profile.role)) {
+      router.push('/dashboard');
+      return;
+    }
+    const admin = profile.role === 'admin';
+    setIsAdmin(admin);
+
+    let query = supabase
+      .from('submissions')
+      .select(SELECT)
+      .eq('is_whitelist', true)
+      .order('created_at', { ascending: false });
+    if (!admin && profile.brand_id) query = query.eq('brand_id', profile.brand_id);
+
+    const { data, error: loadError } = await query;
+    if (loadError) {
+      setError(loadError.message);
+      setLoading(false);
+      return;
+    }
+    const mapped: PartnershipBatch[] = ((data || []) as unknown as Array<Record<string, unknown>>)
+      .filter((row) => {
+        const brand = row.brands as { archived_at?: string | null } | null;
+        return !brand?.archived_at;
+      })
+      .map((row) => {
+        const brand = row.brands as { name?: string } | null;
+        return {
+          id: String(row.id),
+          batch_name: String(row.batch_name || ''),
+          brand_id: String(row.brand_id || ''),
+          brand_name: brand?.name || '',
+          creative_type: String(row.creative_type || ''),
+          creator_name: String(row.creator_name || ''),
+          creator_social_handle: (row.creator_social_handle as string | null) || null,
+          is_carousel: !!row.is_carousel,
+          is_flexible: !!row.is_flexible,
+          is_whitelist: true,
+          batch_status: (row.batch_status as BatchStatus) || 'new',
+          file_count: Number(row.file_count || 0),
+          created_at: String(row.created_at || ''),
+          launched_at: (row.launched_at as string | null) || null,
+          usage_end_date: (row.usage_end_date as string | null) || null,
+          usage_start_date: (row.usage_start_date as string | null) || null,
+          usage_perpetual: !!row.usage_perpetual,
+          partnership_delivery: (row.partnership_delivery as string | null) || null,
+          ad_code: (row.ad_code as string | null) || null,
+          rights_terms: (row.rights_terms as string | null) || null,
+          platform: (row.platform as string | null) || null,
+          product_name: (row.product_name as string | null) || null,
+          notion_page_url: (row.notion_page_url as string | null) || null,
+          files: ((row.submission_files as PartnershipFile[]) || []),
+        };
+      });
+    setBatches(mapped);
+    setError(null);
+    setLoading(false);
+  }, [router, supabase]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const scoped = brandFilter === 'all' ? batches : batches.filter((batch) => batch.brand_id === brandFilter);
+  const sections: BatchStatus[] = ['new', 'building', 'ready', 'launched'];
+  const brands = Array.from(
+    new Map(batches.filter((batch) => batch.brand_name).map((batch) => [batch.brand_id, batch.brand_name])).entries()
+  );
+
+  const changeStatus = async (id: string, status: BatchStatus) => {
+    const { data: { session } } = await supabase.auth.getSession();
+    const res = await fetch('/api/batch-status', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
+      },
+      body: JSON.stringify({ submissionId: id, status }),
+    });
+    if (!res.ok) {
+      setError('Failed to update status');
+      return;
+    }
+    setBatches((prev) =>
+      prev.map((batch) =>
+        batch.id === id
+          ? { ...batch, batch_status: status, launched_at: status === 'launched' ? new Date().toISOString() : batch.launched_at }
+          : batch
+      )
+    );
+  };
+
+  const download = async (id: string) => {
+    setDownloading(id);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const res = await fetch(`/api/batch-download?id=${id}`, {
+        headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {},
+      });
+      if (!res.ok) {
+        const payload = await res.json().catch(() => ({}));
+        throw new Error(payload.error || 'Download failed');
+      }
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      const disposition = res.headers.get('Content-Disposition');
+      anchor.download = disposition?.match(/filename="(.+)"/)?.[1] || 'batch.zip';
+      document.body.appendChild(anchor);
+      anchor.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(anchor);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Download failed');
+    } finally {
+      setDownloading(null);
+    }
+  };
+
+  if (loading) {
+    return (
+      <Navbar>
+        <div className="min-h-screen flex items-center justify-center">
+          <Loader className="w-8 h-8 text-[#C8B89A] animate-spin" />
+        </div>
+      </Navbar>
+    );
+  }
+
+  return (
+    <Navbar>
+      <div className="max-w-5xl mx-auto px-6 py-8">
+        <div className="mb-8">
+          <h1 className="text-2xl font-bold text-[#F5F5F8] tracking-tight">Partnerships</h1>
+          <p className="text-sm text-[#ABABAB] mt-1">
+            Whitelist batches, separate from the creative queue.
+          </p>
+        </div>
+
+        {error ? (
+          <div
+            className="mb-6 p-4 rounded-lg flex items-center gap-3"
+            style={{ backgroundColor: 'rgba(255,50,50,0.08)', border: '1px solid rgba(255,50,50,0.2)' }}
+          >
+            <AlertCircle className="w-5 h-5 text-red-400" />
+            <p className="text-sm text-red-400">{error}</p>
+          </div>
+        ) : null}
+
+        {isAdmin && brands.length > 1 ? (
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setBrandFilter('all')}
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold"
+              style={{
+                backgroundColor: brandFilter === 'all' ? 'rgba(200,184,154,0.2)' : 'rgba(255,255,255,0.03)',
+                color: brandFilter === 'all' ? '#C8B89A' : '#666',
+              }}
+            >
+              All brands ({batches.length})
+            </button>
+            {brands.map(([id, name]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setBrandFilter(id)}
+                className="px-3 py-1.5 rounded-lg text-xs font-semibold"
+                style={{
+                  backgroundColor: brandFilter === id ? 'rgba(200,184,154,0.2)' : 'rgba(255,255,255,0.03)',
+                  color: brandFilter === id ? '#C8B89A' : '#666',
+                }}
+              >
+                {name} ({batches.filter((batch) => batch.brand_id === id).length})
+              </button>
+            ))}
+          </div>
+        ) : null}
+
+        <div className="mb-8 flex items-center gap-2 overflow-x-auto p-3 rounded-xl bg-white/[0.02] border border-white/5">
+          {sections.map((status, index) => {
+            const cfg = statusConfig[status];
+            const count = scoped.filter((batch) => batch.batch_status === status).length;
+            return (
+              <div key={status} className="flex items-center gap-2">
+                {index > 0 ? <ArrowRight className="w-3.5 h-3.5 text-gray-600" /> : null}
+                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg" style={{ backgroundColor: cfg.bg }}>
+                  <span className="text-xs font-semibold" style={{ color: cfg.color }}>{cfg.label}</span>
+                  <span className="text-xs font-bold" style={{ color: cfg.color }}>{count}</span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {scoped.length === 0 ? (
+          <p className="py-16 text-center text-sm text-gray-500">No partnership batches yet.</p>
+        ) : (
+          sections.map((status) => {
+            const rows = scoped.filter((batch) => batch.batch_status === status);
+            if (rows.length === 0) return null;
+            const cfg = statusConfig[status];
+            return (
+              <section key={status} className="mb-8">
+                <h2 className="mb-3 text-sm font-semibold" style={{ color: cfg.color }}>{cfg.label}</h2>
+                <div className="space-y-2">
+                  {rows.map((batch) => (
+                    <PartnershipCard
+                      key={batch.id}
+                      batch={batch}
+                      isAdmin={isAdmin}
+                      onStatus={changeStatus}
+                      onDownload={download}
+                      downloading={downloading === batch.id}
+                    />
+                  ))}
+                </div>
+              </section>
+            );
+          })
+        )}
+      </div>
+    </Navbar>
+  );
+}

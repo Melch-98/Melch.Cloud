@@ -7,9 +7,6 @@ import {
   Loader,
   Hammer,
   FileText,
-  Package,
-  Shuffle,
-  Users as UsersIcon,
   ChevronDown,
   ChevronRight,
   Copy,
@@ -21,6 +18,7 @@ import {
   Play,
 } from 'lucide-react';
 import Navbar from '@/components/Navbar';
+import BatchKindBadges from '@/components/BatchKindBadges';
 import { createClient } from '@/lib/supabase';
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -399,20 +397,7 @@ export default function AdLabPage() {
                 ) : (
                   <ul>
                     {visibleBatches.map((b) => {
-                      const typeIcon = b.is_carousel
-                        ? Package
-                        : b.is_flexible
-                        ? Shuffle
-                        : b.is_whitelist
-                        ? UsersIcon
-                        : null;
-                      const typeLabel = b.is_carousel
-                        ? 'Carousel'
-                        : b.is_flexible
-                        ? 'Flexible'
-                        : b.is_whitelist
-                        ? 'Whitelist'
-                        : b.creative_type || 'Standard';
+                      const typeLabel = b.creative_type || 'Standard';
                       const isOpen = expandedBatch === b.id;
                       return (
                         <li
@@ -441,17 +426,8 @@ export default function AdLabPage() {
                                 </span>
                               </div>
                               <div className="flex items-center gap-3 text-[11px]" style={{ color: '#6B6560' }}>
-                                {typeIcon ? (
-                                  <span className="flex items-center gap-1">
-                                    {(() => {
-                                      const Icon = typeIcon;
-                                      return <Icon className="w-3 h-3" />;
-                                    })()}
-                                    {typeLabel}
-                                  </span>
-                                ) : (
-                                  <span>{typeLabel}</span>
-                                )}
+                                <BatchKindBadges isCarousel={b.is_carousel} isFlexible={b.is_flexible} isPartnership={b.is_whitelist} />
+                                {!b.is_carousel && !b.is_flexible ? <span>{typeLabel}</span> : null}
                                 <span>·</span>
                                 <span>{b.file_count} file{b.file_count === 1 ? '' : 's'}</span>
                                 <span>·</span>
