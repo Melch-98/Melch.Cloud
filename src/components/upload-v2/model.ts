@@ -33,7 +33,7 @@ export const BATCH_MAX_CREATIVES = 20;
 
 /**
  * Optional chips. All false is the default: each file is a plain creative.
- * Carousel and flexible cannot both be on. Whitelist is a flag and may sit on any of the three.
+ * Carousel and flexible cannot both be on. The simple form does not offer whitelist.
  */
 export type UploadModes = {
   whitelist: boolean;
@@ -80,14 +80,13 @@ export function nameTypeForModes(modes: UploadModes): CreativeType | null {
   const normalized = normalizeUploadModes(modes);
   if (normalized.carousel) return 'carousel';
   if (normalized.flexible) return 'flexible';
-  if (normalized.whitelist) return 'whitelist';
   return null;
 }
 
-/** Creator, product, and angle stay hidden until a chip is on. */
+/** Creator, product, and angle stay hidden until Carousel or Flexible is on. */
 export function showsCreativeDetails(modes: UploadModes): boolean {
   const normalized = normalizeUploadModes(modes);
-  return normalized.whitelist || normalized.carousel || normalized.flexible;
+  return normalized.carousel || normalized.flexible;
 }
 
 export function modeSummary(modes: UploadModes): string {
@@ -98,8 +97,7 @@ export function modeSummary(modes: UploadModes): string {
     : structure === 'flexible'
       ? 'One flexible creative, up to 10 assets.'
       : `Each file is its own creative, up to ${BATCH_MAX_CREATIVES}. Original names are kept.`;
-  if (!normalized.whitelist) return lead;
-  return `${lead} Whitelist adds a usage end date.`;
+  return lead;
 }
 
 export function structureCap(structure: UploadStructure): number {

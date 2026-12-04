@@ -1,6 +1,5 @@
 import { deriveBatchCreativeType } from '@/lib/batch-creative-type';
 import { normalizeLandingPageUrl } from '@/lib/landing-page-url';
-import { usageEndDateError } from '@/lib/usage-end-date';
 import {
   batchFileNamePreview,
   fileExtension,
@@ -191,13 +190,13 @@ export function mapV2Submission(input: MapV2Input): MappedSubmission {
   const names = dedupeStoredFileNames(pieces.map((piece) => storedName({ ...input, modes }, piece, structure)));
   const isCarousel = modes.carousel;
   const isFlexible = modes.flexible;
-  const isWhitelist = modes.whitelist;
+  // Partnerships are created on /partnerships/new. This form never sets the flag,
+  // even if an older client still sends the whitelist mode.
+  const isWhitelist = false;
   const creative = input.creative;
-  const detailed = isWhitelist || isCarousel || isFlexible;
+  const detailed = isCarousel || isFlexible;
 
-  const usageEndDate = isWhitelist && !creative.perpetual
-    ? creative.usageEndDate.trim() || null
-    : null;
+  const usageEndDate = null;
   const landing = normalizeLandingPageUrl(input.landingPageUrl ?? '');
 
   const submission: SubmissionInsertRow = {
@@ -210,7 +209,7 @@ export function mapV2Submission(input: MapV2Input): MappedSubmission {
       { isCarousel, isFlexible },
     ),
     creator_name: detailed ? input.creatorName.trim() : '',
-    creator_social_handle: isWhitelist ? creative.handle.trim() || null : null,
+    creator_social_handle: null,
     landing_page_url: landing.error ? '' : landing.value,
     copy_title: '',
     copy_headline: null,
@@ -268,9 +267,5 @@ export function v2SubmitBlocker(input: {
   if (count < 1) return 'Add at least one file';
   const capacity = structureCapacityMessage(uploadStructure(modes), count);
   if (capacity) return capacity;
-  if (modes.whitelist && !input.creative.perpetual) {
-    const usageError = usageEndDateError(input.creative.usageEndDate, input.today);
-    if (usageError) return usageError;
-  }
   return normalizeLandingPageUrl(input.landingPageUrl ?? '').error;
 }

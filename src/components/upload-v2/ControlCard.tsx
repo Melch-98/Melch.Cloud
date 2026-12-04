@@ -8,7 +8,6 @@ import {
   GripVertical,
   Layers,
   Upload,
-  Users,
   type LucideIcon,
 } from 'lucide-react';
 import {
@@ -39,7 +38,6 @@ import {
   type UploadModes,
 } from '@/components/upload-v2/model';
 import { normalizeLandingPageUrl } from '@/lib/landing-page-url';
-import { localToday, usageEndDateError } from '@/lib/usage-end-date';
 
 const inputClass =
   'h-10 w-full rounded-lg px-3 text-sm text-[#F5F5F8] placeholder:text-gray-600 focus:outline-none focus:border-[#C8B89A]/40';
@@ -52,7 +50,6 @@ const inputStyle: React.CSSProperties = {
 const fieldLabelClass = 'mb-1.5 block text-[11px] font-medium uppercase tracking-wider text-gray-500';
 
 const MODE_OPTIONS: { key: keyof UploadModes; label: string; icon: LucideIcon }[] = [
-  { key: 'whitelist', label: 'Whitelist', icon: Users },
   { key: 'carousel', label: 'Carousel', icon: GalleryHorizontal },
   { key: 'flexible', label: 'Flexible', icon: Layers },
 ];
@@ -482,9 +479,6 @@ export default function ControlCard(props: ControlCardProps) {
     submitSuccess,
     onSubmit,
   } = props;
-  const handleId = useId();
-  const usageDateId = useId();
-  const perpetualId = useId();
   const angleId = useId();
   const captionId = useId();
   const headlineId = useId();
@@ -496,7 +490,6 @@ export default function ControlCard(props: ControlCardProps) {
   const [dragIndex, setDragIndex] = useState<number | null>(null);
 
   const activeCard = creative.cards[Math.min(creative.cards.length - 1, Math.max(0, cardIndex))];
-  const usageError = creative.perpetual ? null : usageEndDateError(creative.usageEndDate, localToday());
   const landingError = normalizeLandingPageUrl(landingPageUrl).error;
   const cropNote = shownMedia?.width && shownMedia.height
     ? aspectCropNote(shownMedia.width, shownMedia.height, creative.ratio)
@@ -866,7 +859,7 @@ export default function ControlCard(props: ControlCardProps) {
 
       <section data-section="options" className="border-t border-white/[0.06] px-4 py-4 sm:px-5">
         <SectionHeading index={2} title="Options" hint="Optional" />
-        <div role="group" aria-label="Optional creative type" className="grid grid-cols-3 gap-2">
+        <div role="group" aria-label="Optional creative type" className="grid grid-cols-2 gap-2">
           {MODE_OPTIONS.map((option) => {
             const selected = modes[option.key];
             const Icon = option.icon;
@@ -955,81 +948,20 @@ export default function ControlCard(props: ControlCardProps) {
       <section data-section="details" className="border-t border-white/[0.06] px-4 py-4 sm:px-5">
         <SectionHeading index={3} title="Details" />
         <div className="space-y-3">
-          <div className={`grid grid-cols-1 gap-3 ${modes.whitelist ? 'sm:grid-cols-2' : ''}`}>
-            <div>
-              <label htmlFor="upload-v2-creator-name" className={fieldLabelClass}>
-                Creator name
-              </label>
-              <input
-                id="upload-v2-creator-name"
-                value={creatorName}
-                onChange={(event) => onCreatorName(event.target.value)}
-                placeholder="Creator name"
-                autoComplete="off"
-                className={inputClass}
-                style={inputStyle}
-              />
-            </div>
-            {modes.whitelist ? (
-              <div>
-                <label htmlFor={handleId} className={fieldLabelClass}>
-                  Creator handle
-                </label>
-                <input
-                  id={handleId}
-                  value={creative.handle}
-                  onChange={(event) => onPatch({ handle: event.target.value })}
-                  placeholder="@sample.creator"
-                  autoComplete="off"
-                  className={inputClass}
-                  style={inputStyle}
-                />
-              </div>
-            ) : null}
+          <div>
+            <label htmlFor="upload-v2-creator-name" className={fieldLabelClass}>
+              Creator name
+            </label>
+            <input
+              id="upload-v2-creator-name"
+              value={creatorName}
+              onChange={(event) => onCreatorName(event.target.value)}
+              placeholder="Creator name"
+              autoComplete="off"
+              className={inputClass}
+              style={inputStyle}
+            />
           </div>
-
-          {modes.whitelist ? (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <label htmlFor={usageDateId} className={fieldLabelClass}>
-                  Usage end date
-                </label>
-                <input
-                  id={usageDateId}
-                  type="date"
-                  value={creative.perpetual ? '' : creative.usageEndDate}
-                  min={localToday()}
-                  disabled={creative.perpetual}
-                  onChange={(event) => {
-                    const value = event.target.value;
-                    onPatch({ usageEndDate: value, perpetual: value ? false : creative.perpetual });
-                  }}
-                  className={`${inputClass} disabled:cursor-not-allowed disabled:opacity-40`}
-                  style={{ ...inputStyle, colorScheme: 'dark' }}
-                />
-              </div>
-              <div className="flex items-end">
-                <label htmlFor={perpetualId} className="flex h-10 items-center gap-2 text-sm text-[#F5F5F8]">
-                  <input
-                    id={perpetualId}
-                    type="checkbox"
-                    checked={creative.perpetual}
-                    onChange={(event) => {
-                      if (event.target.checked) onPatch({ perpetual: true, usageEndDate: '' });
-                      else onPatch({ perpetual: false });
-                    }}
-                    className="h-3.5 w-3.5 accent-[#C8B89A]"
-                  />
-                  Perpetual
-                </label>
-              </div>
-              {usageError ? (
-                <p className="text-[11px] text-red-400 sm:col-span-2">{usageError}</p>
-              ) : (
-                <p className="text-[11px] text-gray-600 sm:col-span-2">Optional. Today or later.</p>
-              )}
-            </div>
-          ) : null}
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <ProductField

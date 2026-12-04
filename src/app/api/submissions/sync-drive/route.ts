@@ -81,7 +81,7 @@ export async function POST(req: NextRequest) {
   const { data: submission, error: subError } = await supabase
     .from('submissions')
     .select(
-      `id, batch_name, brand_id, drive_sync_status,
+      `id, batch_name, brand_id, drive_sync_status, is_whitelist,
        brands:brand_id (id, name, dropbox_folder_path),
        submission_files (id, file_name, file_url, file_type, file_size, dropbox_path, dropbox_job_id)`
     )
@@ -106,6 +106,17 @@ export async function POST(req: NextRequest) {
   const batchPath = `${brandPath}/${batchSegment}`;
 
   const allFiles: any[] = sub.submission_files || [];
+
+  // A code-only partnership has no storage object and nothing for Dropbox.
+  // The notice above already ran when the caller asked for it.
+  if (sub.is_whitelist && allFiles.length === 0) {
+    await supabase
+      .from('submissions')
+      .update({ drive_sync_status: 'skipped', drive_sync_error: null })
+      .eq('id', submissionId);
+    return NextResponse.json({ ok: true, skipped: 'ad_code', uploaded: 0 });
+  }
+
   const pendingFiles = allFiles.filter((f: any) => fileAwaitingDropboxCopy(f));
 
   // If all files already synced (e.g. previous partial run finished them all),

@@ -88,7 +88,7 @@ describe('dedupeStoredFileNames', () => {
 });
 
 describe('mapV2Submission', () => {
-  it('maps a whitelist creative and keeps the detected aspect off the crop target', () => {
+  it('ignores a leftover whitelist flag and keeps the detected aspect off the crop target', () => {
     const source = file('morning.mp4', 'video/mp4', 4000);
     const mapped = mapV2Submission(input({
       creatorName: '  Jane Doe  ',
@@ -112,20 +112,20 @@ describe('mapV2Submission', () => {
       drive_sync_status: 'pending',
       batch_name: 'MNT_261025_0001',
       creative_type: 'video',
-      creator_name: 'Jane Doe',
-      creator_social_handle: '@jane',
-      copy_body: 'Hold the frame',
+      creator_name: '',
+      creator_social_handle: null,
+      copy_body: '',
       is_carousel: false,
       is_flexible: false,
-      is_whitelist: true,
-      usage_end_date: '2026-12-31',
+      is_whitelist: false,
+      usage_end_date: null,
       file_count: 1,
     });
     expect(mapped.submission.creative_type).not.toBe('whitelist');
     expect(mapped.files).toHaveLength(1);
     expect(mapped.files[0].file).toBe(source);
     expect(mapped.files[0].row).toMatchObject({
-      file_name: 'jane-doe_whitelist_chicken-bone-broth_morning-ritual.mp4',
+      file_name: 'morning.mp4',
       original_file_name: 'morning.mp4',
       file_type: 'video/mp4',
       file_size: 4000,
@@ -134,8 +134,8 @@ describe('mapV2Submission', () => {
       width: 1080,
       height: 1920,
       product_id: null,
-      product_name: 'Chicken Bone Broth',
-      hook_angle: 'Morning ritual',
+      product_name: null,
+      hook_angle: null,
       copy_headline: null,
     });
   });
@@ -289,7 +289,7 @@ describe('mapV2Submission', () => {
     expect(mapped.files.every((item) => item.row.product_name === null && item.row.hook_angle === null)).toBe(true);
   });
 
-  it('maps plain whitelist creatives with the whitelist slug and a shared usage date', () => {
+  it('keeps plain files under their original names when a whitelist flag is still set', () => {
     const names = ['pour.jpg', 'shelf.jpg'];
     const mapped = mapV2Submission(input({
       creatorName: 'Jane',
@@ -312,20 +312,17 @@ describe('mapV2Submission', () => {
     }));
     expect(mapped.submission).toMatchObject({
       creative_type: 'static',
-      creator_name: 'Jane',
-      creator_social_handle: '@jane',
-      copy_body: 'Whitelisted',
+      creator_name: '',
+      creator_social_handle: null,
+      copy_body: '',
       is_carousel: false,
       is_flexible: false,
-      is_whitelist: true,
-      usage_end_date: '2026-12-31',
+      is_whitelist: false,
+      usage_end_date: null,
       file_count: 2,
     });
-    expect(mapped.files.map((item) => item.row.file_name)).toEqual([
-      'jane_whitelist_serum_morning.jpg',
-      'jane_whitelist_serum_morning-2.jpg',
-    ]);
-    expect(mapped.files.every((item) => item.row.product_name === 'Serum' && item.row.hook_angle === 'Morning')).toBe(true);
+    expect(mapped.files.map((item) => item.row.file_name)).toEqual(names);
+    expect(mapped.files.every((item) => item.row.product_name === null && item.row.hook_angle === null)).toBe(true);
   });
 
   it('lets whitelist sit on a carousel and drops flexible when both structure chips are set', () => {
@@ -346,11 +343,11 @@ describe('mapV2Submission', () => {
     expect(mapped.submission).toMatchObject({
       creative_type: 'carousel',
       creator_name: 'Jane',
-      creator_social_handle: '@jane',
+      creator_social_handle: null,
       is_carousel: true,
       is_flexible: false,
-      is_whitelist: true,
-      usage_end_date: '2026-12-31',
+      is_whitelist: false,
+      usage_end_date: null,
       file_count: 1,
     });
     expect(mapped.files[0].row.file_name).toBe('jane_carousel_serum_morning.jpg');
@@ -430,7 +427,7 @@ describe('mapV2Submission', () => {
 describe('v2SubmitBlocker', () => {
   const today = '2026-10-25';
 
-  it('requires a brand, a file, and a usable whitelist date', () => {
+  it('requires a brand and a file, and does not apply a usage date rule', () => {
     const base = {
       modes: modes({ whitelist: true }),
       creative: creative(),
@@ -444,25 +441,6 @@ describe('v2SubmitBlocker', () => {
       brandId: 'brand-1',
       creative: creative({
         usageEndDate: '2026-10-01',
-        media: local(file('a.jpg', 'image/jpeg'), 1080, 1080, '1x1'),
-      }),
-      plainCreatives: [creative({ media: local(file('a.jpg', 'image/jpeg'), 1080, 1080, '1x1') })],
-    })).toBe('Usage end date must be today or later');
-    expect(v2SubmitBlocker({
-      ...base,
-      brandId: 'brand-1',
-      creative: creative({
-        perpetual: true,
-        usageEndDate: '2020-01-01',
-        media: local(file('a.jpg', 'image/jpeg'), 1080, 1080, '1x1'),
-      }),
-      plainCreatives: [creative({ media: local(file('a.jpg', 'image/jpeg'), 1080, 1080, '1x1') })],
-    })).toBeNull();
-    expect(v2SubmitBlocker({
-      ...base,
-      brandId: 'brand-1',
-      creative: creative({
-        usageEndDate: '',
         media: local(file('a.jpg', 'image/jpeg'), 1080, 1080, '1x1'),
       }),
       plainCreatives: [creative({ media: local(file('a.jpg', 'image/jpeg'), 1080, 1080, '1x1') })],

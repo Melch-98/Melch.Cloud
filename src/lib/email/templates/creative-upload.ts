@@ -8,6 +8,7 @@ export interface CreativeUploadBatch {
   landingPageUrl: string | null;
   fileCount: number;
   fileNames: string[];
+  adCode?: string | null;
 }
 
 export interface CreativeUploadData {
@@ -64,6 +65,12 @@ export function renderCreativeUpload(data: CreativeUploadData): {
         rows.push([
           'LP',
           `<span style="color:#C8B89A;word-break:break-all;">${escapeHtml(b.landingPageUrl)}</span>`,
+        ]);
+      }
+      if (b.adCode) {
+        rows.push([
+          'Ad code',
+          `<span style="color:#C8B89A;word-break:break-all;">${escapeHtml(b.adCode)}</span>`,
         ]);
       }
       rows.push(['Files', String(b.fileCount)]);

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   AlertCircle,
@@ -486,11 +487,16 @@ export default function PartnershipsPage() {
   return (
     <Navbar>
       <div className="max-w-5xl mx-auto px-6 py-8">
-        <div className="mb-8">
-          <h1 className="text-2xl font-bold text-[#F5F5F8] tracking-tight">Partnerships</h1>
-          <p className="text-sm text-[#ABABAB] mt-1">
-            Whitelist batches, separate from the creative queue.
-          </p>
+        <div className="mb-8 flex items-end justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold text-[#F5F5F8] tracking-tight">Partnerships</h1>
+            <p className="text-sm text-[#ABABAB] mt-1">
+              Whitelist batches, separate from the creative queue.
+            </p>
+          </div>
+          <Link href="/partnerships/new" className="text-xs font-semibold" style={{ color: '#C8B89A' }}>
+            New partnership
+          </Link>
         </div>
 
         {error ? (

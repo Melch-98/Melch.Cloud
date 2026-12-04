@@ -204,7 +204,7 @@ describe('submitUploadV2 sequence', () => {
       fileCount: 1,
       batchName: 'MNT_261025_0007',
     });
-    const storedName = 'jane-doe_whitelist_chicken-bone-broth_morning-ritual.mp4';
+    const storedName = 'morning.mp4';
     const storagePath = `brand-1/MNT_261025_0007/${storedName}`;
     expect(harness.calls).toEqual([
       { op: 'getSession' },
@@ -234,18 +234,18 @@ describe('submitUploadV2 sequence', () => {
           drive_sync_status: 'pending',
           batch_name: 'MNT_261025_0007',
           creative_type: 'video',
-          creator_name: 'Jane Doe',
-          creator_social_handle: '@jane',
+          creator_name: '',
+          creator_social_handle: null,
           landing_page_url: '',
           copy_title: '',
           copy_headline: null,
-          copy_body: 'Hold the frame',
+          copy_body: '',
           copy_cta: null,
           notes: '',
           is_carousel: false,
           is_flexible: false,
-          is_whitelist: true,
-          usage_end_date: '2026-12-31',
+          is_whitelist: false,
+          usage_end_date: null,
           file_count: 1,
         },
       },
@@ -265,8 +265,8 @@ describe('submitUploadV2 sequence', () => {
           copy_headline: null,
           copy_body: null,
           product_id: null,
-          product_name: 'Chicken Bone Broth',
-          hook_angle: 'Morning ritual',
+          product_name: null,
+          hook_angle: null,
           original_file_name: 'morning.mp4',
         },
       },
@@ -277,13 +277,6 @@ describe('submitUploadV2 sequence', () => {
         method: 'POST',
         headers: authHeaders,
         body: { submission_id: 'sub-1', notify: true },
-      },
-      {
-        op: 'fetch',
-        url: '/api/submissions/usage-task',
-        method: 'POST',
-        headers: authHeaders,
-        body: { submission_id: 'sub-1' },
       },
     ]);
     expect(harness.calls.find((call) => call.op === 'insert' && call.table === 'submissions')).not.toHaveProperty('row.week_folder');
