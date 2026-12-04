@@ -30,14 +30,25 @@ export async function notifySubmissionNamed(
   supabase: ServiceClient,
   submissionId: string
 ): Promise<void> {
-  const { data: submission, error } = await supabase
+  const columns = `batch_name, creative_type, creator_name, creator_social_handle, landing_page_url, ad_code,
+       brands:brand_id (name)`;
+  let { data: submission, error } = await supabase
     .from('submissions')
-    .select(
-      `batch_name, creative_type, creator_name, creator_social_handle, landing_page_url,
-       brands:brand_id (name)`
-    )
+    .select(columns)
     .eq('id', submissionId)
     .single();
+  // The ad code column arrives with the partnership migration. A missing
+  // column must not stop the notice for a normal creative upload.
+  if (error && /ad_code/i.test(error.message || '')) {
+    ({ data: submission, error } = await supabase
+      .from('submissions')
+      .select(
+        `batch_name, creative_type, creator_name, creator_social_handle, landing_page_url,
+         brands:brand_id (name)`
+      )
+      .eq('id', submissionId)
+      .single());
+  }
   if (error || !submission) return;
 
   const { data: files } = await supabase
@@ -62,6 +73,7 @@ export async function notifySubmissionNamed(
         landingPageUrl: submission.landing_page_url || null,
         fileCount: list.length,
         fileNames: list.map((file) => file.file_name),
+        adCode: submission.ad_code || null,
       },
     ],
   });
@@ -109,6 +121,7 @@ async function sendSlackNotification(body: CreativeUploadData) {
       `Files: ${b.fileCount}`,
     ];
     if (b.landingPageUrl) meta.push(`LP: ${b.landingPageUrl}`);
+    if (b.adCode) meta.push(`Ad code: ${b.adCode}`);
 
     return [
       { type: 'divider' },
