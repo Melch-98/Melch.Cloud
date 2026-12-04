@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Loader,
@@ -28,6 +29,7 @@ import { BatchNotes, FileContext, LandingPageLink } from '@/components/queue-con
 import { landingPageHref } from '@/lib/landing-page-url';
 import { createClient } from '@/lib/supabase';
 import { localToday, usageEndDateError } from '@/lib/usage-end-date';
+import { splitCreativeQueue } from '@/lib/partnerships';
 
 interface BatchSubmission {
   id: string;
@@ -966,8 +968,10 @@ export default function AdminPage() {
     }
   }, [getAuthHeaders]);
 
-  // Apply brand filter then split by status
-  const filtered = brandFilter === 'all' ? batches : batches.filter((b) => b.brand_id === brandFilter);
+  // Partnership batches stay on /partnerships. Queue columns count the rest.
+  const brandScoped = brandFilter === 'all' ? batches : batches.filter((b) => b.brand_id === brandFilter);
+  const { queue: filtered, partnerships: partnershipBatches } = splitCreativeQueue(brandScoped);
+  const queueAll = splitCreativeQueue(batches).queue;
   const newBatches = filtered.filter((b) => b.batch_status === 'new');
   const buildingBatches = filtered.filter((b) => b.batch_status === 'building');
   const readyBatches = filtered.filter((b) => b.batch_status === 'ready');
@@ -993,7 +997,10 @@ export default function AdminPage() {
               Creative Queue
             </h1>
             <p className="text-sm text-[#ABABAB] mt-1">
-              Manage batch submissions through your workflow
+              Manage batch submissions through your workflow.{' '}
+              <Link href="/partnerships" style={{ color: '#C8B89A' }}>
+                {partnershipBatches.length} partnership{partnershipBatches.length === 1 ? '' : 's'}
+              </Link>
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -1082,10 +1089,10 @@ export default function AdminPage() {
                 border: brandFilter === 'all' ? '1px solid rgba(200,184,154,0.3)' : '1px solid rgba(255,255,255,0.06)',
               }}
             >
-              All Brands ({batches.length})
+              All Brands ({queueAll.length})
             </button>
             {brands.map((brand) => {
-              const count = batches.filter((b) => b.brand_id === brand.id).length;
+              const count = queueAll.filter((b) => b.brand_id === brand.id).length;
               return (
                 <button
                   key={brand.id}

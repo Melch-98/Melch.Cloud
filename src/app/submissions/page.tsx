@@ -17,6 +17,7 @@ import {
   Play,
 } from 'lucide-react';
 import Navbar from '@/components/Navbar';
+import BatchKindBadges from '@/components/BatchKindBadges';
 import { BatchNotes, FileContext, LandingPageLink } from '@/components/queue-context';
 import { landingPageHref } from '@/lib/landing-page-url';
 import { createClient } from '@/lib/supabase';
@@ -238,8 +239,13 @@ function BatchCard({ batch }: { batch: BatchSubmission }) {
           />
 
           <div className="flex-1 min-w-0">
-            <span className="font-semibold text-[#F5F5F8] text-sm">
+            <span className="font-semibold text-[#F5F5F8] text-sm inline-flex flex-wrap items-center gap-2">
               {batch.batch_name}
+              <BatchKindBadges
+                isCarousel={batch.is_carousel}
+                isFlexible={batch.is_flexible}
+                isPartnership={batch.is_whitelist}
+              />
             </span>
             <div className="flex items-center gap-2 mt-0.5 text-xs text-gray-500">
               <span>{batch.creative_type}</span>

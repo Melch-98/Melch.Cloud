@@ -26,6 +26,7 @@ import {
   Home,
   Trophy,
   Orbit,
+  Handshake,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase';
 
@@ -141,6 +142,12 @@ export default function Navbar({ children }: { children?: React.ReactNode }) {
       href: '/submissions',
       icon: GitBranch,
       roles: ['strategist', 'founder'],
+    },
+    {
+      label: 'Partnerships',
+      href: '/partnerships',
+      icon: Handshake,
+      roles: ['admin', 'founder', 'strategist'],
     },
     {
       label: 'Creative Queue',
