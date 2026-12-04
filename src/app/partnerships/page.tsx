@@ -13,6 +13,7 @@ import {
   Hammer,
   Inbox,
   Loader,
+  Plus,
   Rocket,
 } from 'lucide-react';
 import Navbar from '@/components/Navbar';
@@ -63,6 +64,14 @@ interface PartnershipBatch {
   meta_ad_ids: string[];
   files: PartnershipFile[];
 }
+
+const actionClass = 'flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors disabled:opacity-50';
+const trackerFieldClass = 'h-10 min-w-0 rounded-lg px-3 text-sm text-[#F5F5F8] focus:outline-none disabled:opacity-50';
+const trackerFieldStyle: React.CSSProperties = {
+  backgroundColor: 'rgba(255,255,255,0.04)',
+  border: '1px solid rgba(255,255,255,0.08)',
+  colorScheme: 'dark',
+};
 
 const statusConfig: Record<BatchStatus, { label: string; color: string; bg: string; icon: typeof Inbox }> = {
   new: { label: 'New', color: '#C8B89A', bg: 'rgba(200,184,154,0.10)', icon: Inbox },
@@ -179,209 +188,237 @@ function PartnershipCard({
     }
   };
 
+  const metaParts = [
+    batch.creator_name || 'No creator name',
+    batch.creator_social_handle,
+    product,
+    `${batch.file_count} file${batch.file_count === 1 ? '' : 's'}`,
+    timeAgo(batch.created_at),
+    batch.platform ? batch.platform.toUpperCase() : null,
+  ].filter((part): part is string => Boolean(part));
+
   return (
     <article
       id={`batch-${batch.id}`}
-      className="rounded-xl p-4"
+      className="overflow-hidden rounded-xl"
       style={{
         backgroundColor: unread ? 'rgba(200,184,154,0.06)' : 'rgba(255,255,255,0.03)',
         border: unread ? '1px solid rgba(200,184,154,0.45)' : '1px solid rgba(255,255,255,0.06)',
       }}
     >
-      <div className="flex items-start gap-3">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            {batch.brand_name ? (
-              <span
-                className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded"
-                style={{ backgroundColor: 'rgba(200,184,154,0.15)', color: '#C8B89A' }}
-              >
-                {batch.brand_name}
-              </span>
-            ) : null}
-            <span className="font-semibold text-sm text-[#F5F5F8]">{batch.batch_name}</span>
-            <BatchKindBadges
-              isCarousel={batch.is_carousel}
-              isFlexible={batch.is_flexible}
-              isPartnership
-            />
-          </div>
-          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
-            <span>{batch.creator_name || 'No creator name'}</span>
-            {batch.creator_social_handle ? <span>{batch.creator_social_handle}</span> : null}
-            {product ? <span>{product}</span> : null}
-            <span>{batch.file_count} file{batch.file_count === 1 ? '' : 's'}</span>
-            <span>{timeAgo(batch.created_at)}</span>
-            {batch.platform ? <span className="uppercase">{batch.platform}</span> : null}
-          </div>
-        </div>
-        <span
-          className="text-xs font-semibold px-2.5 py-1 rounded-lg shrink-0"
-          style={{ backgroundColor: config.bg, color: config.color }}
-        >
-          {config.label}
-        </span>
-      </div>
-
-      {endLabel || dateIsSet ? (
-        <div className="mt-3 text-xs">
-          <span className="text-gray-500">Usage </span>
-          {batch.usage_start_date ? (
-            <span className="text-gray-300">{batch.usage_start_date.slice(0, 10)} – </span>
-          ) : null}
-          {endLabel === 'Perpetual' ? (
-            <span style={{ color: '#C8B89A' }}>Perpetual</span>
-          ) : dateIsSet ? (
-            <span className="inline-flex flex-wrap items-center gap-2">
-              <input
-                type="date"
-                value={usageEndDate}
-                min={localToday()}
-                disabled={usageBusy}
-                onChange={(event) => setUsageEndDate(event.target.value)}
-                className="bg-transparent text-gray-300 focus:outline-none"
-                style={{ colorScheme: 'dark' }}
-                aria-label="Usage end date"
-              />
-              <button
-                type="button"
-                disabled={usageBusy}
-                onClick={() => void saveUsageDate()}
-                className="font-semibold disabled:opacity-50"
-                style={{ color: '#C8B89A' }}
-              >
-                {usageBusy ? 'Saving…' : 'Save'}
-              </button>
-              {batch.notion_page_url ? (
-                <a href={batch.notion_page_url} target="_blank" rel="noopener noreferrer" style={{ color: '#9AADCC' }}>
-                  Notion task
-                </a>
-              ) : null}
-            </span>
-          ) : (
-            <span className="text-gray-300">{endLabel}</span>
-          )}
-          {usageMessage ? <span className="ml-2 text-gray-500">{usageMessage}</span> : null}
-        </div>
-      ) : null}
-
-      {batch.ad_code ? (
-        <div className="mt-3 flex items-start gap-2">
-          <pre
-            className="min-w-0 flex-1 whitespace-pre-wrap break-all rounded-lg px-3 py-2 text-xs text-[#F5F5F8]"
-            style={{ backgroundColor: 'rgba(255,255,255,0.04)' }}
-          >
-            {batch.ad_code}
-          </pre>
-          <button
-            type="button"
-            onClick={() => void copyCode()}
-            className="flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold"
-            style={{ color: '#C8B89A', backgroundColor: 'rgba(200,184,154,0.12)' }}
-          >
-            {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-            {copied ? 'Copied' : 'Copy'}
-          </button>
-        </div>
-      ) : null}
-
-      {batch.rights_terms ? (
-        <p className="mt-3 text-xs text-gray-400 whitespace-pre-wrap">{batch.rights_terms}</p>
-      ) : null}
-
-      <div className="mt-3 text-xs">
-        <label className="text-gray-500" htmlFor={`ads-${batch.id}`}>Meta ad ids</label>
-        <div className="mt-1 flex flex-wrap items-center gap-2">
-          <input
-            id={`ads-${batch.id}`}
-            value={adIds}
-            onChange={(event) => setAdIds(event.target.value)}
-            placeholder="Optional, comma separated"
-            className="min-w-[12rem] flex-1 bg-transparent text-gray-300 focus:outline-none"
-          />
-          <button
-            type="button"
-            className="font-semibold"
-            style={{ color: '#C8B89A' }}
-            onClick={() => {
-              const ids = adIds.split(/[\s,]+/).map((id) => id.trim()).filter(Boolean);
-              onSaveAds(batch.id, ids);
-              setAdsMessage('Saved');
-            }}
-          >
-            Save
-          </button>
-        </div>
-        {running ? <p className="mt-1" style={{ color: '#9AADCC' }}>{running}</p> : null}
-        {adsMessage ? <p className="mt-1 text-gray-500">{adsMessage}</p> : null}
-      </div>
-
       {unread ? (
-        <button type="button" onClick={() => onMarkRead(batch.id)} className="mt-2 text-xs font-semibold" style={{ color: '#C8B89A' }}>
-          Mark notice read
-        </button>
+        <div
+          className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"
+          style={{ backgroundColor: 'rgba(200,184,154,0.12)', borderBottom: '1px solid rgba(200,184,154,0.28)' }}
+        >
+          <span className="font-medium" style={{ color: '#C8B89A' }}>Usage notice</span>
+          <button
+            type="button"
+            onClick={() => onMarkRead(batch.id)}
+            className="rounded-lg px-3 py-1.5 text-sm font-semibold"
+            style={{ color: '#C8B89A', backgroundColor: 'rgba(200,184,154,0.16)' }}
+          >
+            Mark notice read
+          </button>
+        </div>
       ) : null}
 
-      {batch.files.length > 0 ? (
-        <ul className="mt-3 space-y-1">
-          {batch.files.map((file) => (
-            <li key={file.id} className="truncate text-xs text-gray-500">
-              {file.file_name}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        {isAdmin && batch.batch_status === 'new' ? (
-          <button
-            type="button"
-            onClick={() => onStatus(batch.id, 'building')}
-            className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
-            style={{ backgroundColor: 'rgba(154,173,204,0.15)', color: '#9AADCC' }}
+      <div className="p-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: config.color }} />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              {batch.brand_name ? (
+                <span
+                  className="rounded px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider"
+                  style={{ backgroundColor: 'rgba(200,184,154,0.15)', color: '#C8B89A' }}
+                >
+                  {batch.brand_name}
+                </span>
+              ) : null}
+              <span className="text-sm font-semibold text-[#F5F5F8]">{batch.batch_name}</span>
+              <BatchKindBadges
+                isCarousel={batch.is_carousel}
+                isFlexible={batch.is_flexible}
+                isPartnership
+              />
+            </div>
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-400">
+              {metaParts.map((part, index) => (
+                <span key={`${part}-${index}`} className="inline-flex items-center gap-2">
+                  {index > 0 ? <span className="text-gray-600">·</span> : null}
+                  {part}
+                </span>
+              ))}
+            </div>
+          </div>
+          <span
+            className="shrink-0 rounded-lg px-3 py-1.5 text-sm font-semibold"
+            style={{ backgroundColor: config.bg, color: config.color }}
           >
-            <Hammer className="w-3.5 h-3.5" />
-            Start Building
-          </button>
-        ) : null}
-        {isAdmin && batch.batch_status === 'building' ? (
-          <button
-            type="button"
-            onClick={() => onStatus(batch.id, 'ready')}
-            className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
-            style={{ backgroundColor: 'rgba(154,200,167,0.15)', color: '#9AC8A7' }}
-          >
-            Mark Ready
-          </button>
-        ) : null}
-        {isAdmin && batch.batch_status === 'ready' ? (
-          <button
-            type="button"
-            onClick={() => onStatus(batch.id, 'launched')}
-            className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
-            style={{ backgroundColor: 'rgba(200,184,154,0.2)', color: '#C8B89A' }}
-          >
-            <Rocket className="w-3.5 h-3.5" />
-            Launched
-          </button>
-        ) : null}
-        {showDownload ? (
-          <button
-            type="button"
-            onClick={() => onDownload(batch.id)}
-            disabled={downloading}
-            className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
-            style={{ backgroundColor: 'rgba(154,173,204,0.12)', color: '#9AADCC' }}
-          >
-            <Download className="w-3.5 h-3.5" />
-            {downloading ? 'Downloading…' : 'Download'}
-          </button>
-        ) : null}
-        {batch.batch_status === 'launched' && batch.launched_at ? (
-          <span className="text-xs text-gray-500">
-            Launched {new Date(batch.launched_at).toLocaleDateString()}
+            {config.label}
           </span>
+        </div>
+
+        {endLabel || dateIsSet ? (
+          <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+            <span className="text-gray-500">Usage</span>
+            {batch.usage_start_date ? (
+              <span className="text-gray-300">{batch.usage_start_date.slice(0, 10)} –</span>
+            ) : null}
+            {endLabel === 'Perpetual' ? (
+              <span style={{ color: '#C8B89A' }}>Perpetual</span>
+            ) : dateIsSet ? (
+              <>
+                <input
+                  type="date"
+                  value={usageEndDate}
+                  min={localToday()}
+                  disabled={usageBusy}
+                  onChange={(event) => setUsageEndDate(event.target.value)}
+                  className={trackerFieldClass}
+                  style={trackerFieldStyle}
+                  aria-label="Usage end date"
+                />
+                <button
+                  type="button"
+                  disabled={usageBusy}
+                  onClick={() => void saveUsageDate()}
+                  className="rounded-lg px-3 py-2 text-sm font-semibold disabled:opacity-50"
+                  style={{ color: '#C8B89A', backgroundColor: 'rgba(200,184,154,0.12)' }}
+                >
+                  {usageBusy ? 'Saving…' : 'Save'}
+                </button>
+                {batch.notion_page_url ? (
+                  <a href={batch.notion_page_url} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold" style={{ color: '#9AADCC' }}>
+                    Notion task
+                  </a>
+                ) : null}
+              </>
+            ) : (
+              <span className="text-gray-300">{endLabel}</span>
+            )}
+            {usageMessage ? <span className="text-gray-500">{usageMessage}</span> : null}
+          </div>
         ) : null}
+
+        {batch.ad_code ? (
+          <div className="mt-4 flex flex-col items-stretch gap-2 sm:flex-row sm:items-start">
+            <pre
+              className="min-w-0 flex-1 whitespace-pre-wrap break-all rounded-lg px-3 py-2.5 text-sm text-[#F5F5F8]"
+              style={{ backgroundColor: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)' }}
+            >
+              {batch.ad_code}
+            </pre>
+            <button
+              type="button"
+              onClick={() => void copyCode()}
+              className={actionClass}
+              style={{ color: '#C8B89A', backgroundColor: 'rgba(200,184,154,0.12)' }}
+            >
+              {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+              {copied ? 'Copied' : 'Copy'}
+            </button>
+          </div>
+        ) : null}
+
+        {batch.rights_terms ? (
+          <p className="mt-4 whitespace-pre-wrap text-sm leading-6 text-gray-300">{batch.rights_terms}</p>
+        ) : null}
+
+        <div className="mt-4">
+          <label className="text-sm text-gray-400" htmlFor={`ads-${batch.id}`}>Meta ad ids</label>
+          <div className="mt-1.5 flex flex-col gap-2 sm:flex-row sm:items-center">
+            <input
+              id={`ads-${batch.id}`}
+              value={adIds}
+              onChange={(event) => setAdIds(event.target.value)}
+              placeholder="Optional, comma separated"
+              className={`${trackerFieldClass} w-full flex-1`}
+              style={trackerFieldStyle}
+            />
+            <button
+              type="button"
+              className={actionClass}
+              style={{ color: '#C8B89A', backgroundColor: 'rgba(200,184,154,0.12)' }}
+              onClick={() => {
+                const ids = adIds.split(/[\s,]+/).map((id) => id.trim()).filter(Boolean);
+                onSaveAds(batch.id, ids);
+                setAdsMessage('Saved');
+              }}
+            >
+              Save
+            </button>
+          </div>
+          {running ? <p className="mt-2 text-sm" style={{ color: '#9AADCC' }}>{running}</p> : null}
+          {adsMessage ? <p className="mt-2 text-sm text-gray-500">{adsMessage}</p> : null}
+        </div>
+
+        {batch.files.length > 0 ? (
+          <ul className="mt-4 space-y-2">
+            {batch.files.map((file) => (
+              <li
+                key={file.id}
+                className="truncate rounded-lg px-3 py-2 text-sm text-gray-300"
+                style={{ backgroundColor: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}
+              >
+                {file.file_name}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          {isAdmin && batch.batch_status === 'new' ? (
+            <button
+              type="button"
+              onClick={() => onStatus(batch.id, 'building')}
+              className={actionClass}
+              style={{ backgroundColor: 'rgba(154,173,204,0.15)', color: '#9AADCC' }}
+            >
+              <Hammer className="h-4 w-4" />
+              Start Building
+            </button>
+          ) : null}
+          {isAdmin && batch.batch_status === 'building' ? (
+            <button
+              type="button"
+              onClick={() => onStatus(batch.id, 'ready')}
+              className={actionClass}
+              style={{ backgroundColor: 'rgba(154,200,167,0.15)', color: '#9AC8A7' }}
+            >
+              Mark Ready
+            </button>
+          ) : null}
+          {isAdmin && batch.batch_status === 'ready' ? (
+            <button
+              type="button"
+              onClick={() => onStatus(batch.id, 'launched')}
+              className={actionClass}
+              style={{ backgroundColor: 'rgba(200,184,154,0.2)', color: '#C8B89A' }}
+            >
+              <Rocket className="h-4 w-4" />
+              Launched
+            </button>
+          ) : null}
+          {showDownload ? (
+            <button
+              type="button"
+              onClick={() => onDownload(batch.id)}
+              disabled={downloading}
+              className={actionClass}
+              style={{ backgroundColor: 'rgba(154,173,204,0.12)', color: '#9AADCC' }}
+            >
+              <Download className="h-4 w-4" />
+              {downloading ? 'Downloading…' : 'Download'}
+            </button>
+          ) : null}
+          {batch.batch_status === 'launched' && batch.launched_at ? (
+            <span className="text-sm text-gray-400">
+              Launched {new Date(batch.launched_at).toLocaleDateString()}
+            </span>
+          ) : null}
+        </div>
       </div>
     </article>
   );
@@ -625,15 +662,20 @@ export default function PartnershipsPage() {
 
   return (
     <Navbar>
-      <div className="max-w-5xl mx-auto px-6 py-8">
-        <div className="mb-8 flex items-end justify-between gap-4">
+      <div className="max-w-6xl mx-auto px-6 py-8">
+        <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="text-2xl font-bold text-[#F5F5F8] tracking-tight">Partnerships</h1>
             <p className="text-sm text-[#ABABAB] mt-1">
               Whitelist batches, separate from the creative queue.
             </p>
           </div>
-          <Link href="/partnerships/new" className="text-xs font-semibold" style={{ color: '#C8B89A' }}>
+          <Link
+            href="/partnerships/new"
+            className="flex w-fit items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors"
+            style={{ backgroundColor: 'rgba(200,184,154,0.15)', color: '#C8B89A' }}
+          >
+            <Plus className="h-4 w-4" />
             New partnership
           </Link>
         </div>
@@ -653,10 +695,11 @@ export default function PartnershipsPage() {
             <button
               type="button"
               onClick={() => setBrandFilter('all')}
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold"
+              className="rounded-lg px-3 py-1.5 text-xs font-semibold transition-all"
               style={{
                 backgroundColor: brandFilter === 'all' ? 'rgba(200,184,154,0.2)' : 'rgba(255,255,255,0.03)',
                 color: brandFilter === 'all' ? '#C8B89A' : '#666',
+                border: brandFilter === 'all' ? '1px solid rgba(200,184,154,0.3)' : '1px solid rgba(255,255,255,0.06)',
               }}
             >
               All brands ({batches.length})
@@ -666,10 +709,11 @@ export default function PartnershipsPage() {
                 key={id}
                 type="button"
                 onClick={() => setBrandFilter(id)}
-                className="px-3 py-1.5 rounded-lg text-xs font-semibold"
+                className="rounded-lg px-3 py-1.5 text-xs font-semibold transition-all"
                 style={{
                   backgroundColor: brandFilter === id ? 'rgba(200,184,154,0.2)' : 'rgba(255,255,255,0.03)',
                   color: brandFilter === id ? '#C8B89A' : '#666',
+                  border: brandFilter === id ? '1px solid rgba(200,184,154,0.3)' : '1px solid rgba(255,255,255,0.06)',
                 }}
               >
                 {name} ({batches.filter((batch) => batch.brand_id === id).length})
@@ -678,16 +722,17 @@ export default function PartnershipsPage() {
           </div>
         ) : null}
 
-        <div className="mb-4 flex items-center gap-2">
+        <div className="mb-4 flex flex-wrap items-center gap-2">
           {(['status', 'expiry'] as const).map((key) => (
             <button
               key={key}
               type="button"
               onClick={() => setView(key)}
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold"
+              className="rounded-lg px-3 py-1.5 text-xs font-semibold transition-all"
               style={{
                 backgroundColor: view === key ? 'rgba(200,184,154,0.2)' : 'rgba(255,255,255,0.03)',
                 color: view === key ? '#C8B89A' : '#666',
+                border: view === key ? '1px solid rgba(200,184,154,0.3)' : '1px solid rgba(255,255,255,0.06)',
               }}
             >
               {key === 'status' ? 'Status' : 'Expiry'}
@@ -705,7 +750,12 @@ export default function PartnershipsPage() {
                   {index > 0 ? <ArrowRight className="w-3.5 h-3.5 text-gray-600" /> : null}
                   <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg" style={{ backgroundColor: cfg.bg }}>
                     <span className="text-xs font-semibold" style={{ color: cfg.color }}>{cfg.label}</span>
-                    <span className="text-xs font-bold" style={{ color: cfg.color }}>{count}</span>
+                    <span
+                      className="rounded px-1.5 py-0.5 text-xs font-bold"
+                      style={{ backgroundColor: `${cfg.color}20`, color: cfg.color }}
+                    >
+                      {count}
+                    </span>
                   </div>
                 </div>
               );
@@ -720,8 +770,16 @@ export default function PartnershipsPage() {
             <p className="py-16 text-center text-sm text-gray-500">No partnership batches with an end date.</p>
           ) : (
             expiryBuckets.map((bucket) => (
-              <section key={bucket.group} className="mb-8">
-                <h2 className="mb-3 text-sm font-semibold" style={{ color: '#C8B89A' }}>{EXPIRY_GROUP_LABEL[bucket.group]}</h2>
+              <section key={bucket.group} className="mb-6">
+                <div className="mb-3 flex items-center gap-3">
+                  <h2 className="text-lg font-semibold text-[#F5F5F8]">{EXPIRY_GROUP_LABEL[bucket.group]}</h2>
+                  <span
+                    className="rounded-full px-2 py-0.5 text-xs font-bold"
+                    style={{ backgroundColor: 'rgba(200,184,154,0.10)', color: '#C8B89A' }}
+                  >
+                    {bucket.rows.length}
+                  </span>
+                </div>
                 <div className="space-y-2">
                   {bucket.rows.map((batch) => (
                     <PartnershipCard key={batch.id} {...cardProps(batch)} />
@@ -735,9 +793,19 @@ export default function PartnershipsPage() {
             const rows = scoped.filter((batch) => batch.batch_status === status);
             if (rows.length === 0) return null;
             const cfg = statusConfig[status];
+            const StatusIcon = cfg.icon;
             return (
-              <section key={status} className="mb-8">
-                <h2 className="mb-3 text-sm font-semibold" style={{ color: cfg.color }}>{cfg.label}</h2>
+              <section key={status} className="mb-6">
+                <div className="mb-3 flex items-center gap-3">
+                  <StatusIcon className="h-5 w-5 flex-shrink-0" style={{ color: cfg.color }} />
+                  <h2 className="text-lg font-semibold text-[#F5F5F8]">{cfg.label}</h2>
+                  <span
+                    className="rounded-full px-2 py-0.5 text-xs font-bold"
+                    style={{ backgroundColor: cfg.bg, color: cfg.color }}
+                  >
+                    {rows.length}
+                  </span>
+                </div>
                 <div className="space-y-2">
                   {rows.map((batch) => (
                     <PartnershipCard key={batch.id} {...cardProps(batch)} />
