@@ -65,6 +65,22 @@ function supabaseStub(updateError: { message: string } | null) {
               },
             };
           }
+          if (columns === 'id, usage_end_date, notion_page_id') {
+            return {
+              not() {
+                return { not: async () => ({ data: [], error: null }) };
+              },
+            };
+          }
+          if (columns === 'id, brand_id, usage_end_date, usage_perpetual') {
+            return {
+              eq() {
+                return {
+                  not: async () => ({ data: [], error: null }),
+                };
+              },
+            };
+          }
           return {
             eq() {
               return { maybeSingle: async () => ({ data: submissionRow, error: null }) };
@@ -115,6 +131,7 @@ describe('usage task retry errors', () => {
       listClients: async () => [{ id: 'client-1', name: 'Mintier' }],
       createTask: async () => ({ id: 'page-1', url: 'https://www.notion.so/page-1' }),
       updateDue: async () => undefined,
+      readDue: async () => null,
     };
     const supabase = supabaseStub({ message: 'update failed secret_dbwritevalue123456' });
     const result = await retryMissingUsageTasks(supabase, new Date('2026-10-10T12:00:00Z'));
@@ -144,6 +161,7 @@ describe('usage task retry errors', () => {
         throw new NotionApiError(400, 'validation_error', 'page failed secret_pagevalue1234567890');
       },
       updateDue: async () => undefined,
+      readDue: async () => null,
     };
     supabaseHolder.current = supabaseStub(null);
 
@@ -191,6 +209,7 @@ describe('usage task retry errors', () => {
         throw new NotionApiError(400, 'validation_error', 'select mismatch secret_adminleakvalue12345');
       },
       updateDue: async () => undefined,
+      readDue: async () => null,
     };
     supabaseHolder.current = supabaseStub(null);
     const request = () =>

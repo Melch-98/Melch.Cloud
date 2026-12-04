@@ -18,7 +18,14 @@ import {
 import Navbar from '@/components/Navbar';
 import BatchKindBadges from '@/components/BatchKindBadges';
 import { createClient } from '@/lib/supabase';
-import { hidesPartnershipDownload, usageEndLabel } from '@/lib/partnerships';
+import {
+  EXPIRY_GROUP_LABEL,
+  EXPIRY_GROUP_ORDER,
+  expiryGroup,
+  hidesPartnershipDownload,
+  runningStatus,
+  usageEndLabel,
+} from '@/lib/partnerships';
 import { localToday, usageEndDateError } from '@/lib/usage-end-date';
 
 type BatchStatus = 'new' | 'building' | 'ready' | 'launched';
@@ -53,6 +60,7 @@ interface PartnershipBatch {
   platform: string | null;
   product_name: string | null;
   notion_page_url: string | null;
+  meta_ad_ids: string[];
   files: PartnershipFile[];
 }
 
@@ -67,7 +75,7 @@ const SELECT = `
   id, batch_name, brand_id, creative_type, creator_name, creator_social_handle,
   is_carousel, is_flexible, is_whitelist, batch_status, file_count, created_at, launched_at,
   usage_end_date, usage_start_date, usage_perpetual, partnership_delivery, ad_code,
-  rights_terms, platform, product_name, notion_page_url,
+  rights_terms, platform, product_name, notion_page_url, meta_ad_ids,
   brands:brand_id (name, archived_at),
   submission_files (id, file_name, product_name)
 `;
@@ -94,17 +102,27 @@ function PartnershipCard({
   onStatus,
   onDownload,
   downloading,
+  unread,
+  running,
+  onMarkRead,
+  onSaveAds,
 }: {
   batch: PartnershipBatch;
   isAdmin: boolean;
   onStatus: (id: string, status: BatchStatus) => void;
   onDownload: (id: string) => void;
   downloading: boolean;
+  unread: boolean;
+  running: string | null;
+  onMarkRead: (id: string) => void;
+  onSaveAds: (id: string, ids: string[]) => void;
 }) {
   const [usageEndDate, setUsageEndDate] = useState((batch.usage_end_date || '').slice(0, 10));
   const [usageMessage, setUsageMessage] = useState('');
   const [usageBusy, setUsageBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [adIds, setAdIds] = useState((batch.meta_ad_ids || []).join(', '));
+  const [adsMessage, setAdsMessage] = useState('');
   const config = statusConfig[batch.batch_status];
   const endLabel = usageEndLabel(batch);
   const product = productOf(batch);
@@ -165,7 +183,10 @@ function PartnershipCard({
     <article
       id={`batch-${batch.id}`}
       className="rounded-xl p-4"
-      style={{ backgroundColor: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}
+      style={{
+        backgroundColor: unread ? 'rgba(200,184,154,0.06)' : 'rgba(255,255,255,0.03)',
+        border: unread ? '1px solid rgba(200,184,154,0.45)' : '1px solid rgba(255,255,255,0.06)',
+      }}
     >
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
@@ -268,6 +289,39 @@ function PartnershipCard({
         <p className="mt-3 text-xs text-gray-400 whitespace-pre-wrap">{batch.rights_terms}</p>
       ) : null}
 
+      <div className="mt-3 text-xs">
+        <label className="text-gray-500" htmlFor={`ads-${batch.id}`}>Meta ad ids</label>
+        <div className="mt-1 flex flex-wrap items-center gap-2">
+          <input
+            id={`ads-${batch.id}`}
+            value={adIds}
+            onChange={(event) => setAdIds(event.target.value)}
+            placeholder="Optional, comma separated"
+            className="min-w-[12rem] flex-1 bg-transparent text-gray-300 focus:outline-none"
+          />
+          <button
+            type="button"
+            className="font-semibold"
+            style={{ color: '#C8B89A' }}
+            onClick={() => {
+              const ids = adIds.split(/[\s,]+/).map((id) => id.trim()).filter(Boolean);
+              onSaveAds(batch.id, ids);
+              setAdsMessage('Saved');
+            }}
+          >
+            Save
+          </button>
+        </div>
+        {running ? <p className="mt-1" style={{ color: '#9AADCC' }}>{running}</p> : null}
+        {adsMessage ? <p className="mt-1 text-gray-500">{adsMessage}</p> : null}
+      </div>
+
+      {unread ? (
+        <button type="button" onClick={() => onMarkRead(batch.id)} className="mt-2 text-xs font-semibold" style={{ color: '#C8B89A' }}>
+          Mark notice read
+        </button>
+      ) : null}
+
       {batch.files.length > 0 ? (
         <ul className="mt-3 space-y-1">
           {batch.files.map((file) => (
@@ -342,6 +396,9 @@ export default function PartnershipsPage() {
   const [batches, setBatches] = useState<PartnershipBatch[]>([]);
   const [downloading, setDownloading] = useState<string | null>(null);
   const [brandFilter, setBrandFilter] = useState('all');
+  const [view, setView] = useState<'status' | 'expiry'>('status');
+  const [unreadIds, setUnreadIds] = useState<Set<string>>(new Set());
+  const [liveRows, setLiveRows] = useState<Array<{ brand_id: string; ad_id: string; last_active: string | null }>>([]);
 
   const load = useCallback(async () => {
     const { data: { session } } = await supabase.auth.getSession();
@@ -405,10 +462,37 @@ export default function PartnershipsPage() {
           platform: (row.platform as string | null) || null,
           product_name: (row.product_name as string | null) || null,
           notion_page_url: (row.notion_page_url as string | null) || null,
+          meta_ad_ids: Array.isArray(row.meta_ad_ids) ? (row.meta_ad_ids as string[]) : [],
           files: ((row.submission_files as PartnershipFile[]) || []),
         };
       });
     setBatches(mapped);
+    const ids = mapped.map((batch) => batch.id);
+    if (ids.length > 0) {
+      const { data: noticeRows } = await supabase
+        .from('usage_notices')
+        .select('submission_id, read_at')
+        .in('submission_id', ids);
+      const unread = new Set<string>();
+      for (const notice of (noticeRows || []) as Array<{ submission_id: string; read_at: string | null }>) {
+        if (!notice.read_at) unread.add(notice.submission_id);
+      }
+      setUnreadIds(unread);
+
+      const adIds = Array.from(new Set(mapped.flatMap((batch) => batch.meta_ad_ids)));
+      if (adIds.length > 0) {
+        const { data: creatives } = await supabase
+          .from('live_creatives')
+          .select('brand_id, ad_id, last_active')
+          .in('ad_id', adIds);
+        setLiveRows((creatives || []) as Array<{ brand_id: string; ad_id: string; last_active: string | null }>);
+      } else {
+        setLiveRows([]);
+      }
+    } else {
+      setUnreadIds(new Set());
+      setLiveRows([]);
+    }
     setError(null);
     setLoading(false);
   }, [router, supabase]);
@@ -418,6 +502,61 @@ export default function PartnershipsPage() {
   }, [load]);
 
   const scoped = brandFilter === 'all' ? batches : batches.filter((batch) => batch.brand_id === brandFilter);
+  const today = localToday();
+  const expiryBuckets = EXPIRY_GROUP_ORDER.map((group) => ({
+    group,
+    rows: scoped
+      .filter((batch) => expiryGroup(today, batch) === group)
+      .sort((a, b) => (a.usage_end_date || '').localeCompare(b.usage_end_date || '')),
+  })).filter((bucket) => bucket.rows.length > 0);
+
+  const saveAds = async (id: string, ids: string[]) => {
+    const { error: saveError } = await supabase.from('submissions').update({ meta_ad_ids: ids }).eq('id', id);
+    if (saveError) {
+      setError(saveError.message);
+      return;
+    }
+    setBatches((prev) => prev.map((batch) => (batch.id === id ? { ...batch, meta_ad_ids: ids } : batch)));
+    if (ids.length === 0) return;
+    const { data: creatives } = await supabase
+      .from('live_creatives')
+      .select('brand_id, ad_id, last_active')
+      .in('ad_id', ids);
+    setLiveRows((prev) => {
+      const next = prev.filter((row) => !ids.includes(row.ad_id));
+      return next.concat((creatives || []) as Array<{ brand_id: string; ad_id: string; last_active: string | null }>);
+    });
+  };
+
+  const markRead = async (id: string) => {
+    const readAt = new Date().toISOString();
+    const { error: readError } = await supabase
+      .from('usage_notices')
+      .update({ read_at: readAt })
+      .eq('submission_id', id)
+      .is('read_at', null);
+    if (readError) {
+      setError(readError.message);
+      return;
+    }
+    setUnreadIds((prev) => {
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
+  };
+
+  const cardProps = (batch: PartnershipBatch) => ({
+    batch,
+    isAdmin,
+    onStatus: changeStatus,
+    onDownload: download,
+    downloading: downloading === batch.id,
+    unread: unreadIds.has(batch.id),
+    running: runningStatus(batch.brand_id, batch.meta_ad_ids, liveRows),
+    onMarkRead: markRead,
+    onSaveAds: saveAds,
+  });
   const sections: BatchStatus[] = ['new', 'building', 'ready', 'launched'];
   const brands = Array.from(
     new Map(batches.filter((batch) => batch.brand_name).map((batch) => [batch.brand_id, batch.brand_name])).entries()
@@ -539,24 +678,58 @@ export default function PartnershipsPage() {
           </div>
         ) : null}
 
-        <div className="mb-8 flex items-center gap-2 overflow-x-auto p-3 rounded-xl bg-white/[0.02] border border-white/5">
-          {sections.map((status, index) => {
-            const cfg = statusConfig[status];
-            const count = scoped.filter((batch) => batch.batch_status === status).length;
-            return (
-              <div key={status} className="flex items-center gap-2">
-                {index > 0 ? <ArrowRight className="w-3.5 h-3.5 text-gray-600" /> : null}
-                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg" style={{ backgroundColor: cfg.bg }}>
-                  <span className="text-xs font-semibold" style={{ color: cfg.color }}>{cfg.label}</span>
-                  <span className="text-xs font-bold" style={{ color: cfg.color }}>{count}</span>
-                </div>
-              </div>
-            );
-          })}
+        <div className="mb-4 flex items-center gap-2">
+          {(['status', 'expiry'] as const).map((key) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setView(key)}
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold"
+              style={{
+                backgroundColor: view === key ? 'rgba(200,184,154,0.2)' : 'rgba(255,255,255,0.03)',
+                color: view === key ? '#C8B89A' : '#666',
+              }}
+            >
+              {key === 'status' ? 'Status' : 'Expiry'}
+            </button>
+          ))}
         </div>
+
+        {view === 'status' ? (
+          <div className="mb-8 flex items-center gap-2 overflow-x-auto p-3 rounded-xl bg-white/[0.02] border border-white/5">
+            {sections.map((status, index) => {
+              const cfg = statusConfig[status];
+              const count = scoped.filter((batch) => batch.batch_status === status).length;
+              return (
+                <div key={status} className="flex items-center gap-2">
+                  {index > 0 ? <ArrowRight className="w-3.5 h-3.5 text-gray-600" /> : null}
+                  <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg" style={{ backgroundColor: cfg.bg }}>
+                    <span className="text-xs font-semibold" style={{ color: cfg.color }}>{cfg.label}</span>
+                    <span className="text-xs font-bold" style={{ color: cfg.color }}>{count}</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : null}
 
         {scoped.length === 0 ? (
           <p className="py-16 text-center text-sm text-gray-500">No partnership batches yet.</p>
+        ) : view === 'expiry' ? (
+          expiryBuckets.length === 0 ? (
+            <p className="py-16 text-center text-sm text-gray-500">No partnership batches with an end date.</p>
+          ) : (
+            expiryBuckets.map((bucket) => (
+              <section key={bucket.group} className="mb-8">
+                <h2 className="mb-3 text-sm font-semibold" style={{ color: '#C8B89A' }}>{EXPIRY_GROUP_LABEL[bucket.group]}</h2>
+                <div className="space-y-2">
+                  {bucket.rows.map((batch) => (
+                    <PartnershipCard key={batch.id} {...cardProps(batch)} />
+                  ))}
+                </div>
+              </section>
+            ))
+          )
         ) : (
           sections.map((status) => {
             const rows = scoped.filter((batch) => batch.batch_status === status);
@@ -567,14 +740,7 @@ export default function PartnershipsPage() {
                 <h2 className="mb-3 text-sm font-semibold" style={{ color: cfg.color }}>{cfg.label}</h2>
                 <div className="space-y-2">
                   {rows.map((batch) => (
-                    <PartnershipCard
-                      key={batch.id}
-                      batch={batch}
-                      isAdmin={isAdmin}
-                      onStatus={changeStatus}
-                      onDownload={download}
-                      downloading={downloading === batch.id}
-                    />
+                    <PartnershipCard key={batch.id} {...cardProps(batch)} />
                   ))}
                 </div>
               </section>

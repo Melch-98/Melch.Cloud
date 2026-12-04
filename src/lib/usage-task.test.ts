@@ -30,6 +30,7 @@ function notionMock(overrides: Partial<NotionUsageClient> = {}): NotionUsageClie
     listClients: vi.fn(async () => [{ id: 'client-1', name: 'Mintier' }]),
     createTask: vi.fn(async () => ({ id: 'page-1', url: 'https://www.notion.so/page-1' })),
     updateDue: vi.fn(async () => undefined),
+    readDue: vi.fn(async () => null),
     ...overrides,
   };
 }

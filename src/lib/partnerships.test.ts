@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   batchKindBadges,
+  expiryGroup,
   hidesPartnershipDownload,
   includedInExpiry,
+  runningStatus,
   splitCreativeQueue,
   usageEndLabel,
 } from '@/lib/partnerships';
@@ -47,6 +49,28 @@ describe('partnership end dates', () => {
     expect(includedInExpiry({ usage_end_date: null, usage_perpetual: false })).toBe(false);
     expect(includedInExpiry({ usage_perpetual: true, usage_end_date: null })).toBe(false);
     expect(includedInExpiry({ usage_end_date: '2026-12-11', usage_perpetual: false })).toBe(true);
+  });
+
+  it('groups dated partnerships and leaves a missing end date out', () => {
+    const today = '2026-12-04';
+    expect(expiryGroup(today, { usage_end_date: null, usage_perpetual: false })).toBeNull();
+    expect(expiryGroup(today, { usage_end_date: null, usage_perpetual: true })).toBeNull();
+    expect(expiryGroup(today, { usage_end_date: '2026-12-04' })).toBe('today');
+    expect(expiryGroup(today, { usage_end_date: '2026-12-05' })).toBe('1d');
+    expect(expiryGroup(today, { usage_end_date: '2026-12-11' })).toBe('7d');
+    expect(expiryGroup(today, { usage_end_date: '2026-12-20' })).toBe('later');
+    expect(expiryGroup(today, { usage_end_date: '2026-12-01' })).toBe('expired');
+  });
+
+  it('reports a linked ad id from the last sync and ignores a different id', () => {
+    const rows = [
+      { brand_id: 'brand-1', ad_id: '111', last_active: '2026-12-03T08:00:00Z' },
+      { brand_id: 'brand-1', ad_id: '222', last_active: '2026-12-04T08:00:00Z' },
+    ];
+    expect(runningStatus('brand-1', ['111'], rows)).toBe('Still running as of 2026-12-03');
+    expect(runningStatus('brand-1', ['999'], rows)).toBe('Not in last active sync');
+    expect(runningStatus('brand-2', ['111'], rows)).toBe('Not in last active sync');
+    expect(runningStatus('brand-1', [], rows)).toBeNull();
   });
 
   it('hides download for a code-only batch and for a batch with no files', () => {

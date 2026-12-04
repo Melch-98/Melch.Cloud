@@ -1,3 +1,5 @@
+import { shiftIsoDate } from '@/lib/usage-end-date';
+
 /**
  * Partnership batches are submissions with is_whitelist set.
  * They keep the same new / building / ready / launched lifecycle and are
@@ -93,4 +95,47 @@ export function includedInExpiry(row: {
 }): boolean {
   if (row.usage_perpetual === true) return false;
   return usageEndLabel(row) !== null;
+}
+
+export type ExpiryGroup = 'today' | '1d' | '7d' | 'later' | 'expired';
+
+export const EXPIRY_GROUP_ORDER: ExpiryGroup[] = ['today', '1d', '7d', 'later', 'expired'];
+
+export const EXPIRY_GROUP_LABEL: Record<ExpiryGroup, string> = {
+  today: 'Today',
+  '1d': 'In 1 day',
+  '7d': 'Within 7 days',
+  later: 'Later',
+  expired: 'Expired',
+};
+
+/** Null end dates and perpetual rows are left out of the expiry view. */
+export function expiryGroup(
+  today: string,
+  row: { usage_end_date?: string | null; usage_perpetual?: boolean | null },
+): ExpiryGroup | null {
+  if (!includedInExpiry(row)) return null;
+  const day = (row.usage_end_date || '').slice(0, 10);
+  if (day < today) return 'expired';
+  if (day === today) return 'today';
+  if (day === shiftIsoDate(today, 1)) return '1d';
+  if (day <= shiftIsoDate(today, 7)) return '7d';
+  return 'later';
+}
+
+/**
+ * Match linked Meta ad ids only. A creative with the same name and a
+ * different id does not count.
+ */
+export function runningStatus(
+  brandId: string,
+  adIds: readonly string[],
+  rows: readonly { brand_id: string; ad_id: string; last_active: string | null }[],
+): string | null {
+  const ids = adIds.map((id) => id.trim()).filter(Boolean);
+  if (ids.length === 0) return null;
+  const hits = rows.filter((row) => row.brand_id === brandId && ids.includes(row.ad_id) && row.last_active);
+  if (hits.length === 0) return 'Not in last active sync';
+  const latest = hits.map((row) => row.last_active as string).sort().at(-1) || '';
+  return `Still running as of ${latest.slice(0, 10)}`;
 }

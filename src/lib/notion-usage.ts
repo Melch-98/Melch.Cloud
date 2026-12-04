@@ -88,5 +88,13 @@ export function createNotionUsageClient(
       });
       if (!res.ok) throw await fail(res, apiKey);
     },
+
+    async readDue(pageId: string): Promise<string | null> {
+      const res = await fetchImpl(`${NOTION_API}/pages/${pageId}`, { method: 'GET', headers });
+      if (!res.ok) throw await fail(res, apiKey);
+      const page = (await res.json()) as { properties?: { Due?: { date?: { start?: string | null } | null } } };
+      const start = page.properties?.Due?.date?.start;
+      return typeof start === 'string' && start ? start : null;
+    },
   };
 }
