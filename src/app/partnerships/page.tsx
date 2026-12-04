@@ -21,6 +21,7 @@ import Navbar from '@/components/Navbar';
 import BatchKindBadges from '@/components/BatchKindBadges';
 import { createClient } from '@/lib/supabase';
 import {
+  PARTNERSHIP_TOKEN_UNSET,
   agreementLengthError,
   approvalReadCopy,
   approvalStatusLabel,
@@ -769,7 +770,18 @@ export default function PartnershipsPage() {
         const details: Record<string, string> = {};
         for (const sync of (syncRows || []) as ApprovalSyncRow[]) {
           if (!sync.last_error) continue;
-          next[sync.brand_id] = sync.last_error;
+          const copy = approvalReadCopy({
+            scope_source: sync.scope_source || 'unavailable',
+            scopes_granted: sync.scopes_granted || [],
+            scopes_missing: sync.scopes_missing || [],
+            resolution: sync.resolution || emptyResolution(),
+            meta_error_code: sync.meta_error_code,
+            meta_error_message: sync.meta_error_message,
+          });
+          const scopesKnown = (sync.scopes_missing?.length || 0) > 0 || (sync.scopes_granted?.length || 0) > 0;
+          next[sync.brand_id] = sync.last_error === PARTNERSHIP_TOKEN_UNSET || !scopesKnown
+            ? sync.last_error
+            : copy.reason;
           if (admin) details[sync.brand_id] = approvalDetail(sync);
         }
         setApprovalErrors(next);

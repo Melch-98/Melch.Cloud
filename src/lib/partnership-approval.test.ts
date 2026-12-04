@@ -171,7 +171,7 @@ describe('partnership agreement stop dates', () => {
 function diagnostics(overrides: Partial<ApprovalDiagnostics> = {}): ApprovalDiagnostics {
   return {
     scope_source: 'debug_token',
-    scopes_granted: ['ads_read'],
+    scopes_granted: [],
     scopes_missing: [],
     resolution: emptyResolution(),
     meta_error_code: null,
@@ -189,6 +189,24 @@ describe('partnership approval diagnostics', () => {
     expect(copy.adminDetail).toBe('token missing instagram_basic, business_management');
     expect(copy.reason).toBe("Can't read Meta approvals. The Meta token is missing instagram_basic, business_management.");
     expect(JSON.stringify(copy)).not.toContain('EAA');
+  });
+
+  it('names missing page and Instagram scopes instead of saying no Instagram is connected', () => {
+    const pages = emptyResolutionStep('promote_pages');
+    pages.count = 0;
+    pages.page_ids = [];
+    pages.instagram_business_account = 0;
+    pages.connected_instagram_account = 0;
+    const copy = approvalReadCopy(diagnostics({
+      scopes_granted: ['business_management', 'ads_read'],
+      scopes_missing: ['instagram_basic', 'pages_show_list'],
+      resolution: { steps: [pages], chosen_step: null, ig_user_id: null },
+    }));
+    expect(copy.adminDetail).toContain('token missing');
+    expect(copy.adminDetail).toContain('pages_show_list');
+    expect(copy.adminDetail).toContain('instagram_basic');
+    expect(copy.reason).not.toContain('No Instagram account');
+    expect(copy.adminDetail).not.toContain('has no linked Instagram');
   });
 
   it('says the page has no linked Instagram when both page fields were empty', () => {
@@ -256,11 +274,15 @@ describe('partnership approval matching', () => {
     expect(missingMetaScopes(['instagram_basic', 'ads_read'])).toEqual([
       'instagram_branded_content_ads_brand',
       'business_management',
+      'pages_show_list',
+      'pages_read_engagement',
     ]);
     expect(missingMetaScopes([
       'instagram_branded_content_ads_brand',
       'instagram_basic',
       'business_management',
+      'pages_show_list',
+      'pages_read_engagement',
     ])).toEqual([]);
     expect(agreementLengthError('14')).toBeNull();
     expect(agreementLengthError('0')).toBe('Agreement length must be between 1 and 3650 days');

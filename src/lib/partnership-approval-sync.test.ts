@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { approvalReadCopy, emptyResolution, type ApprovalDiagnostics } from '@/lib/partnership-approval';
-import { syncPartnershipApprovals, readGrantedMetaScopes, resolveBrandInstagramUser } from '@/lib/partnership-approval-sync';
+import { syncPartnershipApprovals, readPartnershipTokenDebug, resolveBrandInstagramUser } from '@/lib/partnership-approval-sync';
 
 const TOKEN = 'meta-token-should-not-leak';
 const createdUnix = Date.parse('2026-12-01T00:00:00Z') / 1000;
@@ -123,14 +123,27 @@ describe('partnership approval sync', () => {
     });
 
     const fetchImpl = vi.fn(async (url: string) => {
-      urls.push(String(url));
-      if (String(url).includes('/me/permissions')) {
+      urls.push(String(url).split(TOKEN).join('TOKEN'));
+      if (String(url).includes('/debug_token')) {
         return new Response(JSON.stringify({
-          data: [
-            { permission: 'instagram_branded_content_ads_brand', status: 'granted' },
-            { permission: 'instagram_basic', status: 'granted' },
-            { permission: 'business_management', status: 'granted' },
-          ],
+          data: {
+            type: 'SYSTEM_USER',
+            app_id: '999',
+            application: 'Melch',
+            expires_at: 0,
+            is_valid: true,
+            user_id: 'should-not-be-stored',
+            scopes: [
+              'instagram_branded_content_ads_brand',
+              'instagram_basic',
+              'business_management',
+              'pages_show_list',
+              'pages_read_engagement',
+            ],
+            granular_scopes: [
+              { scope: 'pages_show_list', target_ids: ['113433824171618'] },
+            ],
+          },
         }), { status: 200 });
       }
       return new Response(JSON.stringify({ data: {} }), { status: 400 });
@@ -160,7 +173,20 @@ describe('partnership approval sync', () => {
     expect(deleted).toEqual(['files-1']);
     expect(updates.map((item) => item.id)).not.toContain('code-1');
     expect(updates.map((item) => item.id)).not.toContain('old-1');
-    expect(syncRows[0]).toMatchObject({ brand_id: 'brand-1', ig_user_id: 'ig-1', last_error: null });
+    expect(syncRows[0]).toMatchObject({
+      brand_id: 'brand-1',
+      ig_user_id: 'ig-1',
+      last_error: null,
+      token_identity: {
+        type: 'SYSTEM_USER',
+        app_id: '999',
+        application: 'Melch',
+        expires_at: 0,
+        is_valid: true,
+        granular_scopes: [{ scope: 'pages_show_list', target_ids: ['113433824171618'] }],
+      },
+    });
+    expect(JSON.stringify(syncRows[0]?.token_identity)).not.toContain('should-not-be-stored');
     expect(urls.join('\n')).not.toContain(TOKEN);
     expect(JSON.stringify(result)).not.toContain(TOKEN);
   });
@@ -227,7 +253,13 @@ describe('partnership approval sync', () => {
   it('stores page ids when the Facebook page has no Instagram, and uses a connected account when that is the only one', async () => {
     const blank = (): ApprovalDiagnostics => ({
       scope_source: 'me/permissions',
-      scopes_granted: ['instagram_basic', 'instagram_branded_content_ads_brand', 'business_management'],
+      scopes_granted: [
+        'instagram_basic',
+        'instagram_branded_content_ads_brand',
+        'business_management',
+        'pages_show_list',
+        'pages_read_engagement',
+      ],
       scopes_missing: [],
       resolution: emptyResolution(),
       meta_error_code: null,
@@ -277,22 +309,195 @@ describe('partnership approval sync', () => {
     expect(fromMe.resolution.steps.find((step) => step.step === 'promote_pages')?.error_code).toBe(100);
   });
 
-  it('keeps the token out of a scope check', async () => {
-    const seen: string[] = [];
-    const scopes = await readGrantedMetaScopes(TOKEN, async (url: string) => {
-      seen.push(String(url));
-      expect(String(url)).not.toContain(TOKEN);
-      return new Response(JSON.stringify({
-        data: [
-          { permission: 'instagram_basic', status: 'granted' },
-          { permission: 'instagram_branded_content_ads_brand', status: 'granted' },
-          { permission: 'business_management', status: 'granted' },
-        ],
-      }), { status: 200 });
+  it('does not call Meta when the partnership token is unset', async () => {
+    const previous = process.env.META_PARTNERSHIP_TOKEN;
+    const previousAds = process.env.META_ACCESS_TOKEN;
+    delete process.env.META_PARTNERSHIP_TOKEN;
+    process.env.META_ACCESS_TOKEN = 'ads-token-should-not-be-used';
+    const calls: string[] = [];
+    const syncRows: Array<Record<string, unknown>> = [];
+    const supabase = {
+      from(table: string) {
+        if (table === 'submissions') {
+          return {
+            select() {
+              return {
+                eq: async () => ({
+                  data: [{
+                    id: 'files-1',
+                    brand_id: 'brand-1',
+                    is_whitelist: true,
+                    partnership_delivery: 'files',
+                    usage_end_date: '2026-12-20',
+                    usage_perpetual: false,
+                    agreement_length_days: null,
+                  }],
+                  error: null,
+                }),
+              };
+            },
+          };
+        }
+        return {
+          upsert: async (row: Record<string, unknown>) => {
+            syncRows.push(row);
+            return { error: null };
+          },
+        };
+      },
+    };
+    const result = await syncPartnershipApprovals(supabase, new Date('2026-12-10T15:00:00Z'), {
+      fetch: async (url) => {
+        calls.push(String(url));
+        return new Response('{}', { status: 500 });
+      },
+      graph: async (url) => {
+        calls.push(url);
+        return { data: [] };
+      },
     });
-    expect(scopes.missing).toEqual([]);
-    expect(scopes.source).toBe('me/permissions');
-    expect(seen).toEqual(['https://graph.facebook.com/v21.0/me/permissions']);
-    expect(JSON.stringify(scopes)).not.toContain(TOKEN);
+    if (previous === undefined) delete process.env.META_PARTNERSHIP_TOKEN;
+    else process.env.META_PARTNERSHIP_TOKEN = previous;
+    if (previousAds === undefined) delete process.env.META_ACCESS_TOKEN;
+    else process.env.META_ACCESS_TOKEN = previousAds;
+
+    expect(result.unreadable).toBe(1);
+    expect(calls).toEqual([]);
+    expect(syncRows[0]?.last_error).toBe('Partnership Meta token not set up yet');
+    expect(JSON.stringify(syncRows)).not.toContain('ads-token-should-not-be-used');
+  });
+
+  it('persists debug_token identity and a missing-scope reason without reading pages', async () => {
+    const syncRows: Array<Record<string, unknown>> = [];
+    const calls: string[] = [];
+    const supabase = {
+      from(table: string) {
+        if (table === 'submissions') {
+          return {
+            select() {
+              return {
+                eq: async () => ({
+                  data: [{
+                    id: 'files-1',
+                    brand_id: 'brand-1',
+                    is_whitelist: true,
+                    partnership_delivery: 'files',
+                    usage_end_date: '2026-12-20',
+                    usage_perpetual: false,
+                  }],
+                  error: null,
+                }),
+              };
+            },
+          };
+        }
+        return {
+          upsert: async (row: Record<string, unknown>) => {
+            syncRows.push(row);
+            return { error: null };
+          },
+        };
+      },
+    };
+    await syncPartnershipApprovals(supabase, new Date('2026-12-10T15:00:00Z'), {
+      token: TOKEN,
+      graph: async (url) => {
+        calls.push(url);
+        return { data: [] };
+      },
+      fetch: async (url) => {
+        calls.push(String(url).replace(TOKEN, 'TOKEN'));
+        return new Response(JSON.stringify({
+          data: {
+            type: 'SYSTEM_USER',
+            app_id: '999',
+            application: 'Melch',
+            expires_at: 1893456000,
+            is_valid: true,
+            scopes: ['business_management', 'ads_read'],
+            granular_scopes: [{ scope: 'business_management', target_ids: ['111'] }],
+          },
+        }), { status: 200 });
+      },
+    });
+    expect(calls.some((url) => url.includes('promote_pages') || url.includes('instagram_accounts'))).toBe(false);
+    expect(syncRows[0]?.scopes_missing).toEqual(expect.arrayContaining([
+      'instagram_basic',
+      'instagram_branded_content_ads_brand',
+      'pages_show_list',
+      'pages_read_engagement',
+    ]));
+    expect(String(syncRows[0]?.last_error)).toContain('token is missing');
+    expect(String(syncRows[0]?.last_error)).not.toContain('No Instagram account');
+    expect(syncRows[0]?.token_identity).toMatchObject({
+      type: 'SYSTEM_USER',
+      app_id: '999',
+      application: 'Melch',
+      is_valid: true,
+    });
+    expect(JSON.stringify(syncRows)).not.toContain(TOKEN);
+  });
+
+  it('persists a debug_token error and does not describe it as a missing Instagram account', async () => {
+    const syncRows: Array<Record<string, unknown>> = [];
+    const supabase = {
+      from(table: string) {
+        if (table === 'submissions') {
+          return {
+            select() {
+              return {
+                eq: async () => ({
+                  data: [{
+                    id: 'files-1',
+                    brand_id: 'brand-1',
+                    is_whitelist: true,
+                    partnership_delivery: 'files',
+                    usage_end_date: '2026-12-20',
+                    usage_perpetual: false,
+                  }],
+                  error: null,
+                }),
+              };
+            },
+          };
+        }
+        return {
+          upsert: async (row: Record<string, unknown>) => {
+            syncRows.push(row);
+            return { error: null };
+          },
+        };
+      },
+    };
+    await syncPartnershipApprovals(supabase, new Date('2026-12-10T15:00:00Z'), {
+      token: TOKEN,
+      graph: async () => {
+        throw new Error('graph should not run');
+      },
+      fetch: async () => new Response(JSON.stringify({
+        error: { code: 190, message: `Invalid OAuth access token ${TOKEN}` },
+      }), { status: 400 }),
+    });
+    expect(syncRows[0]?.meta_error_code).toBe(190);
+    expect(String(syncRows[0]?.meta_error_message)).not.toContain(TOKEN);
+    expect(String(syncRows[0]?.last_error)).toContain('(#190)');
+    expect(String(syncRows[0]?.last_error)).not.toContain('No Instagram account');
+    expect(syncRows[0]?.token_identity).toBeNull();
+  });
+
+  it('keeps the token out of a debug_token result', async () => {
+    const debug = await readPartnershipTokenDebug(TOKEN, async () => new Response(JSON.stringify({
+      data: {
+        type: 'USER',
+        app_id: '42',
+        application: 'Melch',
+        expires_at: 0,
+        is_valid: true,
+        scopes: ['instagram_basic'],
+      },
+    }), { status: 200 }));
+    expect(debug.identity).toMatchObject({ type: 'USER', app_id: '42', application: 'Melch', is_valid: true });
+    expect(debug.missing).toEqual(expect.arrayContaining(['pages_show_list', 'instagram_branded_content_ads_brand']));
+    expect(JSON.stringify(debug)).not.toContain(TOKEN);
   });
 });
