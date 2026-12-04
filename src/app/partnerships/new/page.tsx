@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Loader, Upload } from 'lucide-react';
+import { ChevronLeft, Loader, Upload } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import { createClient } from '@/lib/supabase';
 import { partnershipSubmitError, submitPartnership, type PartnershipSubmitClient } from '@/lib/partnership-submit';
@@ -15,7 +15,7 @@ const inputStyle: React.CSSProperties = {
   backgroundColor: 'rgba(255,255,255,0.04)',
   border: '1px solid rgba(255,255,255,0.08)',
 };
-const labelClass = 'mb-1.5 block text-[11px] font-medium uppercase tracking-wider text-gray-500';
+const labelClass = 'mb-1.5 block text-sm font-medium text-[#ABABAB]';
 
 const PRODUCT_SHORTCUTS = ['Homepage', 'Shop All', 'No landing page'];
 
@@ -164,8 +164,9 @@ export default function NewPartnershipPage() {
 
   return (
     <Navbar>
-      <div className="max-w-xl mx-auto px-6 py-8">
-        <Link href="/partnerships" className="text-xs font-semibold" style={{ color: '#C8B89A' }}>
+      <div className="mx-auto max-w-2xl px-6 py-8">
+        <Link href="/partnerships" className="inline-flex items-center gap-1.5 text-sm font-semibold" style={{ color: '#C8B89A' }}>
+          <ChevronLeft className="h-4 w-4" />
           Partnerships
         </Link>
         <h1 className="mt-2 text-2xl font-bold text-[#F5F5F8]">New partnership</h1>
@@ -174,7 +175,7 @@ export default function NewPartnershipPage() {
         </p>
 
         <form
-          className="mt-6 space-y-4 rounded-2xl border border-white/[0.06] p-5"
+          className="mt-6 space-y-5 rounded-2xl border border-white/[0.06] p-6"
           style={{ backgroundColor: 'rgba(255,255,255,0.03)' }}
           onSubmit={(event) => {
             event.preventDefault();
@@ -198,7 +199,7 @@ export default function NewPartnershipPage() {
             </select>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="partnership-creator" className={labelClass}>Creator name</label>
               <input id="partnership-creator" value={creatorName} onChange={(event) => setCreatorName(event.target.value)} className={inputClass} style={inputStyle} />
@@ -218,7 +219,7 @@ export default function NewPartnershipPage() {
                   key={label}
                   type="button"
                   onClick={() => setProductLabel(label)}
-                  className="rounded-full px-2.5 py-1 text-[11px] font-semibold"
+                  className="rounded-lg px-3 py-1.5 text-sm font-semibold"
                   style={{
                     color: productLabel === label ? '#C8B89A' : '#ABABAB',
                     backgroundColor: productLabel === label ? 'rgba(200,184,154,0.15)' : 'transparent',
@@ -231,7 +232,7 @@ export default function NewPartnershipPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="partnership-start" className={labelClass}>Usage start</label>
               <input id="partnership-start" type="date" value={usageStartDate} onChange={(event) => setUsageStartDate(event.target.value)} className={inputClass} style={{ ...inputStyle, colorScheme: 'dark' }} />
@@ -253,7 +254,7 @@ export default function NewPartnershipPage() {
               />
             </div>
           </div>
-          <label className="flex items-center gap-2 text-sm text-[#F5F5F8]">
+          <label className="flex items-center gap-2.5 text-sm text-[#F5F5F8]">
             <input
               type="checkbox"
               checked={perpetual}
@@ -261,7 +262,7 @@ export default function NewPartnershipPage() {
                 setPerpetual(event.target.checked);
                 if (event.target.checked) setUsageEndDate('');
               }}
-              className="h-3.5 w-3.5 accent-[#C8B89A]"
+              className="h-4 w-4 accent-[#C8B89A]"
             />
             Perpetual
           </label>
@@ -271,10 +272,10 @@ export default function NewPartnershipPage() {
             <textarea
               id="partnership-rights"
               value={rightsTerms}
-              rows={2}
+              rows={3}
               onChange={(event) => setRightsTerms(event.target.value)}
               placeholder="Optional"
-              className={`${inputClass} h-auto py-2`}
+              className={`${inputClass} h-auto min-h-[5.5rem] py-2.5`}
               style={inputStyle}
             />
           </div>
@@ -286,7 +287,7 @@ export default function NewPartnershipPage() {
           <div>
             <label className={labelClass}>Files</label>
             <label
-              className="flex min-h-[76px] cursor-pointer flex-col items-center justify-center rounded-lg px-4 py-3 text-center"
+              className="flex min-h-[96px] cursor-pointer flex-col items-center justify-center rounded-lg px-4 py-4 text-center"
               style={{ border: '1px dashed rgba(255,255,255,0.2)', backgroundColor: 'rgba(255,255,255,0.02)' }}
               onDragOver={(event) => event.preventDefault()}
               onDrop={(event) => {
@@ -299,9 +300,9 @@ export default function NewPartnershipPage() {
                 }
               }}
             >
-              <Upload className="mb-1 h-4 w-4 text-[#C8B89A]" />
+              <Upload className="mb-1.5 h-5 w-5 text-[#C8B89A]" />
               <span className="text-sm text-[#F5F5F8]">Drop files here or browse</span>
-              <span className="text-[11px] text-gray-500">Up to 20. Leave this empty if you have an ad code.</span>
+              <span className="mt-0.5 text-sm text-gray-500">Up to 20. Leave this empty if you have an ad code.</span>
               <input
                 type="file"
                 multiple
@@ -316,11 +317,11 @@ export default function NewPartnershipPage() {
               />
             </label>
             {files.length > 0 ? (
-              <ul className="mt-2 space-y-1">
+              <ul className="mt-3 space-y-2">
                 {files.map((file) => (
-                  <li key={file.name} className="flex items-center justify-between text-xs text-gray-400">
+                  <li key={file.name} className="flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm text-gray-300" style={{ backgroundColor: 'rgba(255,255,255,0.03)' }}>
                     <span className="truncate">{file.name}</span>
-                    <button type="button" className="text-[#C8B89A]" onClick={() => setFiles(files.filter((item) => item !== file))}>
+                    <button type="button" className="shrink-0 text-sm font-semibold text-[#C8B89A]" onClick={() => setFiles(files.filter((item) => item !== file))}>
                       Remove
                     </button>
                   </li>
@@ -338,19 +339,19 @@ export default function NewPartnershipPage() {
               disabled={files.length > 0}
               onChange={(event) => setAdCode(event.target.value)}
               placeholder="Paste the creator's ad code"
-              className={`${inputClass} h-auto py-2 disabled:opacity-40`}
+              className={`${inputClass} h-auto min-h-[6.5rem] py-2.5 disabled:opacity-40`}
               style={inputStyle}
             />
           </div>
 
           {error || blocker ? (
-            <p className="text-xs text-red-400">{error || blocker}</p>
+            <p className="text-sm text-red-400">{error || blocker}</p>
           ) : null}
 
           <button
             type="submit"
             disabled={Boolean(blocker) || submitting}
-            className="h-10 w-full rounded-lg text-sm font-semibold disabled:opacity-40"
+            className="h-11 w-full rounded-lg text-sm font-semibold disabled:opacity-40"
             style={{ backgroundColor: 'rgba(200,184,154,0.2)', color: '#C8B89A' }}
           >
             {submitting ? 'Saving…' : 'Submit partnership'}
