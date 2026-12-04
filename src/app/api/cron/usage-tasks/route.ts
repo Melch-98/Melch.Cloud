@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sanitizeSecretText } from '@/lib/notion-error';
 import { createServiceClient } from '@/lib/supabase-server';
-import { retryMissingUsageTasks } from '@/lib/usage-task-sync';
+import { recordUsageNotices } from '@/lib/usage-notices';
+import { reconcileOpenUsageTasks, retryMissingUsageTasks } from '@/lib/usage-task-sync';
 
 // Next.js 14 caches GET fetch in the data cache. force-dynamic alone does
 // not stop that, so a later cron can replay the first Supabase read.
@@ -29,7 +30,34 @@ export async function GET(req: NextRequest) {
 
   try {
     const result = await retryMissingUsageTasks(supabase);
-    return NextResponse.json({ ok: true, ...result });
+    let reconcile: Awaited<ReturnType<typeof reconcileOpenUsageTasks>> | { error: string } = {
+      checked: 0,
+      updated: 0,
+      unchanged: 0,
+      failed: 0,
+      missingKey: 0,
+      failures: [],
+    };
+    let notices: Awaited<ReturnType<typeof recordUsageNotices>> | { error: string } = {
+      considered: 0,
+      recorded: 0,
+      alreadySent: 0,
+    };
+    try {
+      reconcile = await reconcileOpenUsageTasks(supabase);
+    } catch (reconcileError) {
+      const message = sanitizeSecretText(reconcileError instanceof Error ? reconcileError.message : 'reconcile failed') || 'reconcile failed';
+      console.warn('Usage due reconcile failed', { error: message });
+      reconcile = { error: message };
+    }
+    try {
+      notices = await recordUsageNotices(supabase);
+    } catch (noticeError) {
+      const message = sanitizeSecretText(noticeError instanceof Error ? noticeError.message : 'notices failed') || 'notices failed';
+      console.warn('Usage notices failed', { error: message });
+      notices = { error: message };
+    }
+    return NextResponse.json({ ok: true, ...result, reconcile, notices });
   } catch (error) {
     const message = sanitizeSecretText(error instanceof Error ? error.message : 'retry failed') || 'retry failed';
     console.warn('Usage task retry failed', { error: message });

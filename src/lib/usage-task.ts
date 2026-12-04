@@ -37,6 +37,7 @@ export interface NotionUsageClient {
   listClients(): Promise<UsageClient[]>;
   createTask(body: UsageTaskCreateBody): Promise<NotionPageRef>;
   updateDue(pageId: string, usageEndDate: string): Promise<void>;
+  readDue(pageId: string): Promise<string | null>;
 }
 
 export interface UsageTaskCreateBody {
@@ -201,6 +202,25 @@ export function buildUsageTaskCreate(input: {
     },
     properties,
   };
+}
+
+export type DueReconcileAction = 'skip' | 'create' | 'update' | 'unchanged';
+
+/**
+ * Melch.Cloud usage_end_date is the source of truth for the Notion Due date.
+ * A matching day is left alone. A null end date (perpetual, or an older row
+ * that never had one) is not written to Notion.
+ */
+export function reconcileUsageDue(input: {
+  usageEndDate: string | null;
+  notionPageId: string | null;
+  notionDue: string | null;
+}): DueReconcileAction {
+  const melch = notionDay(input.usageEndDate || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(melch)) return 'skip';
+  if (!(input.notionPageId || '').trim()) return 'create';
+  const due = notionDay(input.notionDue || '');
+  return due === melch ? 'unchanged' : 'update';
 }
 
 export function buildDueUpdate(usageEndDate: string): { properties: { Due: { date: { start: string } } } } {

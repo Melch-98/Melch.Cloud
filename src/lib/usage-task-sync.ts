@@ -2,6 +2,8 @@ import { createNotionUsageClient } from '@/lib/notion-usage';
 import { isUsageEndDateAllowed, shiftIsoDate, utcToday } from '@/lib/usage-end-date';
 import {
   describeUsageFailure,
+  notionDay,
+  reconcileUsageDue,
   syncUsageTask,
   type UsageSubmissionRow,
   type UsageTaskFailure,
@@ -199,4 +201,69 @@ export async function retryMissingUsageTasks(
     }
   }
   return { created, failed, missingKey, failures, warnings };
+}
+
+export interface UsageDueReconcileResult {
+  checked: number;
+  updated: number;
+  unchanged: number;
+  failed: number;
+  missingKey: number;
+  failures: UsageTaskFailure[];
+}
+
+/**
+ * Pages that already exist: write Due only when it differs from
+ * submissions.usage_end_date. A matching day is not patched again.
+ */
+export async function reconcileOpenUsageTasks(
+  supabase: ServiceClient,
+  now = new Date(),
+  notion = createNotionUsageClient()
+): Promise<UsageDueReconcileResult> {
+  const { data, error } = await supabase
+    .from('submissions')
+    .select('id, usage_end_date, notion_page_id')
+    .not('usage_end_date', 'is', null)
+    .not('notion_page_id', 'is', null);
+  if (error) throw new Error(error.message);
+  const rows = (data || []) as Array<{ id: string; usage_end_date: string | null; notion_page_id: string | null }>;
+  void now;
+  if (!notion) {
+    return { checked: rows.length, updated: 0, unchanged: 0, failed: 0, missingKey: rows.length, failures: [] };
+  }
+
+  let updated = 0;
+  let unchanged = 0;
+  let failed = 0;
+  const failures: UsageTaskFailure[] = [];
+  for (const row of rows) {
+    const pageId = (row.notion_page_id || '').trim();
+    const melch = notionDay(row.usage_end_date || '');
+    let notionDue: string | null = null;
+    try {
+      notionDue = await notion.readDue(pageId);
+    } catch (readError) {
+      failed += 1;
+      failures.push(describeUsageFailure(row.id, 'due_update', readError));
+      continue;
+    }
+    const action = reconcileUsageDue({
+      usageEndDate: melch,
+      notionPageId: pageId,
+      notionDue,
+    });
+    if (action === 'unchanged' || action === 'skip') {
+      unchanged += 1;
+      continue;
+    }
+    try {
+      await notion.updateDue(pageId, melch);
+      updated += 1;
+    } catch (updateError) {
+      failed += 1;
+      failures.push(describeUsageFailure(row.id, 'due_update', updateError));
+    }
+  }
+  return { checked: rows.length, updated, unchanged, failed, missingKey: 0, failures };
 }
