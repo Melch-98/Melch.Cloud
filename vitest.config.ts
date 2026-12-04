@@ -20,6 +20,8 @@ export default defineConfig({
       'src/lib/usage-task-sync.test.ts',
       'src/lib/partnerships.test.ts',
       'src/lib/partnership-submit.test.ts',
+      'src/lib/partnership-approval.test.ts',
+      'src/lib/partnership-approval-sync.test.ts',
       'src/lib/usage-notices.test.ts',
       'src/lib/usage-due-reconcile.test.ts',
       'src/lib/supabase-server.test.ts',

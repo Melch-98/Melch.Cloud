@@ -2,6 +2,7 @@ import { dedupeStoredFileNames } from '@/components/upload-v2/map-submission';
 import { weekFolderInsert } from '@/components/upload-v2/submit-flags';
 import { deriveBatchCreativeType } from '@/lib/batch-creative-type';
 import { detectFormat } from '@/lib/media-info';
+import { agreementLengthError, parseAgreementLength } from '@/lib/partnership-approval';
 import { usageEndDateError } from '@/lib/usage-end-date';
 
 export const PARTNERSHIP_MAX_FILES = 20;
@@ -13,6 +14,7 @@ export interface PartnershipDraft {
   productLabel: string;
   usageStartDate: string;
   usageEndDate: string;
+  agreementLengthDays: string;
   perpetual: boolean;
   rightsTerms: string;
   platform: string;
@@ -42,6 +44,7 @@ export interface PartnershipSubmissionRow {
   ad_code: string | null;
   usage_start_date: string | null;
   usage_end_date: string | null;
+  agreement_length_days: number | null;
   usage_perpetual: boolean;
   rights_terms: string | null;
   platform: string;
@@ -77,15 +80,23 @@ export function partnershipSubmitError(draft: PartnershipDraft): string | null {
   if (!code && fileCount === 0) return 'Add files or an ad code';
   if (fileCount > PARTNERSHIP_MAX_FILES) return `Up to ${PARTNERSHIP_MAX_FILES} files`;
 
+  const lengthError = agreementLengthError(draft.agreementLengthDays);
+  if (lengthError) return lengthError;
+  const length = parseAgreementLength(draft.agreementLengthDays);
+
   const start = cleanDate(draft.usageStartDate);
   if (start && !DATE.test(start)) return 'Usage start date must be a date';
   if (draft.perpetual) return null;
 
   const end = cleanDate(draft.usageEndDate);
-  if (!end) return 'Add a usage end date or mark it perpetual';
-  const endError = usageEndDateError(end, draft.today);
-  if (endError) return endError;
-  if (start && end < start) return 'Usage start date must be on or before the end date';
+  const codeOnly = Boolean(draft.adCode.trim()) && draft.fileNames.length === 0;
+  if (!end && codeOnly) return 'Add a usage end date or mark it perpetual';
+  if (!end && !length) return 'Add a usage end date, an agreement length, or mark it perpetual';
+  if (end) {
+    const endError = usageEndDateError(end, draft.today);
+    if (endError) return endError;
+    if (start && end < start) return 'Usage start date must be on or before the end date';
+  }
   return null;
 }
 
@@ -99,6 +110,7 @@ export function mapPartnershipSubmission(input: PartnershipDraft & {
   const product = input.productLabel.trim() || null;
   const start = cleanDate(input.usageStartDate);
   const end = input.perpetual ? null : cleanDate(input.usageEndDate);
+  const length = parseAgreementLength(input.agreementLengthDays);
   const names = dedupeStoredFileNames(input.files.map((file) => file.name));
 
   const submission: PartnershipSubmissionRow = {
@@ -124,6 +136,7 @@ export function mapPartnershipSubmission(input: PartnershipDraft & {
     ad_code: delivery === 'ad_code' ? code : null,
     usage_start_date: start && DATE.test(start) ? start : null,
     usage_end_date: end && DATE.test(end) ? end : null,
+    agreement_length_days: length,
     usage_perpetual: input.perpetual,
     rights_terms: input.rightsTerms.trim() || null,
     platform: input.platform.trim() || 'meta',

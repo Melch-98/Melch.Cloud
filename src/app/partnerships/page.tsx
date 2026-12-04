@@ -8,6 +8,7 @@ import {
   Archive,
   ArrowRight,
   Check,
+  ChevronDown,
   Copy,
   Download,
   Hammer,
@@ -20,10 +21,18 @@ import Navbar from '@/components/Navbar';
 import BatchKindBadges from '@/components/BatchKindBadges';
 import { createClient } from '@/lib/supabase';
 import {
+  agreementLengthError,
+  approvalStatusLabel,
+  shouldPollPartnershipApproval,
+} from '@/lib/partnership-approval';
+import {
   EXPIRY_GROUP_LABEL,
   EXPIRY_GROUP_ORDER,
   expiryGroup,
+  groupPartnershipsByBrand,
   hidesPartnershipDownload,
+  needsActionLabel,
+  needsActionPartnerships,
   runningStatus,
   usageEndLabel,
 } from '@/lib/partnerships';
@@ -55,6 +64,11 @@ interface PartnershipBatch {
   usage_end_date: string | null;
   usage_start_date: string | null;
   usage_perpetual: boolean;
+  agreement_length_days: number | null;
+  permission_accepted_on: string | null;
+  permission_status: string | null;
+  permission_accepted_source: string | null;
+  meta_permission_created_time: string | null;
   partnership_delivery: string | null;
   ad_code: string | null;
   rights_terms: string | null;
@@ -83,7 +97,9 @@ const statusConfig: Record<BatchStatus, { label: string; color: string; bg: stri
 const SELECT = `
   id, batch_name, brand_id, creative_type, creator_name, creator_social_handle,
   is_carousel, is_flexible, is_whitelist, batch_status, file_count, created_at, launched_at,
-  usage_end_date, usage_start_date, usage_perpetual, partnership_delivery, ad_code,
+  usage_end_date, usage_start_date, usage_perpetual, agreement_length_days,
+  permission_accepted_on, permission_status, permission_accepted_source, meta_permission_created_time,
+  partnership_delivery, ad_code,
   rights_terms, platform, product_name, notion_page_url, meta_ad_ids,
   brands:brand_id (name, archived_at),
   submission_files (id, file_name, product_name)
@@ -115,6 +131,8 @@ function PartnershipCard({
   running,
   onMarkRead,
   onSaveAds,
+  onTermsSaved,
+  brandUnreadable,
 }: {
   batch: PartnershipBatch;
   isAdmin: boolean;
@@ -125,10 +143,22 @@ function PartnershipCard({
   running: string | null;
   onMarkRead: (id: string) => void;
   onSaveAds: (id: string, ids: string[]) => void;
+  onTermsSaved: (id: string, patch: {
+    agreement_length_days: number | null;
+    permission_accepted_on: string | null;
+    permission_status: string | null;
+    permission_accepted_source: string | null;
+    usage_end_date: string | null;
+  }) => void;
+  brandUnreadable: string | null;
 }) {
   const [usageEndDate, setUsageEndDate] = useState((batch.usage_end_date || '').slice(0, 10));
   const [usageMessage, setUsageMessage] = useState('');
   const [usageBusy, setUsageBusy] = useState(false);
+  const [length, setLength] = useState(batch.agreement_length_days ? String(batch.agreement_length_days) : '');
+  const [acceptedOn, setAcceptedOn] = useState((batch.permission_accepted_on || '').slice(0, 10));
+  const [termsMessage, setTermsMessage] = useState('');
+  const [termsBusy, setTermsBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const [adIds, setAdIds] = useState((batch.meta_ad_ids || []).join(', '));
   const [adsMessage, setAdsMessage] = useState('');
@@ -137,6 +167,14 @@ function PartnershipCard({
   const product = productOf(batch);
   const showDownload = !hidesPartnershipDownload(batch);
   const dateIsSet = endLabel !== null && endLabel !== 'Perpetual';
+  const polled = shouldPollPartnershipApproval(batch);
+  const statusLabel = (polled || batch.permission_accepted_on)
+    ? approvalStatusLabel(batch.permission_status, batch.permission_accepted_on)
+    : null;
+  const computedStop = batch.partnership_delivery !== 'ad_code'
+    && !batch.usage_perpetual
+    && Boolean(batch.permission_accepted_on)
+    && Boolean(batch.agreement_length_days);
 
   const saveUsageDate = async () => {
     const dateError = usageEndDateError(usageEndDate, localToday());
@@ -174,6 +212,53 @@ function PartnershipCard({
       setUsageMessage('Saved date could not reach the usage task');
     } finally {
       setUsageBusy(false);
+    }
+  };
+
+  const saveTerms = async (patch: { agreement_length_days?: number | null; permission_accepted_on?: string | null }) => {
+    if ('agreement_length_days' in patch && patch.agreement_length_days !== null) {
+      const lengthError = agreementLengthError(String(patch.agreement_length_days));
+      if (lengthError) {
+        setTermsMessage(lengthError);
+        return;
+      }
+    }
+    setTermsBusy(true);
+    setTermsMessage('');
+    try {
+      const supabase = createClient();
+      const { data: { session } } = await supabase.auth.getSession();
+      const res = await fetch('/api/submissions/partnership-approval', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
+        },
+        body: JSON.stringify({ submission_id: batch.id, ...patch }),
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setTermsMessage(payload.error || 'Could not save');
+        return;
+      }
+      const nextEnd = (payload.usage_end_date as string | null) || null;
+      setUsageEndDate((nextEnd || '').slice(0, 10));
+      setAcceptedOn(((payload.permission_accepted_on as string | null) || '').slice(0, 10));
+      setLength(payload.agreement_length_days ? String(payload.agreement_length_days) : '');
+      onTermsSaved(batch.id, {
+        agreement_length_days: (payload.agreement_length_days as number | null) ?? null,
+        permission_accepted_on: (payload.permission_accepted_on as string | null) || null,
+        permission_status: (payload.permission_status as string | null) || null,
+        permission_accepted_source: (payload.permission_accepted_source as string | null) || null,
+        usage_end_date: nextEnd,
+      });
+      if (payload.taskOk === false) setTermsMessage('Saved. The usage task will retry.');
+      else if (payload.action === 'updated') setTermsMessage('Saved. Notion due date updated');
+      else setTermsMessage('Saved');
+    } catch {
+      setTermsMessage('Could not save');
+    } finally {
+      setTermsBusy(false);
     }
   };
 
@@ -260,9 +345,91 @@ function PartnershipCard({
           </span>
         </div>
 
+        <div className="mt-4 flex flex-col gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="text-sm text-gray-500" htmlFor={`length-${batch.id}`}>Agreement</label>
+            <input
+              id={`length-${batch.id}`}
+              type="number"
+              min={1}
+              max={3650}
+              inputMode="numeric"
+              value={length}
+              disabled={termsBusy}
+              onChange={(event) => setLength(event.target.value)}
+              placeholder="14"
+              aria-label="Agreement length in days"
+              className={`${trackerFieldClass} w-24`}
+              style={trackerFieldStyle}
+            />
+            <span className="text-sm text-gray-500">days</span>
+            <button
+              type="button"
+              disabled={termsBusy}
+              onClick={() => void saveTerms({ agreement_length_days: length.trim() ? Number(length) : null })}
+              className="rounded-lg px-3 py-2 text-sm font-semibold disabled:opacity-50"
+              style={{ color: '#C8B89A', backgroundColor: 'rgba(200,184,154,0.12)' }}
+            >
+              {termsBusy ? 'Saving…' : 'Save'}
+            </button>
+          </div>
+          {polled || batch.permission_accepted_on ? (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+              <span className="text-gray-500">Approval</span>
+              {brandUnreadable && !batch.permission_accepted_on ? (
+                <span style={{ color: '#C8B89A' }}>Can&apos;t read Meta approvals</span>
+              ) : statusLabel ? (
+                <span style={{ color: statusLabel === 'Approved' ? '#9AC8A7' : '#C8B89A' }}>{statusLabel}</span>
+              ) : batch.creator_social_handle ? (
+                <span className="text-gray-400">Not checked yet</span>
+              ) : (
+                <span className="text-gray-400">Add a creator handle to check Meta</span>
+              )}
+              {batch.permission_accepted_on ? (
+                <span className="text-gray-300">
+                  Accepted {batch.permission_accepted_on.slice(0, 10)}
+                  {batch.permission_accepted_source === 'manual' ? ' · corrected' : ''}
+                </span>
+              ) : null}
+              {batch.meta_permission_created_time ? (
+                <span className="text-gray-500">Meta created {batch.meta_permission_created_time.slice(0, 10)}</span>
+              ) : null}
+              {!endLabel && batch.agreement_length_days && !batch.permission_accepted_on ? (
+                <span className="text-gray-400">Stop date sets when they accept</span>
+              ) : null}
+            </div>
+          ) : null}
+          {isAdmin && (polled || batch.permission_accepted_on) ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="text-sm text-gray-500" htmlFor={`accepted-${batch.id}`}>Accepted date</label>
+              <input
+                id={`accepted-${batch.id}`}
+                type="date"
+                value={acceptedOn}
+                max={localToday()}
+                disabled={termsBusy}
+                onChange={(event) => setAcceptedOn(event.target.value)}
+                aria-label="Accepted date"
+                className={trackerFieldClass}
+                style={trackerFieldStyle}
+              />
+              <button
+                type="button"
+                disabled={termsBusy}
+                onClick={() => void saveTerms({ permission_accepted_on: acceptedOn || null })}
+                className="rounded-lg px-3 py-2 text-sm font-semibold disabled:opacity-50"
+                style={{ color: '#C8B89A', backgroundColor: 'rgba(200,184,154,0.12)' }}
+              >
+                Save
+              </button>
+            </div>
+          ) : null}
+          {termsMessage ? <span className="text-sm text-gray-500">{termsMessage}</span> : null}
+        </div>
+
         {endLabel || dateIsSet ? (
           <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
-            <span className="text-gray-500">Usage</span>
+            <span className="text-gray-500">Stop date</span>
             {batch.usage_start_date ? (
               <span className="text-gray-300">{batch.usage_start_date.slice(0, 10)} –</span>
             ) : null}
@@ -273,22 +440,26 @@ function PartnershipCard({
                 <input
                   type="date"
                   value={usageEndDate}
-                  min={localToday()}
-                  disabled={usageBusy}
+                  min={computedStop ? undefined : localToday()}
+                  disabled={usageBusy || computedStop}
                   onChange={(event) => setUsageEndDate(event.target.value)}
                   className={trackerFieldClass}
                   style={trackerFieldStyle}
-                  aria-label="Usage end date"
+                  aria-label="Stop date"
                 />
-                <button
-                  type="button"
-                  disabled={usageBusy}
-                  onClick={() => void saveUsageDate()}
-                  className="rounded-lg px-3 py-2 text-sm font-semibold disabled:opacity-50"
-                  style={{ color: '#C8B89A', backgroundColor: 'rgba(200,184,154,0.12)' }}
-                >
-                  {usageBusy ? 'Saving…' : 'Save'}
-                </button>
+                {computedStop ? (
+                  <span className="text-sm text-gray-500">Stop date is the accept day plus the agreement length</span>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={usageBusy}
+                    onClick={() => void saveUsageDate()}
+                    className="rounded-lg px-3 py-2 text-sm font-semibold disabled:opacity-50"
+                    style={{ color: '#C8B89A', backgroundColor: 'rgba(200,184,154,0.12)' }}
+                  >
+                    {usageBusy ? 'Saving…' : 'Save'}
+                  </button>
+                )}
                 {batch.notion_page_url ? (
                   <a href={batch.notion_page_url} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold" style={{ color: '#9AADCC' }}>
                     Notion task
@@ -424,6 +595,48 @@ function PartnershipCard({
   );
 }
 
+function BrandSection({
+  name,
+  count,
+  expiringOrOverdue,
+  error,
+  children,
+}: {
+  name: string;
+  count: number;
+  expiringOrOverdue: number;
+  error: string | null;
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(expiringOrOverdue > 0);
+  return (
+    <details
+      open={open}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+      className="mb-4 rounded-xl"
+      style={{ backgroundColor: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)' }}
+    >
+      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+        <ChevronDown className={`h-4 w-4 text-gray-500 transition-transform ${open ? 'rotate-180' : ''}`} />
+        <h2 className="text-lg font-semibold text-[#F5F5F8]">{name}</h2>
+        <span
+          className="rounded-full px-2 py-0.5 text-xs font-bold"
+          style={{ backgroundColor: 'rgba(200,184,154,0.10)', color: '#C8B89A' }}
+        >
+          {count}
+        </span>
+        {expiringOrOverdue > 0 ? (
+          <span className="text-sm" style={{ color: '#C8B89A' }}>
+            {expiringOrOverdue} expiring or overdue
+          </span>
+        ) : null}
+        {error ? <span className="text-sm" style={{ color: '#C8B89A' }}>{error}</span> : null}
+      </summary>
+      <div className="space-y-2 px-3 pb-3">{children}</div>
+    </details>
+  );
+}
+
 export default function PartnershipsPage() {
   const router = useRouter();
   const supabase = createClient();
@@ -433,6 +646,7 @@ export default function PartnershipsPage() {
   const [batches, setBatches] = useState<PartnershipBatch[]>([]);
   const [downloading, setDownloading] = useState<string | null>(null);
   const [brandFilter, setBrandFilter] = useState('all');
+  const [approvalErrors, setApprovalErrors] = useState<Record<string, string>>({});
   const [view, setView] = useState<'status' | 'expiry'>('status');
   const [unreadIds, setUnreadIds] = useState<Set<string>>(new Set());
   const [liveRows, setLiveRows] = useState<Array<{ brand_id: string; ad_id: string; last_active: string | null }>>([]);
@@ -493,6 +707,11 @@ export default function PartnershipsPage() {
           usage_end_date: (row.usage_end_date as string | null) || null,
           usage_start_date: (row.usage_start_date as string | null) || null,
           usage_perpetual: !!row.usage_perpetual,
+          agreement_length_days: typeof row.agreement_length_days === 'number' ? row.agreement_length_days : null,
+          permission_accepted_on: (row.permission_accepted_on as string | null) || null,
+          permission_status: (row.permission_status as string | null) || null,
+          permission_accepted_source: (row.permission_accepted_source as string | null) || null,
+          meta_permission_created_time: (row.meta_permission_created_time as string | null) || null,
           partnership_delivery: (row.partnership_delivery as string | null) || null,
           ad_code: (row.ad_code as string | null) || null,
           rights_terms: (row.rights_terms as string | null) || null,
@@ -504,6 +723,22 @@ export default function PartnershipsPage() {
         };
       });
     setBatches(mapped);
+    const brandIds = Array.from(new Set(mapped.map((batch) => batch.brand_id).filter(Boolean)));
+    if (brandIds.length > 0) {
+      const { data: syncRows, error: syncError } = await supabase
+        .from('partnership_approval_sync')
+        .select('brand_id, last_error')
+        .in('brand_id', brandIds);
+      if (!syncError) {
+        const next: Record<string, string> = {};
+        for (const sync of (syncRows || []) as Array<{ brand_id: string; last_error: string | null }>) {
+          if (sync.last_error) next[sync.brand_id] = sync.last_error;
+        }
+        setApprovalErrors(next);
+      }
+    } else {
+      setApprovalErrors({});
+    }
     const ids = mapped.map((batch) => batch.id);
     if (ids.length > 0) {
       const { data: noticeRows } = await supabase
@@ -538,8 +773,21 @@ export default function PartnershipsPage() {
     void load();
   }, [load]);
 
-  const scoped = brandFilter === 'all' ? batches : batches.filter((batch) => batch.brand_id === brandFilter);
+  useEffect(() => {
+    const brand = new URLSearchParams(window.location.search).get('brand');
+    if (brand) setBrandFilter(brand);
+  }, []);
+
+  const brands = Array.from(
+    new Map(batches.filter((batch) => batch.brand_name).map((batch) => [batch.brand_id, batch.brand_name])).entries()
+  );
+  const knownBrand = brands.some(([id]) => id === brandFilter);
+  const activeFilter = brandFilter !== 'all' && knownBrand ? brandFilter : 'all';
+  const scoped = activeFilter === 'all' ? batches : batches.filter((batch) => batch.brand_id === activeFilter);
   const today = localToday();
+  const groupByBrand = isAdmin && activeFilter === 'all' && brands.length > 1;
+  const actionItems = isAdmin ? needsActionPartnerships(scoped, today, unreadIds) : [];
+  const brandSections = groupByBrand ? groupPartnershipsByBrand(scoped, today) : [];
   const expiryBuckets = EXPIRY_GROUP_ORDER.map((group) => ({
     group,
     rows: scoped
@@ -593,11 +841,27 @@ export default function PartnershipsPage() {
     running: runningStatus(batch.brand_id, batch.meta_ad_ids, liveRows),
     onMarkRead: markRead,
     onSaveAds: saveAds,
+    onTermsSaved: (id: string, patch: {
+      agreement_length_days: number | null;
+      permission_accepted_on: string | null;
+      permission_status: string | null;
+      permission_accepted_source: string | null;
+      usage_end_date: string | null;
+    }) => {
+      setBatches((prev) => prev.map((item) => (item.id === id ? { ...item, ...patch } : item)));
+    },
+    brandUnreadable: approvalErrors[batch.brand_id] || null,
   });
   const sections: BatchStatus[] = ['new', 'building', 'ready', 'launched'];
-  const brands = Array.from(
-    new Map(batches.filter((batch) => batch.brand_name).map((batch) => [batch.brand_id, batch.brand_name])).entries()
-  );
+
+  const selectBrand = (id: string) => {
+    setBrandFilter(id);
+    const params = new URLSearchParams(window.location.search);
+    if (id === 'all') params.delete('brand');
+    else params.set('brand', id);
+    const query = params.toString();
+    router.replace(query ? `/partnerships?${query}` : '/partnerships', { scroll: false });
+  };
 
   const changeStatus = async (id: string, status: BatchStatus) => {
     const { data: { session } } = await supabase.auth.getSession();
@@ -690,37 +954,71 @@ export default function PartnershipsPage() {
           </div>
         ) : null}
 
-        {isAdmin && brands.length > 1 ? (
+        {isAdmin && brands.length > 0 ? (
           <div className="mb-4 flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => setBrandFilter('all')}
+              onClick={() => selectBrand('all')}
               className="rounded-lg px-3 py-1.5 text-xs font-semibold transition-all"
               style={{
-                backgroundColor: brandFilter === 'all' ? 'rgba(200,184,154,0.2)' : 'rgba(255,255,255,0.03)',
-                color: brandFilter === 'all' ? '#C8B89A' : '#666',
-                border: brandFilter === 'all' ? '1px solid rgba(200,184,154,0.3)' : '1px solid rgba(255,255,255,0.06)',
+                backgroundColor: activeFilter === 'all' ? 'rgba(200,184,154,0.2)' : 'rgba(255,255,255,0.03)',
+                color: activeFilter === 'all' ? '#C8B89A' : '#666',
+                border: activeFilter === 'all' ? '1px solid rgba(200,184,154,0.3)' : '1px solid rgba(255,255,255,0.06)',
               }}
             >
               All brands ({batches.length})
             </button>
-            {brands.map(([id, name]) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setBrandFilter(id)}
-                className="rounded-lg px-3 py-1.5 text-xs font-semibold transition-all"
-                style={{
-                  backgroundColor: brandFilter === id ? 'rgba(200,184,154,0.2)' : 'rgba(255,255,255,0.03)',
-                  color: brandFilter === id ? '#C8B89A' : '#666',
-                  border: brandFilter === id ? '1px solid rgba(200,184,154,0.3)' : '1px solid rgba(255,255,255,0.06)',
-                }}
-              >
-                {name} ({batches.filter((batch) => batch.brand_id === id).length})
-              </button>
-            ))}
+            {brands.map(([id, name]) => {
+              const count = batches.filter((batch) => batch.brand_id === id).length;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => selectBrand(id)}
+                  className="rounded-lg px-3 py-1.5 text-xs font-semibold transition-all"
+                  style={{
+                    backgroundColor: activeFilter === id ? 'rgba(200,184,154,0.2)' : 'rgba(255,255,255,0.03)',
+                    color: activeFilter === id ? '#C8B89A' : '#666',
+                    border: activeFilter === id ? '1px solid rgba(200,184,154,0.3)' : '1px solid rgba(255,255,255,0.06)',
+                  }}
+                >
+                  {name} ({count})
+                </button>
+              );
+            })}
           </div>
         ) : null}
+
+        {isAdmin && actionItems.length > 0 ? (
+          <div
+            className="mb-4 rounded-xl p-3"
+            style={{ backgroundColor: 'rgba(200,184,154,0.06)', border: '1px solid rgba(200,184,154,0.22)' }}
+          >
+            <div className="text-xs font-bold uppercase tracking-wider" style={{ color: '#C8B89A' }}>Needs action</div>
+            <ul className="mt-2 space-y-1">
+              {actionItems.map((item) => (
+                <li key={item.id}>
+                  <a href={`#batch-${item.id}`} className="flex flex-wrap items-baseline gap-x-2 text-sm text-[#F5F5F8]">
+                    <span className="font-semibold" style={{ color: '#C8B89A' }}>{item.brand_name}</span>
+                    <span>{item.creator_name || item.batch_name}</span>
+                    <span className="text-gray-500">{needsActionLabel(today, item, unreadIds.has(item.id))}</span>
+                    {item.usage_end_date ? <span className="text-gray-400">{item.usage_end_date.slice(0, 10)}</span> : null}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
+        {!groupByBrand ? brands.filter(([id]) => approvalErrors[id] && (activeFilter === 'all' || activeFilter === id)).map(([id, name]) => (
+          <div
+            key={id}
+            className="mb-4 rounded-lg px-4 py-3 text-sm"
+            style={{ backgroundColor: 'rgba(200,184,154,0.08)', border: '1px solid rgba(200,184,154,0.28)', color: '#C8B89A' }}
+          >
+            {brands.length > 1 ? `${name}: ` : ''}{approvalErrors[id]}
+          </div>
+        )) : null}
 
         <div className="mb-4 flex flex-wrap items-center gap-2">
           {(['status', 'expiry'] as const).map((key) => (
@@ -788,6 +1086,20 @@ export default function PartnershipsPage() {
               </section>
             ))
           )
+        ) : groupByBrand ? (
+          brandSections.map((section) => (
+            <BrandSection
+              key={section.brandId}
+              name={section.brandName}
+              count={section.count}
+              expiringOrOverdue={section.expiringOrOverdue}
+              error={approvalErrors[section.brandId] || null}
+            >
+              {section.rows.map((batch) => (
+                <PartnershipCard key={batch.id} {...cardProps(batch)} />
+              ))}
+            </BrandSection>
+          ))
         ) : (
           sections.map((status) => {
             const rows = scoped.filter((batch) => batch.batch_status === status);
