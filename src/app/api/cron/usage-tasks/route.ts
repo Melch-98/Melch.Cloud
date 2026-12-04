@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sanitizeSecretText } from '@/lib/notion-error';
 import { createServiceClient } from '@/lib/supabase-server';
+import { syncPartnershipApprovals, type ApprovalSyncResult } from '@/lib/partnership-approval-sync';
 import { recordUsageNotices } from '@/lib/usage-notices';
 import { reconcileOpenUsageTasks, retryMissingUsageTasks } from '@/lib/usage-task-sync';
 
@@ -26,6 +27,21 @@ export async function GET(req: NextRequest) {
   const supabase = createServiceClient();
   if (!supabase) {
     return NextResponse.json({ error: 'Server config error' }, { status: 500 });
+  }
+
+  let approvals: ApprovalSyncResult | { error: string } = {
+    brands: 0,
+    polled: 0,
+    accepted: 0,
+    unreadable: 0,
+    scopes: { source: 'unavailable', missing: [] },
+  };
+  try {
+    approvals = await syncPartnershipApprovals(supabase);
+  } catch (approvalError) {
+    const message = sanitizeSecretText(approvalError instanceof Error ? approvalError.message : 'approvals failed') || 'approvals failed';
+    console.warn('Partnership approval sync failed', { error: message });
+    approvals = { error: message };
   }
 
   try {
@@ -57,7 +73,7 @@ export async function GET(req: NextRequest) {
       console.warn('Usage notices failed', { error: message });
       notices = { error: message };
     }
-    return NextResponse.json({ ok: true, ...result, reconcile, notices });
+    return NextResponse.json({ ok: true, ...result, reconcile, notices, approvals });
   } catch (error) {
     const message = sanitizeSecretText(error instanceof Error ? error.message : 'retry failed') || 'retry failed';
     console.warn('Usage task retry failed', { error: message });

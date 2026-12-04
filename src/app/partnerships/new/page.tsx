@@ -31,6 +31,7 @@ export default function NewPartnershipPage() {
   const [productLabel, setProductLabel] = useState('');
   const [usageStartDate, setUsageStartDate] = useState('');
   const [usageEndDate, setUsageEndDate] = useState('');
+  const [agreementLengthDays, setAgreementLengthDays] = useState('');
   const [perpetual, setPerpetual] = useState(false);
   const [rightsTerms, setRightsTerms] = useState('');
   const [platform, setPlatform] = useState('meta');
@@ -104,6 +105,7 @@ export default function NewPartnershipPage() {
     productLabel,
     usageStartDate,
     usageEndDate,
+    agreementLengthDays,
     perpetual,
     rightsTerms,
     platform,
@@ -127,6 +129,7 @@ export default function NewPartnershipPage() {
       productLabel,
       usageStartDate,
       usageEndDate,
+      agreementLengthDays,
       perpetual,
       rightsTerms,
       platform,
@@ -253,6 +256,24 @@ export default function NewPartnershipPage() {
                 style={{ ...inputStyle, colorScheme: 'dark' }}
               />
             </div>
+          </div>
+          <div>
+            <label htmlFor="partnership-length" className={labelClass}>Agreement length (days)</label>
+            <input
+              id="partnership-length"
+              type="number"
+              min={1}
+              max={3650}
+              inputMode="numeric"
+              value={agreementLengthDays}
+              onChange={(event) => setAgreementLengthDays(event.target.value)}
+              placeholder="14"
+              className={inputClass}
+              style={inputStyle}
+            />
+            <p className="mt-1.5 text-sm text-gray-500">
+              Optional. For files, the stop date is the day they accept plus this many days. A fixed end date still works until then. An ad code keeps the dates you enter.
+            </p>
           </div>
           <label className="flex items-center gap-2.5 text-sm text-[#F5F5F8]">
             <input

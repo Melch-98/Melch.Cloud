@@ -109,6 +109,124 @@ export const EXPIRY_GROUP_LABEL: Record<ExpiryGroup, string> = {
   expired: 'Expired',
 };
 
+const STATUS_ORDER = ['new', 'building', 'ready', 'launched'];
+
+export interface PartnershipBrandSection<T> {
+  brandId: string;
+  brandName: string;
+  rows: T[];
+  count: number;
+  expiringOrOverdue: number;
+}
+
+function endDay(row: { usage_end_date?: string | null }): string {
+  return (row.usage_end_date || '').slice(0, 10);
+}
+
+/** Expired, due today, due tomorrow, or due within 7 days. */
+export function isExpiringOrOverdue(
+  today: string,
+  row: { usage_end_date?: string | null; usage_perpetual?: boolean | null },
+): boolean {
+  const group = expiryGroup(today, row);
+  return group === 'expired' || group === 'today' || group === '1d' || group === '7d';
+}
+
+/**
+ * All-brands tracker. The brand with the earliest overdue or upcoming
+ * stop date is first. Brands with nothing due soon follow, by name.
+ */
+export function groupPartnershipsByBrand<T extends {
+  id: string;
+  brand_id: string;
+  brand_name: string;
+  batch_status?: string | null;
+  usage_end_date?: string | null;
+  usage_perpetual?: boolean | null;
+}>(rows: readonly T[], today: string): PartnershipBrandSection<T>[] {
+  const groups = new Map<string, PartnershipBrandSection<T>>();
+  for (const row of rows) {
+    const current = groups.get(row.brand_id) || {
+      brandId: row.brand_id,
+      brandName: row.brand_name,
+      rows: [],
+      count: 0,
+      expiringOrOverdue: 0,
+    };
+    current.rows.push(row);
+    current.count += 1;
+    if (isExpiringOrOverdue(today, row)) current.expiringOrOverdue += 1;
+    if (!current.brandName && row.brand_name) current.brandName = row.brand_name;
+    groups.set(row.brand_id, current);
+  }
+
+  const urgency = (section: PartnershipBrandSection<T>): { rank: number; date: string } => {
+    let overdue: string | null = null;
+    let soon: string | null = null;
+    for (const row of section.rows) {
+      const group = expiryGroup(today, row);
+      const day = endDay(row);
+      if (group === 'expired' && (!overdue || day < overdue)) overdue = day;
+      if ((group === 'today' || group === '1d' || group === '7d') && (!soon || day < soon)) soon = day;
+    }
+    if (overdue) return { rank: 0, date: overdue };
+    if (soon) return { rank: 1, date: soon };
+    return { rank: 2, date: '9999-99-99' };
+  };
+
+  return Array.from(groups.values())
+    .map((section) => ({
+      ...section,
+      rows: section.rows.slice().sort((a, b) => {
+        const ai = STATUS_ORDER.indexOf(a.batch_status || '');
+        const bi = STATUS_ORDER.indexOf(b.batch_status || '');
+        return (ai < 0 ? 99 : ai) - (bi < 0 ? 99 : bi);
+      }),
+    }))
+    .sort((a, b) => {
+      const au = urgency(a);
+      const bu = urgency(b);
+      if (au.rank !== bu.rank) return au.rank - bu.rank;
+      if (au.date !== bu.date) return au.date < bu.date ? -1 : 1;
+      return a.brandName.localeCompare(b.brandName);
+    });
+}
+
+/**
+ * Items that should stay visible when brand sections are collapsed:
+ * stopping within 7 days, already overdue, or carrying an unread notice.
+ */
+export function needsActionPartnerships<T extends {
+  id: string;
+  brand_name: string;
+  usage_end_date?: string | null;
+  usage_perpetual?: boolean | null;
+}>(rows: readonly T[], today: string, unreadIds: ReadonlySet<string>): T[] {
+  return rows
+    .filter((row) => isExpiringOrOverdue(today, row) || unreadIds.has(row.id))
+    .slice()
+    .sort((a, b) => {
+      const ae = endDay(a) || '9999-99-99';
+      const be = endDay(b) || '9999-99-99';
+      if (ae !== be) return ae < be ? -1 : 1;
+      return a.brand_name.localeCompare(b.brand_name);
+    });
+}
+
+export function needsActionLabel(
+  today: string,
+  row: { usage_end_date?: string | null; usage_perpetual?: boolean | null },
+  unread: boolean,
+): string {
+  const group = expiryGroup(today, row);
+  if (group === 'expired') return 'Overdue';
+  if (group === 'today') return 'Stops today';
+  if (group === '1d') return 'Stops in 1 day';
+  if (group === '7d') return 'Stops within 7 days';
+  if (unread) return 'Notice due';
+  return 'Needs action';
+}
+
 /** Null end dates and perpetual rows are left out of the expiry view. */
 export function expiryGroup(
   today: string,

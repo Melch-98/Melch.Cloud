@@ -18,6 +18,7 @@ function draft(overrides: Partial<PartnershipDraft> = {}): PartnershipDraft {
     productLabel: 'Serum',
     usageStartDate: '2026-12-01',
     usageEndDate: '2026-12-31',
+    agreementLengthDays: '',
     perpetual: false,
     rightsTerms: '',
     platform: '',
@@ -28,7 +29,7 @@ function draft(overrides: Partial<PartnershipDraft> = {}): PartnershipDraft {
   };
 }
 
-function file(name: string, type = 'video/mp4', size = 10): File {
+function file(name: string, type = 'video/mp4'): File {
   return new File(['x'], name, { type }) as File & { size: number };
 }
 
@@ -42,7 +43,19 @@ describe('partnership submit validation', () => {
 
   it('requires a creator and an end date unless the usage is perpetual', () => {
     expect(partnershipSubmitError(draft({ creatorName: '  ' }))).toBe('Add a creator name');
-    expect(partnershipSubmitError(draft({ usageEndDate: '' }))).toBe('Add a usage end date or mark it perpetual');
+    expect(partnershipSubmitError(draft({ usageEndDate: '' }))).toBe(
+      'Add a usage end date, an agreement length, or mark it perpetual',
+    );
+    expect(partnershipSubmitError(draft({ usageEndDate: '', agreementLengthDays: '14' }))).toBeNull();
+    expect(partnershipSubmitError(draft({ usageEndDate: '', agreementLengthDays: '0' }))).toBe(
+      'Agreement length must be between 1 and 3650 days',
+    );
+    expect(partnershipSubmitError(draft({
+      fileNames: [],
+      adCode: 'CODE-1',
+      usageEndDate: '',
+      agreementLengthDays: '14',
+    }))).toBe('Add a usage end date or mark it perpetual');
     expect(partnershipSubmitError(draft({ usageEndDate: '2020-01-01' }))).toBe('Usage end date must be today or later');
     expect(partnershipSubmitError(draft({ perpetual: true, usageEndDate: '' }))).toBeNull();
     expect(partnershipSubmitError(draft({ usageStartDate: '2027-01-01' }))).toBe(
@@ -72,6 +85,7 @@ describe('partnership submit validation', () => {
       product_name: 'Serum',
       usage_start_date: '2026-12-01',
       usage_end_date: '2026-12-31',
+      agreement_length_days: null,
       usage_perpetual: false,
       platform: 'meta',
       copy_body: '',
@@ -129,7 +143,7 @@ describe('code-only submit', () => {
           };
         },
       }),
-    } as PartnershipSubmitClient;
+    } as unknown as PartnershipSubmitClient;
 
     const fetchMock = vi.fn(async (url: string) => {
       calls.push(String(url));

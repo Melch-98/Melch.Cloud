@@ -6,6 +6,9 @@ import {
   includedInExpiry,
   runningStatus,
   splitCreativeQueue,
+  groupPartnershipsByBrand,
+  needsActionLabel,
+  needsActionPartnerships,
   usageEndLabel,
 } from '@/lib/partnerships';
 
@@ -71,6 +74,27 @@ describe('partnership end dates', () => {
     expect(runningStatus('brand-1', ['999'], rows)).toBe('Not in last active sync');
     expect(runningStatus('brand-2', ['111'], rows)).toBe('Not in last active sync');
     expect(runningStatus('brand-1', [], rows)).toBeNull();
+  });
+
+  it('sorts brands by the soonest overdue or upcoming stop date and keeps urgent rows in the strip', () => {
+    const today = '2026-12-04';
+    const rows = [
+      { id: 'calm', brand_id: 'calm', brand_name: 'Calm', batch_status: 'new', usage_end_date: '2026-12-20', usage_perpetual: false },
+      { id: 'late', brand_id: 'late', brand_name: 'Late', batch_status: 'building', usage_end_date: '2026-12-01', usage_perpetual: false },
+      { id: 'soon', brand_id: 'soon', brand_name: 'Soon', batch_status: 'ready', usage_end_date: '2026-12-06', usage_perpetual: false },
+      { id: 'notice', brand_id: 'calm', brand_name: 'Calm', batch_status: 'new', usage_end_date: '2026-12-28', usage_perpetual: false },
+    ];
+    const groups = groupPartnershipsByBrand(rows, today);
+    expect(groups.map((group) => group.brandId)).toEqual(['late', 'soon', 'calm']);
+    expect(groups[0].expiringOrOverdue).toBe(1);
+    expect(groups[2].count).toBe(2);
+    expect(groups[2].expiringOrOverdue).toBe(0);
+
+    const action = needsActionPartnerships(rows, today, new Set(['notice']));
+    expect(action.map((row) => row.id)).toEqual(['late', 'soon', 'notice']);
+    expect(needsActionLabel(today, rows[1], false)).toBe('Overdue');
+    expect(needsActionLabel(today, rows[2], false)).toBe('Stops within 7 days');
+    expect(needsActionLabel(today, rows[3], true)).toBe('Notice due');
   });
 
   it('hides download for a code-only batch and for a batch with no files', () => {
