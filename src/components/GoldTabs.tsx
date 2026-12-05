@@ -51,7 +51,7 @@ export default function GoldTabs<T extends string>({
             {label}
             {typeof count === 'number' ? (
               <span
-                className="rounded px-1.5 py-0.5 text-[10px] font-bold"
+                className="rounded px-1.5 py-0.5 text-xs font-bold"
                 style={{
                   background: selected ? 'rgba(200,184,154,0.2)' : 'rgba(255,255,255,0.06)',
                   color: selected ? GOLD : MUTED,

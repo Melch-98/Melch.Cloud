@@ -13,6 +13,7 @@ import {
   Inbox,
   KeyRound,
   Loader,
+  Download,
   Plus,
   Rocket,
 } from 'lucide-react';
@@ -440,8 +441,8 @@ function PartnershipCard({
               <span className="text-sm" style={{ color: '#ABABAB' }}>{batch.creator_social_handle}</span>
             ) : null}
           </div>
-          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs" style={{ color: '#666' }}>
-            {batch.brand_name ? <span style={{ color: '#C8B89A' }}>{batch.brand_name}</span> : null}
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-400">
+            {batch.brand_name ? <span>{batch.brand_name}</span> : null}
             <span>{batch.batch_name}</span>
             {product ? <span>{product}</span> : null}
           </div>
@@ -449,7 +450,7 @@ function PartnershipCard({
         <div className="flex flex-wrap items-center gap-2">
           {approvalText ? (
             <span
-              className="rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider"
+              className="rounded-full px-2.5 py-1 text-sm font-bold uppercase tracking-wider"
               style={{
                 color: statusLabel === 'Approved' ? '#9AC8A7' : '#C8B89A',
                 background: statusLabel === 'Approved' ? 'rgba(154,200,167,0.12)' : 'rgba(200,184,154,0.12)',
@@ -462,7 +463,7 @@ function PartnershipCard({
           ) : null}
           {stop ? (
             <span
-              className="rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider"
+              className="rounded-full px-2.5 py-1 text-sm font-bold uppercase tracking-wider"
               style={{ color: stop.color, background: stop.background }}
             >
               {stop.label}
@@ -472,37 +473,45 @@ function PartnershipCard({
             <button
               type="button"
               onClick={() => onMarkRead(batch.id)}
-              className="rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider"
+              className="rounded-full px-2.5 py-1 text-sm font-bold uppercase tracking-wider"
               style={{ color: '#C8B89A', background: 'rgba(200,184,154,0.16)' }}
             >
               Mark read
             </button>
           ) : null}
           <span
-            className="rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider"
+            className="rounded-full px-2.5 py-1 text-sm font-bold uppercase tracking-wider"
             style={{ backgroundColor: config.bg, color: config.color }}
           >
             {config.label}
           </span>
           {isAdmin && batch.batch_status === 'new' ? (
-            <button type="button" onClick={() => onStatus(batch.id, 'building')} className="text-xs font-semibold" style={{ color: '#9AADCC' }}>Start building</button>
+            <button type="button" onClick={() => onStatus(batch.id, 'building')} className={actionClass} style={{ backgroundColor: 'rgba(154,173,204,0.15)', color: '#9AADCC' }}>
+              Start building
+            </button>
           ) : null}
           {isAdmin && batch.batch_status === 'building' ? (
-            <button type="button" onClick={() => onStatus(batch.id, 'ready')} className="text-xs font-semibold" style={{ color: '#9AC8A7' }}>Mark ready</button>
+            <button type="button" onClick={() => onStatus(batch.id, 'ready')} className={actionClass} style={{ backgroundColor: 'rgba(154,200,167,0.15)', color: '#9AC8A7' }}>
+              Mark ready
+            </button>
           ) : null}
           {isAdmin && batch.batch_status === 'ready' ? (
-            <button type="button" onClick={() => onStatus(batch.id, 'launched')} className="text-xs font-semibold" style={{ color: '#C8B89A' }}>Launched</button>
+            <button type="button" onClick={() => onStatus(batch.id, 'launched')} className={actionClass} style={{ backgroundColor: 'rgba(200,184,154,0.2)', color: '#C8B89A' }}>
+              <Rocket className="h-4 w-4" />
+              Launched
+            </button>
           ) : null}
           {showDownload ? (
-            <button type="button" onClick={() => onDownload(batch.id)} disabled={downloading} className="text-xs font-semibold disabled:opacity-50" style={{ color: '#9AADCC' }}>
+            <button type="button" onClick={() => onDownload(batch.id)} disabled={downloading} className={actionClass} style={{ backgroundColor: 'rgba(154,173,204,0.12)', color: '#9AADCC' }}>
+              <Download className="h-4 w-4" />
               {downloading ? 'Downloading…' : 'Download'}
             </button>
           ) : null}
           <button
             type="button"
             onClick={() => setOpen((value) => !value)}
-            className="text-xs font-semibold"
-            style={{ color: '#C8B89A' }}
+            className={actionClass}
+            style={{ backgroundColor: 'rgba(200,184,154,0.12)', color: '#C8B89A' }}
             aria-expanded={open}
           >
             {open ? 'Close' : 'Edit'}
@@ -1080,7 +1089,7 @@ export default function PartnershipsPage() {
       <div className="min-h-screen max-w-[1400px] px-4 py-6 md:px-8" style={{ background: '#0A0A0A', color: '#F5F5F8' }}>
         <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
           <div>
-            <p className="mb-1 text-[10px] font-bold uppercase tracking-wider" style={{ color: '#C8B89A' }}>
+            <p className="mb-1 text-xs font-bold uppercase tracking-wider" style={{ color: '#C8B89A' }}>
               Partnerships
             </p>
             <h1 className="text-2xl font-bold tracking-tight">Partnership tracker</h1>
@@ -1149,7 +1158,7 @@ export default function PartnershipsPage() {
             >
               <div className="mb-2 flex items-center gap-2">
                 <stat.icon size={14} style={{ color: stat.color }} />
-                <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: '#666' }}>{stat.label}</span>
+                <span className="text-xs font-bold uppercase tracking-wider" style={{ color: '#666' }}>{stat.label}</span>
               </div>
               <div className="text-lg font-bold" style={{ color: '#F5F5F8' }}>{stat.value}</div>
             </div>
@@ -1168,7 +1177,7 @@ export default function PartnershipsPage() {
             className="rounded-xl px-6 py-16 text-center"
             style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}
           >
-            <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: '#C8B89A' }}>
+            <p className="text-xs font-bold uppercase tracking-wider" style={{ color: '#C8B89A' }}>
               {tab === 'needs-action' ? 'Needs action' : tab === 'active' ? 'Active' : tab === 'ending' ? 'Ending soon' : tab === 'ended' ? 'Ended' : 'Awaiting approval'}
             </p>
             <p className="mt-2 text-sm" style={{ color: '#666' }}>
