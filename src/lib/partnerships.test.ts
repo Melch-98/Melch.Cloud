@@ -7,8 +7,11 @@ import {
   runningStatus,
   splitCreativeQueue,
   groupPartnershipsByBrand,
+  isAwaitingPartnershipApproval,
   needsActionLabel,
   needsActionPartnerships,
+  partnershipTrackerTab,
+  rowsForPartnershipTab,
   usageEndLabel,
 } from '@/lib/partnerships';
 
@@ -95,6 +98,27 @@ describe('partnership end dates', () => {
     expect(needsActionLabel(today, rows[1], false)).toBe('Overdue');
     expect(needsActionLabel(today, rows[2], false)).toBe('Stops within 7 days');
     expect(needsActionLabel(today, rows[3], true)).toBe('Notice due');
+  });
+
+  it('splits the tracker into the tabbed views', () => {
+    const today = '2026-12-04';
+    const rows = [
+      { id: 'later', brand_name: 'A', partnership_delivery: 'files', usage_end_date: '2026-12-20', usage_perpetual: false, permission_accepted_on: '2026-12-01', permission_status: 'APPROVED', agreement_length_days: 14 },
+      { id: 'soon', brand_name: 'A', partnership_delivery: 'files', usage_end_date: '2026-12-06', usage_perpetual: false, permission_accepted_on: '2026-12-01', permission_status: 'APPROVED' },
+      { id: 'ended', brand_name: 'B', partnership_delivery: 'files', usage_end_date: '2026-12-01', usage_perpetual: false, permission_accepted_on: '2026-11-01', permission_status: 'APPROVED' },
+      { id: 'code', brand_name: 'B', partnership_delivery: 'ad_code', usage_end_date: '2026-12-31', usage_perpetual: false },
+      { id: 'pending', brand_name: 'A', partnership_delivery: 'files', usage_end_date: '2026-12-28', usage_perpetual: false, permission_accepted_on: null, permission_status: 'PENDING', agreement_length_days: null },
+      { id: 'forever', brand_name: 'A', partnership_delivery: 'files', usage_end_date: null, usage_perpetual: true },
+    ];
+    expect(partnershipTrackerTab('ending')).toBe('ending');
+    expect(partnershipTrackerTab('nope')).toBe('active');
+    expect(rowsForPartnershipTab('needs-action', rows, today, new Set()).map((row) => row.id)).toEqual(['ended', 'soon']);
+    expect(rowsForPartnershipTab('ending', rows, today, new Set()).map((row) => row.id)).toEqual(['soon']);
+    expect(rowsForPartnershipTab('ended', rows, today, new Set()).map((row) => row.id)).toEqual(['ended']);
+    expect(rowsForPartnershipTab('active', rows, today, new Set()).map((row) => row.id)).toEqual(['later', 'pending', 'forever']);
+    expect(rowsForPartnershipTab('approval', rows, today, new Set()).map((row) => row.id)).toEqual(['code', 'pending']);
+    expect(isAwaitingPartnershipApproval(rows[3])).toBe(true);
+    expect(isAwaitingPartnershipApproval(rows[0])).toBe(false);
   });
 
   it('hides download for a code-only batch and for a batch with no files', () => {

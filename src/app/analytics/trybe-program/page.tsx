@@ -17,6 +17,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import Navbar from '@/components/Navbar';
+import GoldTabs from '@/components/GoldTabs';
 import { createClient } from '@/lib/supabase';
 
 // ─── Palette ────────────────────────────────────────────────────
@@ -204,6 +205,25 @@ export default function TrybeProgramPage() {
   const [hoverDay, setHoverDay] = useState<string | null>(null);
 
   useEffect(() => {
+    if (
+      process.env.NODE_ENV !== 'production'
+      && new URLSearchParams(window.location.search).get('preview') === '1'
+    ) {
+      setRole('admin');
+      setBrands([{ id: 'sample', name: 'Sample', slug: 'sample' }]);
+      setSelectedBrandId('sample');
+      setConfigured(true);
+      setOverview({
+        total: 12,
+        by_status: { approved: 8, pending: 4 },
+        by_media: { video: 9, image: 3 },
+        submissions_with_ads: 6,
+        total_ad_placements: 10,
+        timeline: [],
+      });
+      setLoading(false);
+      return;
+    }
     (async () => {
       const supabase = createClient();
       const { data: { session } } = await supabase.auth.getSession();
@@ -432,26 +452,12 @@ export default function TrybeProgramPage() {
           </div>
         </div>
 
-        {/* Tabs */}
-        <div
-          className="flex gap-1 mb-6 p-1 rounded-xl w-fit flex-wrap"
-          style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}
-        >
-          {tabs.map(({ key, label, icon: Icon }) => (
-            <button
-              key={key}
-              onClick={() => setTab(key)}
-              className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium transition-all"
-              style={{
-                background: tab === key ? 'rgba(200,184,154,0.12)' : 'transparent',
-                color: tab === key ? G : Gy,
-              }}
-            >
-              <Icon size={14} />
-              {label}
-            </button>
-          ))}
-        </div>
+        <GoldTabs
+          ariaLabel="Trybe program"
+          tabs={tabs}
+          value={tab}
+          onChange={setTab}
+        />
 
         {fetching && !overview && leaderboard.length === 0 && (
           <div className="flex items-center justify-center py-24">

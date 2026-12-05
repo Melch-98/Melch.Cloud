@@ -7,18 +7,21 @@ import {
   AlertCircle,
   Archive,
   ArrowRight,
+  CalendarClock,
   Check,
   ChevronDown,
   Copy,
   Download,
   Hammer,
   Inbox,
+  KeyRound,
   Loader,
   Plus,
   Rocket,
 } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import BatchKindBadges from '@/components/BatchKindBadges';
+import GoldTabs from '@/components/GoldTabs';
 import { createClient } from '@/lib/supabase';
 import {
   PARTNERSHIP_TOKEN_UNSET,
@@ -31,18 +34,147 @@ import {
 } from '@/lib/partnership-approval';
 import {
   EXPIRY_GROUP_LABEL,
-  EXPIRY_GROUP_ORDER,
   expiryGroup,
   groupPartnershipsByBrand,
   hidesPartnershipDownload,
   needsActionLabel,
   needsActionPartnerships,
+  partnershipTrackerTab,
+  rowsForPartnershipTab,
   runningStatus,
   usageEndLabel,
+  type PartnershipTrackerTab,
 } from '@/lib/partnerships';
 import { localToday, usageEndDateError } from '@/lib/usage-end-date';
 
 type BatchStatus = 'new' | 'building' | 'ready' | 'launched';
+
+function previewBatches(): PartnershipBatch[] {
+  const base = {
+    creative_type: 'video',
+    is_carousel: false,
+    is_flexible: false,
+    is_whitelist: true,
+    file_count: 1,
+    launched_at: null,
+    usage_start_date: '2026-12-01',
+    agreement_length_days: 14,
+    permission_accepted_source: null,
+    meta_permission_created_time: null,
+    rights_terms: null,
+    platform: 'meta',
+    product_name: 'Serum',
+    notion_page_url: null,
+    meta_ad_ids: [] as string[],
+    files: [{ id: 'file-1', file_name: 'clip.mp4', product_name: 'Serum' }],
+  };
+  return [
+    {
+      ...base,
+      id: 'batch-active',
+      batch_name: 'MNT_261201_0001',
+      brand_id: 'brand-mintier',
+      brand_name: 'Mintier',
+      creator_name: 'Jane',
+      creator_social_handle: '@jane',
+      batch_status: 'launched',
+      created_at: '2026-12-01T12:00:00Z',
+      usage_end_date: '2026-12-20',
+      usage_perpetual: false,
+      permission_accepted_on: '2026-12-01',
+      permission_status: 'APPROVED',
+      partnership_delivery: 'files',
+      ad_code: null,
+    },
+    {
+      ...base,
+      id: 'batch-ending',
+      batch_name: 'MNT_261201_0002',
+      brand_id: 'brand-mintier',
+      brand_name: 'Mintier',
+      creator_name: 'Sam',
+      creator_social_handle: '@sam',
+      batch_status: 'ready',
+      created_at: '2026-12-02T12:00:00Z',
+      usage_end_date: '2026-12-08',
+      usage_perpetual: false,
+      permission_accepted_on: '2026-11-24',
+      permission_status: 'APPROVED',
+      partnership_delivery: 'files',
+      ad_code: null,
+    },
+    {
+      ...base,
+      id: 'batch-ended',
+      batch_name: 'SMP_261101_0003',
+      brand_id: 'brand-other',
+      brand_name: 'Sample',
+      creator_name: 'Ari',
+      creator_social_handle: '@ari',
+      batch_status: 'launched',
+      created_at: '2026-11-10T12:00:00Z',
+      usage_end_date: '2026-12-01',
+      usage_perpetual: false,
+      permission_accepted_on: '2026-11-17',
+      permission_status: 'APPROVED',
+      partnership_delivery: 'files',
+      ad_code: null,
+    },
+    {
+      ...base,
+      id: 'batch-code',
+      batch_name: 'MNT_261204_0004',
+      brand_id: 'brand-mintier',
+      brand_name: 'Mintier',
+      creator_name: 'Jules',
+      creator_social_handle: '@jules',
+      batch_status: 'new',
+      created_at: '2026-12-04T12:00:00Z',
+      usage_end_date: '2026-12-31',
+      usage_perpetual: false,
+      permission_accepted_on: null,
+      permission_status: null,
+      partnership_delivery: 'ad_code',
+      ad_code: 'AD-CODE-SAMPLE',
+      file_count: 0,
+      files: [],
+    },
+    {
+      ...base,
+      id: 'batch-pending',
+      batch_name: 'SMP_261204_0005',
+      brand_id: 'brand-other',
+      brand_name: 'Sample',
+      creator_name: 'Noor',
+      creator_social_handle: '@noor',
+      batch_status: 'building',
+      created_at: '2026-12-04T15:00:00Z',
+      usage_end_date: '2026-12-28',
+      usage_perpetual: false,
+      permission_accepted_on: null,
+      permission_status: 'PENDING',
+      partnership_delivery: 'files',
+      ad_code: null,
+    },
+    {
+      ...base,
+      id: 'batch-notice',
+      batch_name: 'MNT_261203_0006',
+      brand_id: 'brand-mintier',
+      brand_name: 'Mintier',
+      creator_name: 'Lee',
+      creator_social_handle: '@lee',
+      batch_status: 'ready',
+      created_at: '2026-12-03T12:00:00Z',
+      usage_end_date: '2026-12-22',
+      usage_perpetual: false,
+      permission_accepted_on: '2026-12-03',
+      permission_status: 'APPROVED',
+      partnership_delivery: 'files',
+      ad_code: null,
+    },
+  ];
+}
 
 interface PartnershipFile {
   id: string;
@@ -642,7 +774,7 @@ function BrandSection({
   detail: string | null;
   children: React.ReactNode;
 }) {
-  const [open, setOpen] = useState(expiringOrOverdue > 0);
+  const [open, setOpen] = useState(true);
   return (
     <details
       open={open}
@@ -683,11 +815,24 @@ export default function PartnershipsPage() {
   const [brandFilter, setBrandFilter] = useState('all');
   const [approvalErrors, setApprovalErrors] = useState<Record<string, string>>({});
   const [approvalDetails, setApprovalDetails] = useState<Record<string, string>>({});
-  const [view, setView] = useState<'status' | 'expiry'>('status');
+  const [tab, setTab] = useState<PartnershipTrackerTab>('active');
   const [unreadIds, setUnreadIds] = useState<Set<string>>(new Set());
   const [liveRows, setLiveRows] = useState<Array<{ brand_id: string; ad_id: string; last_active: string | null }>>([]);
 
   const load = useCallback(async () => {
+    if (
+      process.env.NODE_ENV !== 'production'
+      && typeof window !== 'undefined'
+      && new URLSearchParams(window.location.search).get('preview') === '1'
+    ) {
+      setIsAdmin(true);
+      setBatches(previewBatches());
+      setApprovalErrors({ 'brand-mintier': 'Partnership Meta token not set up yet' });
+      setApprovalDetails({ 'brand-mintier': 'token missing instagram_basic, pages_show_list' });
+      setUnreadIds(new Set(['batch-notice']));
+      setLoading(false);
+      return;
+    }
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) {
       router.push('/');
@@ -826,8 +971,10 @@ export default function PartnershipsPage() {
   }, [load]);
 
   useEffect(() => {
-    const brand = new URLSearchParams(window.location.search).get('brand');
+    const params = new URLSearchParams(window.location.search);
+    const brand = params.get('brand');
     if (brand) setBrandFilter(brand);
+    setTab(partnershipTrackerTab(params.get('tab')));
   }, []);
 
   const brands = Array.from(
@@ -839,13 +986,21 @@ export default function PartnershipsPage() {
   const today = localToday();
   const groupByBrand = isAdmin && activeFilter === 'all' && brands.length > 1;
   const actionItems = isAdmin ? needsActionPartnerships(scoped, today, unreadIds) : [];
-  const brandSections = groupByBrand ? groupPartnershipsByBrand(scoped, today) : [];
-  const expiryBuckets = EXPIRY_GROUP_ORDER.map((group) => ({
+  const tabRows = rowsForPartnershipTab(tab, scoped, today, unreadIds);
+  const brandSections = groupByBrand ? groupPartnershipsByBrand(tabRows, today) : [];
+  const expiryBuckets = (['today', '1d', '7d', 'expired'] as const).map((group) => ({
     group,
-    rows: scoped
+    rows: tabRows
       .filter((batch) => expiryGroup(today, batch) === group)
       .sort((a, b) => (a.usage_end_date || '').localeCompare(b.usage_end_date || '')),
   })).filter((bucket) => bucket.rows.length > 0);
+  const tabCounts = {
+    'needs-action': rowsForPartnershipTab('needs-action', scoped, today, unreadIds).length,
+    active: rowsForPartnershipTab('active', scoped, today, unreadIds).length,
+    ending: rowsForPartnershipTab('ending', scoped, today, unreadIds).length,
+    ended: rowsForPartnershipTab('ended', scoped, today, unreadIds).length,
+    approval: rowsForPartnershipTab('approval', scoped, today, unreadIds).length,
+  };
 
   const saveAds = async (id: string, ids: string[]) => {
     const { error: saveError } = await supabase.from('submissions').update({ meta_ad_ids: ids }).eq('id', id);
@@ -906,13 +1061,27 @@ export default function PartnershipsPage() {
   });
   const sections: BatchStatus[] = ['new', 'building', 'ready', 'launched'];
 
-  const selectBrand = (id: string) => {
-    setBrandFilter(id);
+  const replaceQuery = (mutate: (params: URLSearchParams) => void) => {
     const params = new URLSearchParams(window.location.search);
-    if (id === 'all') params.delete('brand');
-    else params.set('brand', id);
+    mutate(params);
     const query = params.toString();
     router.replace(query ? `/partnerships?${query}` : '/partnerships', { scroll: false });
+  };
+
+  const selectBrand = (id: string) => {
+    setBrandFilter(id);
+    replaceQuery((params) => {
+      if (id === 'all') params.delete('brand');
+      else params.set('brand', id);
+    });
+  };
+
+  const selectTab = (next: PartnershipTrackerTab) => {
+    setTab(next);
+    replaceQuery((params) => {
+      if (next === 'active') params.delete('tab');
+      else params.set('tab', next);
+    });
   };
 
   const changeStatus = async (id: string, status: BatchStatus) => {
@@ -978,11 +1147,14 @@ export default function PartnershipsPage() {
 
   return (
     <Navbar>
-      <div className="max-w-6xl mx-auto px-6 py-8">
-        <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="min-h-screen max-w-[1400px] px-4 py-6 md:px-8" style={{ background: '#0A0A0A', color: '#F5F5F8' }}>
+        <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-[#F5F5F8] tracking-tight">Partnerships</h1>
-            <p className="text-sm text-[#ABABAB] mt-1">
+            <p className="mb-1 text-[10px] font-bold uppercase tracking-wider" style={{ color: '#C8B89A' }}>
+              Partnerships
+            </p>
+            <h1 className="text-2xl font-bold tracking-tight">Partnership tracker</h1>
+            <p className="mt-1 text-sm" style={{ color: '#ABABAB' }}>
               Whitelist batches, separate from the creative queue.
             </p>
           </div>
@@ -1075,29 +1247,24 @@ export default function PartnershipsPage() {
           </div>
         )) : null}
 
-        <div className="mb-4 flex flex-wrap items-center gap-2">
-          {(['status', 'expiry'] as const).map((key) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setView(key)}
-              className="rounded-lg px-3 py-1.5 text-xs font-semibold transition-all"
-              style={{
-                backgroundColor: view === key ? 'rgba(200,184,154,0.2)' : 'rgba(255,255,255,0.03)',
-                color: view === key ? '#C8B89A' : '#666',
-                border: view === key ? '1px solid rgba(200,184,154,0.3)' : '1px solid rgba(255,255,255,0.06)',
-              }}
-            >
-              {key === 'status' ? 'Status' : 'Expiry'}
-            </button>
-          ))}
-        </div>
+        <GoldTabs
+          ariaLabel="Partnerships"
+          value={tab}
+          onChange={selectTab}
+          tabs={[
+            { key: 'needs-action', label: 'Needs action', icon: AlertCircle, count: tabCounts['needs-action'] },
+            { key: 'active', label: 'Active', icon: Rocket, count: tabCounts.active },
+            { key: 'ending', label: 'Ending soon', icon: CalendarClock, count: tabCounts.ending },
+            { key: 'ended', label: 'Ended', icon: Archive, count: tabCounts.ended },
+            { key: 'approval', label: 'Awaiting approval', icon: KeyRound, count: tabCounts.approval },
+          ]}
+        />
 
-        {view === 'status' ? (
+        {tab === 'active' ? (
           <div className="mb-8 flex items-center gap-2 overflow-x-auto p-3 rounded-xl bg-white/[0.02] border border-white/5">
             {sections.map((status, index) => {
               const cfg = statusConfig[status];
-              const count = scoped.filter((batch) => batch.batch_status === status).length;
+              const count = tabRows.filter((batch) => batch.batch_status === status).length;
               return (
                 <div key={status} className="flex items-center gap-2">
                   {index > 0 ? <ArrowRight className="w-3.5 h-3.5 text-gray-600" /> : null}
@@ -1116,31 +1283,22 @@ export default function PartnershipsPage() {
           </div>
         ) : null}
 
-        {scoped.length === 0 ? (
-          <p className="py-16 text-center text-sm text-gray-500">No partnership batches yet.</p>
-        ) : view === 'expiry' ? (
-          expiryBuckets.length === 0 ? (
-            <p className="py-16 text-center text-sm text-gray-500">No partnership batches with an end date.</p>
-          ) : (
-            expiryBuckets.map((bucket) => (
-              <section key={bucket.group} className="mb-6">
-                <div className="mb-3 flex items-center gap-3">
-                  <h2 className="text-lg font-semibold text-[#F5F5F8]">{EXPIRY_GROUP_LABEL[bucket.group]}</h2>
-                  <span
-                    className="rounded-full px-2 py-0.5 text-xs font-bold"
-                    style={{ backgroundColor: 'rgba(200,184,154,0.10)', color: '#C8B89A' }}
-                  >
-                    {bucket.rows.length}
-                  </span>
-                </div>
-                <div className="space-y-2">
-                  {bucket.rows.map((batch) => (
-                    <PartnershipCard key={batch.id} {...cardProps(batch)} />
-                  ))}
-                </div>
-              </section>
-            ))
-          )
+        {tabRows.length === 0 ? (
+          <div
+            className="rounded-xl px-6 py-16 text-center"
+            style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}
+          >
+            <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: '#C8B89A' }}>
+              {tab === 'needs-action' ? 'Needs action' : tab === 'active' ? 'Active' : tab === 'ending' ? 'Ending soon' : tab === 'ended' ? 'Ended' : 'Awaiting approval'}
+            </p>
+            <p className="mt-2 text-sm" style={{ color: '#ABABAB' }}>
+              {tab === 'needs-action' && 'Nothing needs action. Stop dates are outside the next 7 days and notices are read.'}
+              {tab === 'active' && 'No active partnerships. New work with a stop date ahead shows up here.'}
+              {tab === 'ending' && 'Nothing ends in the next 7 days.'}
+              {tab === 'ended' && 'No partnerships have passed their stop date.'}
+              {tab === 'approval' && 'No ad codes or file partnerships are waiting on approval.'}
+            </p>
+          </div>
         ) : groupByBrand ? (
           brandSections.map((section) => (
             <BrandSection
@@ -1156,9 +1314,28 @@ export default function PartnershipsPage() {
               ))}
             </BrandSection>
           ))
-        ) : (
+        ) : tab === 'ending' || tab === 'ended' ? (
+          expiryBuckets.map((bucket) => (
+            <section key={bucket.group} className="mb-6">
+              <div className="mb-3 flex items-center gap-3">
+                <h2 className="text-lg font-semibold text-[#F5F5F8]">{EXPIRY_GROUP_LABEL[bucket.group]}</h2>
+                <span
+                  className="rounded-full px-2 py-0.5 text-xs font-bold"
+                  style={{ backgroundColor: 'rgba(200,184,154,0.10)', color: '#C8B89A' }}
+                >
+                  {bucket.rows.length}
+                </span>
+              </div>
+              <div className="space-y-2">
+                {bucket.rows.map((batch) => (
+                  <PartnershipCard key={batch.id} {...cardProps(batch)} />
+                ))}
+              </div>
+            </section>
+          ))
+        ) : tab === 'active' ? (
           sections.map((status) => {
-            const rows = scoped.filter((batch) => batch.batch_status === status);
+            const rows = tabRows.filter((batch) => batch.batch_status === status);
             if (rows.length === 0) return null;
             const cfg = statusConfig[status];
             const StatusIcon = cfg.icon;
@@ -1182,6 +1359,12 @@ export default function PartnershipsPage() {
               </section>
             );
           })
+        ) : (
+          <div className="space-y-2">
+            {tabRows.map((batch) => (
+              <PartnershipCard key={batch.id} {...cardProps(batch)} />
+            ))}
+          </div>
         )}
       </div>
     </Navbar>

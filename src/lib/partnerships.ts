@@ -1,3 +1,4 @@
+import { shouldPollPartnershipApproval } from '@/lib/partnership-approval';
 import { shiftIsoDate } from '@/lib/usage-end-date';
 
 /**
@@ -211,6 +212,78 @@ export function needsActionPartnerships<T extends {
       if (ae !== be) return ae < be ? -1 : 1;
       return a.brand_name.localeCompare(b.brand_name);
     });
+}
+
+export type PartnershipTrackerTab = 'needs-action' | 'active' | 'ending' | 'ended' | 'approval';
+
+export const PARTNERSHIP_TRACKER_TABS: PartnershipTrackerTab[] = [
+  'needs-action',
+  'active',
+  'ending',
+  'ended',
+  'approval',
+];
+
+export function partnershipTrackerTab(value: string | null | undefined): PartnershipTrackerTab {
+  if (value && (PARTNERSHIP_TRACKER_TABS as string[]).includes(value)) return value as PartnershipTrackerTab;
+  return 'active';
+}
+
+interface TrackerRow {
+  id: string;
+  partnership_delivery?: string | null;
+  usage_end_date?: string | null;
+  usage_perpetual?: boolean | null;
+  permission_accepted_on?: string | null;
+  permission_status?: string | null;
+  is_whitelist?: boolean | null;
+  agreement_length_days?: number | null;
+  brand_name: string;
+}
+
+/** Ad codes, and file partnerships still waiting on the first accepted day. */
+export function isAwaitingPartnershipApproval(row: {
+  partnership_delivery?: string | null;
+  permission_accepted_on?: string | null;
+  permission_status?: string | null;
+  is_whitelist?: boolean | null;
+  usage_end_date?: string | null;
+  usage_perpetual?: boolean | null;
+  agreement_length_days?: number | null;
+}): boolean {
+  if (row.partnership_delivery === 'ad_code') return true;
+  if ((row.permission_accepted_on || '').slice(0, 10)) return false;
+  if ((row.permission_status || '').trim().toUpperCase() === 'APPROVED') return false;
+  return shouldPollPartnershipApproval(row);
+}
+
+/**
+ * Tabs are views of the same rows. A row can sit in more than one tab:
+ * an ending partnership is also in Needs action.
+ */
+export function rowsForPartnershipTab<T extends TrackerRow>(
+  tab: PartnershipTrackerTab,
+  rows: readonly T[],
+  today: string,
+  unreadIds: ReadonlySet<string>,
+): T[] {
+  if (tab === 'needs-action') return needsActionPartnerships(rows, today, unreadIds);
+  if (tab === 'approval') return rows.filter((row) => isAwaitingPartnershipApproval(row));
+  if (tab === 'ending') {
+    return rows.filter((row) => {
+      if (row.partnership_delivery === 'ad_code') return false;
+      const group = expiryGroup(today, row);
+      return group === 'today' || group === '1d' || group === '7d';
+    });
+  }
+  if (tab === 'ended') {
+    return rows.filter((row) => row.partnership_delivery !== 'ad_code' && expiryGroup(today, row) === 'expired');
+  }
+  return rows.filter((row) => {
+    if (row.partnership_delivery === 'ad_code') return false;
+    const group = expiryGroup(today, row);
+    return group !== 'expired' && group !== 'today' && group !== '1d' && group !== '7d';
+  });
 }
 
 export function needsActionLabel(
