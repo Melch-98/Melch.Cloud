@@ -1,4 +1,5 @@
 import { metaGraphGet, scrubSecret, type GraphFetch } from '@/lib/live-creatives/graph';
+import { metaGraphFetch } from '@/lib/meta-graph';
 import {
   PARTNERSHIP_TOKEN_UNSET,
   approvalReadCopy,
@@ -298,7 +299,7 @@ interface ScopeRead {
 /**
  * Confirms granted scopes without returning the token.
  * /me/permissions uses the Authorization header only.
- * debug_token is Meta's documented check and is reduced to scope names.
+ * debug_token sends input_token for the token being inspected and authenticates with the same Bearer helper.
  */
 export function readPartnershipToken(override?: string | null): string {
   if (override !== undefined && override !== null) return override.trim();
@@ -346,10 +347,9 @@ async function readDebugTokenScopes(
   fetchImpl: GraphFetch,
 ): Promise<{ granted: ScopeRead | null; error_code: number | null; error_message: string | null; identity: TokenIdentity | null }> {
   const url = new URL('https://graph.facebook.com/v21.0/debug_token');
-  url.searchParams.set('input_token', token);
-  url.searchParams.set('access_token', token);
+  url.searchParams.set('input_token', token.trim());
   try {
-    const res = await fetchImpl(url.toString(), { headers: { Authorization: `Bearer ${token}` } });
+    const res = await metaGraphFetch(url.toString(), token, undefined, fetchImpl);
     const json = await res.json().catch(() => ({})) as {
       error?: { code?: number; message?: string };
       data?: { scopes?: unknown; granular_scopes?: Array<{ scope?: string }> };

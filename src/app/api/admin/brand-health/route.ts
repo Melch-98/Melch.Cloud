@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { resolvePipeboardToken } from '@/lib/pipeboard-google';
+import { metaGraphFetch, trimMetaToken } from '@/lib/meta-graph';
 
 export const dynamic = 'force-dynamic';
 
@@ -218,9 +219,9 @@ async function checkMetaTokenHealth(supabase: any): Promise<{
   }
 
   try {
-    const debugRes = await fetch(
-      `https://graph.facebook.com/v21.0/debug_token?input_token=${encodeURIComponent(metaToken)}&access_token=${encodeURIComponent(metaToken)}`
-    );
+    const debugUrl = new URL('https://graph.facebook.com/v21.0/debug_token');
+    debugUrl.searchParams.set('input_token', trimMetaToken(metaToken));
+    const debugRes = await metaGraphFetch(debugUrl.toString(), metaToken);
     if (!debugRes.ok) {
       return { status: 'critical', valid: false, message: 'debug failed' };
     }

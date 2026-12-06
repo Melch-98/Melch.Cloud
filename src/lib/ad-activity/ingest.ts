@@ -19,6 +19,7 @@ import {
   META_SLICE_MS,
   sliceWindow,
 } from '@/lib/ad-activity/windows';
+import { metaGraphFetch } from '@/lib/meta-graph';
 
 export interface ActivityBrand {
   id: string;
@@ -114,10 +115,9 @@ async function upsertActivities(
 async function metaGet(token: string, path: string, params: Record<string, string>): Promise<unknown> {
   const url = new URL(`${META_GRAPH}/${path}`);
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
-  url.searchParams.set('access_token', token);
   let response: Response;
   try {
-    response = await fetch(url);
+    response = await metaGraphFetch(url.toString(), token);
   } catch (error) {
     throw new Error(safeErrorMessage(error, token));
   }

@@ -21,6 +21,19 @@ describe('metaGraphGet', () => {
     expect(stripAccessToken(seenUrl)).toBe(seenUrl);
   });
 
+  it('trims whitespace around the token before the Bearer header', async () => {
+    let seenAuth = '';
+    await metaGraphGet(
+      'https://graph.facebook.com/v21.0/act_1/ads',
+      '  meta-token-should-not-leak\n',
+      async (_url, init) => {
+        seenAuth = new Headers(init?.headers).get('authorization') || '';
+        return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      },
+    );
+    expect(seenAuth).toBe('Bearer meta-token-should-not-leak');
+  });
+
   it('does not return a raw token Graph echoed without access_token=', async () => {
     try {
       await metaGraphGet(

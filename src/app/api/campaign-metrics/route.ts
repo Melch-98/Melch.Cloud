@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { fetchAccountCurrency } from '@/lib/meta-api';
+import { metaGraphFetch, scrubSecret } from '@/lib/meta-graph';
 import {
   getFxRates,
   resolveReportingCurrency,
@@ -127,17 +128,17 @@ export async function GET(request: NextRequest) {
         `level=campaign&time_range=${metaTimeRange}` +
         `&time_increment=1` +
         `&fields=${metaFields}` +
-        `&limit=500` +
-        `&access_token=${metaToken}`;
+        `&limit=500`;
 
       // Paginate through all results
       const allMetaRows: any[] = [];
       let nextUrl: string | null = firstUrl;
       while (nextUrl) {
-        const metaRes = await fetch(nextUrl);
+        const metaRes = await metaGraphFetch(nextUrl, metaToken);
         const metaPage = await metaRes.json();
         if (metaPage.error) {
-          errors.push(`Meta API error: ${metaPage.error.message || JSON.stringify(metaPage.error)} (code ${metaPage.error.code || 'unknown'})`);
+          const detail = scrubSecret(metaPage.error.message || JSON.stringify(metaPage.error), metaToken);
+          errors.push(`Meta API error: ${detail} (code ${metaPage.error.code || 'unknown'})`);
           break;
         }
         if (metaPage.data) allMetaRows.push(...metaPage.data);
@@ -158,8 +159,9 @@ export async function GET(request: NextRequest) {
         const campaignMeta: Record<string, { objective: string; status: string }> = {};
         try {
           const idsParam = campaignIds.join(',');
-          const metaInfoRes = await fetch(
-            `https://graph.facebook.com/v21.0/?ids=${idsParam}&fields=objective,effective_status&access_token=${metaToken}`
+          const metaInfoRes = await metaGraphFetch(
+            `https://graph.facebook.com/v21.0/?ids=${idsParam}&fields=objective,effective_status`,
+            metaToken,
           );
           if (metaInfoRes.ok) {
             const metaInfo = await metaInfoRes.json();

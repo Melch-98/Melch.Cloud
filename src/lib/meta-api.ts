@@ -2,6 +2,7 @@
 // Standalone creative analytics — no connection to the upload pipeline.
 // Fetches ad-level insights directly from Meta's Marketing API.
 import { put, list } from '@vercel/blob';
+import { metaGraphFetch } from '@/lib/meta-graph';
 import {
   classifyCreative,
   emptyIdentity,
@@ -97,6 +98,10 @@ export interface CopyInput {
 
 export const META_API_BASE = 'https://graph.facebook.com/v21.0';
 
+function graphGet(url: string, token: string): Promise<Response> {
+  return metaGraphFetch(url, token);
+}
+
 // In-memory blob list cache (avoids hitting Vercel Blob API on every request)
 const BLOB_LIST_TTL_MS = 5 * 60 * 1000; // 5 minutes
 let _blobListCache: Record<string, string> | null = null;
@@ -113,10 +118,11 @@ export async function fetchAdMedia(
 
   try {
     // Attempt 1: Fetch core creative fields (avoid image_urls_for_viewing — it crashes with asset_feed_spec)
-    const res = await fetch(
+    const res = await graphGet(
       `${META_API_BASE}/${adId}/adcreatives` +
       `?fields=image_url,object_story_spec,asset_feed_spec,object_type,thumbnail_url,video_id` +
-      `&access_token=${accessToken}&limit=1`
+      `&limit=1`,
+      accessToken,
     );
     if (!res.ok) return empty;
     const data = await res.json();
@@ -149,10 +155,11 @@ export async function fetchAdMedia(
     // Attempt 2: If still no good URL, try image_urls_for_viewing separately
     if (!thumbnail_url) {
       try {
-        const res2 = await fetch(
+        const res2 = await graphGet(
           `${META_API_BASE}/${adId}/adcreatives` +
           `?fields=image_urls_for_viewing` +
-          `&access_token=${accessToken}&limit=1`
+          `&limit=1`,
+          accessToken,
         );
         if (res2.ok) {
           const data2 = await res2.json();
@@ -171,8 +178,9 @@ export async function fetchAdMedia(
     const videoId = c.video_id || c.object_story_spec?.video_data?.video_id;
     if (videoId) {
       try {
-        const vRes = await fetch(
-          `${META_API_BASE}/${videoId}?fields=source&access_token=${accessToken}`
+        const vRes = await graphGet(
+          `${META_API_BASE}/${videoId}?fields=source`,
+          accessToken,
         );
         if (vRes.ok) {
           const vData = await vRes.json();
@@ -225,8 +233,9 @@ export async function fetchAccountCurrency(
   const accountId = adAccountId.startsWith('act_') ? adAccountId : `act_${adAccountId}`;
   if (_currencyCache[accountId]) return _currencyCache[accountId];
   try {
-    const res = await fetch(
-      `${META_API_BASE}/${accountId}?fields=currency&access_token=${accessToken}`
+    const res = await graphGet(
+      `${META_API_BASE}/${accountId}?fields=currency`,
+      accessToken,
     );
     if (res.ok) {
       const data = await res.json();
@@ -251,8 +260,9 @@ export async function fetchAccountTimezone(
   const accountId = adAccountId.startsWith('act_') ? adAccountId : `act_${adAccountId}`;
   if (_timezoneCache[accountId]) return _timezoneCache[accountId];
   try {
-    const res = await fetch(
-      `${META_API_BASE}/${accountId}?fields=timezone_name&access_token=${accessToken}`
+    const res = await graphGet(
+      `${META_API_BASE}/${accountId}?fields=timezone_name`,
+      accessToken,
     );
     if (res.ok) {
       const data = await res.json();
@@ -276,11 +286,11 @@ function extractVideoMetric(
 
 // ─── Fetch Ad Accounts ──────────────────────────────────────────
 
-export async function fetchAllPages(url: string): Promise<any[]> {
+export async function fetchAllPages(url: string, token: string): Promise<any[]> {
   let results: any[] = [];
   let nextUrl: string | null = url;
   while (nextUrl) {
-    const res = await fetch(nextUrl);
+    const res = await graphGet(nextUrl, token);
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       const error = new Error(err?.error?.message || 'Failed to fetch ad accounts') as Error & { code?: number };
@@ -304,7 +314,8 @@ export async function fetchAdAccounts(accessToken: string): Promise<MetaAdAccoun
   // 1. Try me/adaccounts (works for user tokens)
   try {
     const meAccounts = await fetchAllPages(
-      `${META_API_BASE}/me/adaccounts?fields=${fields}&limit=100&access_token=${accessToken}`
+      `${META_API_BASE}/me/adaccounts?fields=${fields}&limit=100`,
+      accessToken,
     );
     for (const a of meAccounts) {
       if (!seen.has(a.id)) {
@@ -321,7 +332,8 @@ export async function fetchAdAccounts(accessToken: string): Promise<MetaAdAccoun
     for (const edge of ['client_ad_accounts', 'owned_ad_accounts']) {
       try {
         const bizAccounts = await fetchAllPages(
-          `${META_API_BASE}/${businessId}/${edge}?fields=${fields}&limit=100&access_token=${accessToken}`
+          `${META_API_BASE}/${businessId}/${edge}?fields=${fields}&limit=100`,
+          accessToken,
         );
         for (const a of bizAccounts) {
           if (!seen.has(a.id)) {
@@ -343,7 +355,8 @@ async function fetchAccountIdentities(accessToken: string, accountId: string): P
   const identity = emptyIdentity();
   try {
     const pages = await fetchAllPages(
-      `${META_API_BASE}/${accountId}/promote_pages?fields=id&limit=100&access_token=${accessToken}`,
+      `${META_API_BASE}/${accountId}/promote_pages?fields=id&limit=100`,
+      accessToken,
     );
     for (const page of pages) {
       if (page?.id) identity.pageIds.add(String(page.id));
@@ -351,7 +364,8 @@ async function fetchAccountIdentities(accessToken: string, accountId: string): P
   } catch { /* edge is often empty or unavailable */ }
   try {
     const igs = await fetchAllPages(
-      `${META_API_BASE}/${accountId}/instagram_accounts?fields=id&limit=100&access_token=${accessToken}`,
+      `${META_API_BASE}/${accountId}/instagram_accounts?fields=id&limit=100`,
+      accessToken,
     );
     for (const ig of igs) {
       if (ig?.id) identity.instagramIds.add(String(ig.id));
@@ -375,8 +389,9 @@ async function fetchAdsetFormatFlags(
   for (let i = 0; i < unique.length; i += 50) {
     const chunk = unique.slice(i, i + 50);
     try {
-      const res = await fetch(
-        `${META_API_BASE}/?ids=${chunk.join(',')}&fields=is_dynamic_creative,promoted_object&access_token=${accessToken}`,
+      const res = await graphGet(
+        `${META_API_BASE}/?ids=${chunk.join(',')}&fields=is_dynamic_creative,promoted_object`,
+        accessToken,
       );
       if (!res.ok) continue;
       const data = await res.json();
@@ -457,8 +472,7 @@ export async function fetchCreativeInsights(
     `&action_attribution_windows=["7d_click","1d_view"]` +
     `&level=ad` +
     `&sort=spend_descending` +
-    `&limit=${pageSize}` +
-    `&access_token=${accessToken}`;
+    `&limit=${pageSize}`;
 
   const rawInsights: any[] = [];
   let nextUrl: string | null = firstUrl;
@@ -468,7 +482,7 @@ export async function fetchCreativeInsights(
     if (pageNum > 0) await new Promise(r => setTimeout(r, 500));
     pageNum++;
 
-    const res = await fetch(nextUrl);
+    const res = await graphGet(nextUrl, accessToken);
     if (!res.ok) {
       const errBody = await res.json().catch(() => ({}));
       // If rate limited and we already have some data, return what we have instead of crashing
@@ -506,8 +520,9 @@ export async function fetchCreativeInsights(
   for (let i = 0; i < adIds.length; i += 50) {
     const chunk = adIds.slice(i, i + 50);
     try {
-      const adsRes = await fetch(
-        `${META_API_BASE}/?ids=${chunk.join(',')}&fields=creative%7Bid%7D&access_token=${accessToken}`
+      const adsRes = await graphGet(
+        `${META_API_BASE}/?ids=${chunk.join(',')}&fields=creative%7Bid%7D`,
+        accessToken,
       );
       if (adsRes.ok) {
         const adsData = await adsRes.json();
@@ -526,10 +541,10 @@ export async function fetchCreativeInsights(
   for (let i = 0; i < creativeIds.length; i += 50) {
     const chunk = creativeIds.slice(i, i + 50);
     try {
-      const cRes = await fetch(
+      const cRes = await graphGet(
         `${META_API_BASE}/?ids=${chunk.join(',')}` +
-        `&fields=thumbnail_url,image_url,object_type,object_story_spec,asset_feed_spec,${CREATIVE_CLASS_FIELDS}` +
-        `&access_token=${accessToken}`
+        `&fields=thumbnail_url,image_url,object_type,object_story_spec,asset_feed_spec,${CREATIVE_CLASS_FIELDS}`,
+        accessToken,
       );
       let cData: Record<string, any> | null = null;
       const extendedOk = cRes.ok;
@@ -537,10 +552,10 @@ export async function fetchCreativeInsights(
         cData = await cRes.json();
       } else {
         // Partnership fields must not take thumbnails down with them.
-        const retry = await fetch(
+        const retry = await graphGet(
           `${META_API_BASE}/?ids=${chunk.join(',')}` +
-          `&fields=thumbnail_url,image_url,object_type,object_story_spec,asset_feed_spec` +
-          `&access_token=${accessToken}`
+          `&fields=thumbnail_url,image_url,object_type,object_story_spec,asset_feed_spec`,
+          accessToken,
         );
         if (retry.ok) cData = await retry.json();
       }
@@ -598,8 +613,9 @@ export async function fetchCreativeInsights(
   for (let i = 0; i < missingClassIds.length; i += 50) {
     const chunk = missingClassIds.slice(i, i + 50);
     try {
-      const res = await fetch(
-        `${META_API_BASE}/?ids=${chunk.join(',')}&fields=${CREATIVE_CLASS_FIELDS},object_type&access_token=${accessToken}`,
+      const res = await graphGet(
+        `${META_API_BASE}/?ids=${chunk.join(',')}&fields=${CREATIVE_CLASS_FIELDS},object_type`,
+        accessToken,
       );
       if (!res.ok) continue;
       const data = await res.json();
@@ -636,8 +652,9 @@ export async function fetchCreativeInsights(
 
       for (const chunk of hashChunks) {
         try {
-          const res = await fetch(
-            `${META_API_BASE}/?ids=${chunk.join(',')}&fields=asset_feed_spec,image_hash&access_token=${accessToken}`
+          const res = await graphGet(
+            `${META_API_BASE}/?ids=${chunk.join(',')}&fields=asset_feed_spec,image_hash`,
+            accessToken,
           );
           if (res.ok) {
             const data = await res.json();
@@ -675,8 +692,9 @@ export async function fetchCreativeInsights(
           const batch = uniqueHashes.slice(i, i + 50);
           try {
             const hashList = batch.map(h => `"${h}"`).join(',');
-            const res = await fetch(
-              `${META_API_BASE}/${adAccountId}/adimages?hashes=${encodeURIComponent(`[${hashList}]`)}&fields=url,permalink_url&access_token=${accessToken}`
+            const res = await graphGet(
+              `${META_API_BASE}/${adAccountId}/adimages?hashes=${encodeURIComponent(`[${hashList}]`)}&fields=url,permalink_url`,
+              accessToken,
             );
             if (res.ok) {
               const data = await res.json();
@@ -720,10 +738,11 @@ export async function fetchCreativeInsights(
       adsToFix.map(async (adId) => {
         // Attempt 1: image_url + asset_feed_spec + object_story_spec
         try {
-          const res = await fetch(
+          const res = await graphGet(
             `${META_API_BASE}/${adId}/adcreatives` +
             `?fields=image_url,asset_feed_spec,object_story_spec,object_type` +
-            `&access_token=${accessToken}&limit=1`
+            `&limit=1`,
+            accessToken,
           );
           if (res.ok) {
             const data = await res.json();
@@ -746,10 +765,11 @@ export async function fetchCreativeInsights(
 
         // Attempt 2: image_urls_for_viewing alone
         try {
-          const res = await fetch(
+          const res = await graphGet(
             `${META_API_BASE}/${adId}/adcreatives` +
             `?fields=image_urls_for_viewing` +
-            `&access_token=${accessToken}&limit=1`
+            `&limit=1`,
+            accessToken,
           );
           if (res.ok) {
             const data = await res.json();
@@ -793,8 +813,9 @@ export async function fetchCreativeInsights(
     try {
       const filterValue = JSON.stringify(chunk);
       const filtering = encodeURIComponent(`[{"field":"id","operator":"IN","value":${filterValue}}]`);
-      const vidRes = await fetch(
-        `${META_API_BASE}/${adAccountId}/advideos?filtering=${filtering}&fields=source&limit=50&access_token=${accessToken}`
+      const vidRes = await graphGet(
+        `${META_API_BASE}/${adAccountId}/advideos?filtering=${filtering}&fields=source&limit=50`,
+        accessToken,
       );
       if (vidRes.ok) {
         const vidData = await vidRes.json();
@@ -1009,10 +1030,9 @@ export async function fetchCopyAnalysis(
     `&time_range={"since":"${dateFrom}","until":"${dateTo}"}` +
     `&level=ad` +
     `&sort=spend_descending` +
-    `&limit=${limit}` +
-    `&access_token=${accessToken}`;
+    `&limit=${limit}`;
 
-  const res = await fetch(url);
+  const res = await graphGet(url, accessToken);
   if (!res.ok) {
     const err = await res.json();
     throw new Error(err.error?.message || 'Failed to fetch insights');
@@ -1069,8 +1089,9 @@ export async function fetchCopyAnalysis(
   for (let i = 0; i < adIds.length; i += 50) {
     const chunk = adIds.slice(i, i + 50);
     try {
-      const adsRes = await fetch(
-        `${META_API_BASE}/?ids=${chunk.join(',')}&fields=creative%7Bid%7D&access_token=${accessToken}`
+      const adsRes = await graphGet(
+        `${META_API_BASE}/?ids=${chunk.join(',')}&fields=creative%7Bid%7D`,
+        accessToken,
       );
       if (adsRes.ok) {
         const adsData = await adsRes.json();
@@ -1097,17 +1118,17 @@ export async function fetchCopyAnalysis(
   for (let i = 0; i < creativeIds.length; i += 50) {
     const chunk = creativeIds.slice(i, i + 50);
     try {
-      let cRes = await fetch(
+      let cRes = await graphGet(
         `${META_API_BASE}/?ids=${chunk.join(',')}` +
-        `&fields=asset_feed_spec,object_story_spec,object_type,${CREATIVE_CLASS_FIELDS}` +
-        `&access_token=${accessToken}`
+        `&fields=asset_feed_spec,object_story_spec,object_type,${CREATIVE_CLASS_FIELDS}`,
+        accessToken,
       );
       const extendedOk = cRes.ok;
       if (!cRes.ok) {
-        cRes = await fetch(
+        cRes = await graphGet(
           `${META_API_BASE}/?ids=${chunk.join(',')}` +
-          `&fields=asset_feed_spec,object_story_spec` +
-          `&access_token=${accessToken}`
+          `&fields=asset_feed_spec,object_story_spec`,
+          accessToken,
         );
       }
       if (cRes.ok) {
@@ -1238,8 +1259,9 @@ export async function fetchCopyAnalysis(
   for (let i = 0; i < missingClassIds.length; i += 50) {
     const chunk = missingClassIds.slice(i, i + 50);
     try {
-      const classRes = await fetch(
-        `${META_API_BASE}/?ids=${chunk.join(',')}&fields=${CREATIVE_CLASS_FIELDS},object_type&access_token=${accessToken}`,
+      const classRes = await graphGet(
+        `${META_API_BASE}/?ids=${chunk.join(',')}&fields=${CREATIVE_CLASS_FIELDS},object_type`,
+        accessToken,
       );
       if (!classRes.ok) continue;
       const classData = await classRes.json();
