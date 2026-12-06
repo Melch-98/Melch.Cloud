@@ -2,23 +2,21 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Import Satoshi font from FontShare */
-@import url('https://api.fontshare.com/v2/css?f[]=satoshi@500,400,700&display=swap');
-
-/* Import Inter as fallback */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
-
-/* Brand Color Variables */
+/* Brand colors. Neutrals are warmed slightly. Gold stays #c8b89a. */
 :root {
-  --color-bg-primary: #0a0a0a;
-  --color-bg-secondary: #0d0d0d;
-  --color-bg-card: rgba(13, 13, 13, 0.5);
+  --color-bg-primary: #110f0d;
+  --color-bg-secondary: #161310;
+  --color-bg-card: rgba(22, 19, 16, 0.72);
   --color-accent-gold: #c8b89a;
   --color-text-primary: #f5f5f8;
-  --color-text-secondary: #ababab;
-  --color-border-white: rgba(255, 255, 255, 0.1);
-  --color-overlay-dark: rgba(34, 34, 34, 0.8);
-  --color-surface: #222222;
+  --color-text-secondary: #b7aea4;
+  --color-border-white: rgba(243, 236, 224, 0.10);
+  --color-overlay-dark: rgba(28, 24, 20, 0.86);
+  --color-surface: #221e1a;
+  --chart-cream: #f3ead7;
+  --chart-brown: #8c735c;
+  --chart-coral: #e07a68;
+  --chart-sage: #8faf86;
 }
 
 * {
@@ -32,7 +30,8 @@ html {
 }
 
 body {
-  font-family: 'Satoshi', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: var(--color-bg-primary);
+  color: var(--color-text-primary);
 }
 
 /* Custom scrollbar - Dark theme */
@@ -80,9 +79,8 @@ select:focus-visible {
 /* Glass card utility class */
 .glass-card {
   background-color: var(--color-bg-card);
-  backdrop-filter: blur(10px);
   border: 1px solid var(--color-border-white);
-  border-radius: 12px;
+  border-radius: 10px;
 }
 
 .container-fluid {
@@ -90,14 +88,13 @@ select:focus-visible {
 }
 
 .btn-primary {
-  @apply px-4 py-2 font-medium rounded-xl transition-all duration-200;
+  @apply rounded-lg px-4 py-2 text-sm font-semibold transition-colors duration-200;
   background-color: var(--color-accent-gold);
   color: var(--color-bg-primary);
 }
 
 .btn-primary:hover {
   opacity: 0.9;
-  transform: translateY(-2px);
 }
 
 .btn-primary:disabled {
@@ -106,8 +103,8 @@ select:focus-visible {
 }
 
 .btn-secondary {
-  @apply px-4 py-2 font-medium rounded-xl transition-all duration-200;
-  background-color: var(--color-surface);
+  @apply rounded-lg px-4 py-2 text-sm font-semibold transition-colors duration-200;
+  background-color: transparent;
   color: var(--color-text-primary);
   border: 1px solid var(--color-border-white);
 }
@@ -139,5 +136,25 @@ select:focus-visible {
 
 .glass-card-elevated {
   @apply glass-card p-6;
-  box-shadow: 0 4px 20px rgba(200, 184, 154, 0.1);
+}
+
+/* Faint top glow and square grid, fading down the hero. */
+.page-canvas {
+  position: relative;
+}
+
+.page-canvas::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background-image:
+    radial-gradient(ellipse 70% 42% at 50% -8%, rgba(200, 184, 154, 0.18), transparent 62%),
+    linear-gradient(to right, rgba(243, 236, 224, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(243, 236, 224, 0.05) 1px, transparent 1px);
+  background-size: auto, 72px 72px, 72px 72px;
+  background-repeat: no-repeat, repeat, repeat;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 22%, transparent 68%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 22%, transparent 68%);
 }

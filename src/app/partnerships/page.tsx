@@ -20,6 +20,11 @@ import {
 import Navbar from '@/components/Navbar';
 import BrandMenu from '@/components/BrandMenu';
 import GoldTabs from '@/components/GoldTabs';
+import KpiCard from '@/components/ui/KpiCard';
+import Panel from '@/components/ui/Panel';
+import PreviewNote from '@/components/ui/PreviewNote';
+import SectionHeading from '@/components/ui/SectionHeading';
+import { buttonClass, panelClass, panelHoverClass } from '@/components/ui/styles';
 import { createClient } from '@/lib/supabase';
 import {
   PARTNERSHIP_TOKEN_UNSET,
@@ -244,7 +249,7 @@ function stopChip(batch: PartnershipBatch, today: string): { label: string; colo
   const group = expiryGroup(today, batch);
   const day = (batch.usage_end_date || '').slice(0, 10);
   if (!group || !day) return null;
-  if (group === 'expired') return { label: `Overdue ${day}`, color: '#F5F5F8', background: 'rgba(255,50,50,0.16)' };
+  if (group === 'expired') return { label: `Overdue ${day}`, color: '#e07a68', background: 'rgba(224,122,104,0.14)' };
   if (group === 'today') return { label: 'Stops today', color: '#C8B89A', background: 'rgba(200,184,154,0.16)' };
   if (group === '1d') return { label: 'Stops tomorrow', color: '#C8B89A', background: 'rgba(200,184,154,0.12)' };
   if (group === '7d') return { label: `Stops ${day}`, color: '#9AADCC', background: 'rgba(154,173,204,0.12)' };
@@ -427,11 +432,7 @@ function PartnershipCard({
   return (
     <article
       id={`batch-${batch.id}`}
-      className="overflow-hidden rounded-xl"
-      style={{
-        backgroundColor: 'rgba(255,255,255,0.02)',
-        border: '1px solid rgba(255,255,255,0.06)',
-      }}
+      className={`${panelClass} ${panelHoverClass} overflow-hidden`}
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
         <div className="min-w-0 flex-1">
@@ -731,12 +732,12 @@ function BrandHeading({
 }) {
   return (
     <div className="mb-3 mt-2">
-      <p className="text-xs font-bold uppercase tracking-wider" style={{ color: '#C8B89A' }}>
+      <p className="font-mono text-xs uppercase tracking-[0.18em] text-brand-gold">
         {name}
-        <span className="ml-2" style={{ color: '#666' }}>{count}</span>
+        <span className="ml-2 text-brand-text-secondary">{count}</span>
       </p>
       {note ? (
-        <p className="mt-1 text-xs" style={{ color: '#666' }}>{note}</p>
+        <p className="mt-1 text-sm text-brand-text-secondary">{note}</p>
       ) : null}
     </div>
   );
@@ -746,6 +747,7 @@ export default function PartnershipsPage() {
   const router = useRouter();
   const supabase = createClient();
   const [loading, setLoading] = useState(true);
+  const [previewMode, setPreviewMode] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [batches, setBatches] = useState<PartnershipBatch[]>([]);
@@ -763,6 +765,7 @@ export default function PartnershipsPage() {
       && typeof window !== 'undefined'
       && new URLSearchParams(window.location.search).get('preview') === '1'
     ) {
+      setPreviewMode(true);
       setIsAdmin(true);
       setBatches(previewBatches());
       setApprovalErrors({ 'brand-mintier': 'Partnership Meta token not set up yet' });
@@ -1086,17 +1089,16 @@ export default function PartnershipsPage() {
 
   return (
     <Navbar>
-      <div className="min-h-screen max-w-[1400px] px-4 py-6 md:px-8" style={{ background: '#0A0A0A', color: '#F5F5F8' }}>
-        <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-          <div>
-            <p className="mb-1 text-xs font-bold uppercase tracking-wider" style={{ color: '#C8B89A' }}>
-              Partnerships
-            </p>
-            <h1 className="text-2xl font-bold tracking-tight">Partnership tracker</h1>
-            <p className="mt-1 text-sm" style={{ color: '#666' }}>
-              Whitelist batches, separate from the creative queue.
-            </p>
-          </div>
+      <div className="min-h-screen max-w-6xl px-6 py-12 text-brand-text-primary md:px-10 md:py-16">
+        <div className="mb-12 flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+          <SectionHeading
+            as="h1"
+            eyebrow="Partnerships"
+            title="The tracker"
+            accent="on the clock."
+            lede="Whitelist batches, separate from the creative queue."
+          />
+          {previewMode ? <PreviewNote /> : null}
           <div className="flex flex-wrap items-center gap-2">
             {isAdmin && brands.length > 0 ? (
               <BrandMenu
@@ -1108,12 +1110,7 @@ export default function PartnershipsPage() {
             ) : null}
             <Link
               href="/partnerships/new"
-              className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium"
-              style={{
-                background: 'rgba(255,255,255,0.04)',
-                border: '1px solid rgba(255,255,255,0.08)',
-                color: '#C8B89A',
-              }}
+              className={buttonClass}
             >
               <Plus size={14} />
               New partnership
@@ -1144,40 +1141,23 @@ export default function PartnershipsPage() {
           ]}
         />
 
-        <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
-          {([
-            { label: 'Active', value: tabCounts.active, icon: Rocket, color: '#9AC8A7' },
-            { label: 'Ending in 7 days', value: tabCounts.ending, icon: CalendarClock, color: '#C8B89A' },
-            { label: 'Overdue', value: tabCounts.ended, icon: AlertCircle, color: '#F5F5F8' },
-            { label: 'Awaiting approval', value: tabCounts.approval, icon: KeyRound, color: '#9AADCC' },
-          ] as const).map((stat) => (
-            <div
-              key={stat.label}
-              className="rounded-xl p-4"
-              style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)' }}
-            >
-              <div className="mb-2 flex items-center gap-2">
-                <stat.icon size={14} style={{ color: stat.color }} />
-                <span className="text-xs font-bold uppercase tracking-wider" style={{ color: '#666' }}>{stat.label}</span>
-              </div>
-              <div className="text-lg font-bold" style={{ color: '#F5F5F8' }}>{stat.value}</div>
-            </div>
-          ))}
+        <div className="mb-12 grid grid-cols-2 gap-3 md:grid-cols-4">
+          <KpiCard value={String(tabCounts.active)} caption="Active" description="Running with time left" />
+          <KpiCard value={String(tabCounts.ending)} caption="Ending in 7 days" description="Stop date inside the week" />
+          <KpiCard value={String(tabCounts.ended)} caption="Overdue" description="Past the stop date" />
+          <KpiCard value={String(tabCounts.approval)} caption="Awaiting approval" description="Ad codes and pending files" />
         </div>
 
         {!groupByBrand ? brands.filter(([id]) => approvalErrors[id] && (activeFilter === 'all' || activeFilter === id)).map(([id, name]) => (
-          <p key={id} className="mb-4 text-xs" style={{ color: '#666' }}>
+          <p key={id} className="mb-4 text-sm text-brand-text-secondary">
             {brands.length > 1 ? `${name}: ` : ''}{approvalErrors[id]}
             {isAdmin && approvalDetails[id] ? ` · ${approvalDetails[id]}` : ''}
           </p>
         )) : null}
 
         {tabRows.length === 0 ? (
-          <div
-            className="rounded-xl px-6 py-16 text-center"
-            style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}
-          >
-            <p className="text-xs font-bold uppercase tracking-wider" style={{ color: '#C8B89A' }}>
+          <Panel className="px-6 py-16 text-center">
+            <p className="font-mono text-xs uppercase tracking-[0.18em] text-brand-gold">
               {tab === 'needs-action' ? 'Needs action' : tab === 'active' ? 'Active' : tab === 'ending' ? 'Ending soon' : tab === 'ended' ? 'Ended' : 'Awaiting approval'}
             </p>
             <p className="mt-2 text-sm" style={{ color: '#666' }}>
@@ -1187,14 +1167,14 @@ export default function PartnershipsPage() {
               {tab === 'ended' && 'No partnerships have passed their stop date.'}
               {tab === 'approval' && 'No ad codes or file partnerships are waiting on approval.'}
             </p>
-          </div>
+          </Panel>
         ) : groupByBrand ? (
           brandSections.map((section) => {
             const note = [approvalErrors[section.brandId], isAdmin ? approvalDetails[section.brandId] : null]
               .filter(Boolean)
               .join(' · ') || null;
             return (
-              <section key={section.brandId} className="mb-8">
+              <section key={section.brandId} className="mb-12">
                 <BrandHeading name={section.brandName} count={section.count} note={note} />
                 <div className="space-y-2">
                   {section.rows.map((batch) => (
@@ -1206,7 +1186,7 @@ export default function PartnershipsPage() {
           })
         ) : tab === 'ending' || tab === 'ended' ? (
           expiryBuckets.map((bucket) => (
-            <section key={bucket.group} className="mb-8">
+            <section key={bucket.group} className="mb-12">
               <BrandHeading name={EXPIRY_GROUP_LABEL[bucket.group]} count={bucket.rows.length} note={null} />
               <div className="space-y-2">
                 {bucket.rows.map((batch) => (

@@ -75,6 +75,15 @@ export default function Navbar({ children }: { children?: React.ReactNode }) {
   useEffect(() => {
     const fetchUserData = async () => {
       try {
+        if (
+          process.env.NODE_ENV !== 'production'
+          && new URLSearchParams(window.location.search).get('preview') === '1'
+        ) {
+          setUserEmail('preview@melch.cloud');
+          setUserRole('admin');
+          setLoading(false);
+          return;
+        }
         const {
           data: { session },
         } = await supabase.auth.getSession();
@@ -302,10 +311,10 @@ export default function Navbar({ children }: { children?: React.ReactNode }) {
         )}
         {(!collapsed || isMobile) && (
           <div className="flex flex-col min-w-0">
-            <span className="text-sm font-bold text-[#F5F5F8] leading-tight tracking-tight">
-              melch<span style={{ color: '#C8B89A' }}>.cloud</span>
+            <span className="text-sm font-bold leading-tight tracking-tight text-brand-text-primary">
+              melch<span className="text-brand-gold">.cloud</span>
             </span>
-            <span className="text-[10px] text-gray-500 leading-tight tracking-wider uppercase">
+            <span className="font-mono text-xs uppercase leading-tight tracking-[0.16em] text-brand-text-secondary">
               Command Center
             </span>
           </div>
@@ -349,13 +358,13 @@ export default function Navbar({ children }: { children?: React.ReactNode }) {
                       if (isMobile) setMobileOpen(false);
                     }
                   }}
-                  className="group flex items-center gap-3 rounded-lg transition-all relative cursor-pointer"
+                  className="group relative flex cursor-pointer items-center gap-3 rounded-lg text-sm transition-colors"
                   style={{
                     padding: collapsed && !isMobile ? '10px 12px' : '10px 14px',
                     backgroundColor: isHighlighted
-                      ? 'rgba(200,184,154,0.1)'
+                      ? 'rgba(200,184,154,0.10)'
                       : 'transparent',
-                    color: isHighlighted ? '#C8B89A' : '#888',
+                    color: isHighlighted ? '#C8B89A' : '#b7aea4',
                   }}
                   title={collapsed && !isMobile ? link.label : undefined}
                 >
@@ -387,7 +396,7 @@ export default function Navbar({ children }: { children?: React.ReactNode }) {
                         {link.label}
                         {link.badge && (
                           <span
-                            className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded"
+                            className="rounded-full px-2 py-0.5 font-mono text-xs font-medium uppercase tracking-[0.12em]"
                             style={{
                               backgroundColor: 'rgba(200,184,154,0.15)',
                               color: '#C8B89A',
@@ -444,13 +453,13 @@ export default function Navbar({ children }: { children?: React.ReactNode }) {
                             style={{ color: childActive ? '#C8B89A' : undefined }}
                           />
                           <span
-                            className="text-[13px] font-medium transition-colors flex items-center gap-2"
+                            className="flex items-center gap-2 text-sm font-medium transition-colors"
                             style={{ color: childActive ? '#C8B89A' : undefined }}
                           >
                             {child.label}
                             {child.badge && (
                               <span
-                                className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded"
+                                className="rounded-full px-2 py-0.5 font-mono text-xs font-medium uppercase tracking-[0.12em]"
                                 style={{
                                   backgroundColor: 'rgba(200,184,154,0.15)',
                                   color: '#C8B89A',
@@ -482,6 +491,12 @@ export default function Navbar({ children }: { children?: React.ReactNode }) {
         style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}
       >
         {/* Logout button */}
+        {!loading && userEmail && (!collapsed || isMobile) && (
+          <p className="truncate px-3.5 pb-1 font-mono text-xs text-brand-text-secondary" title={userEmail}>
+            {firstName}
+          </p>
+        )}
+
         {!loading && userEmail && (
           <button
             onClick={handleLogout}
@@ -525,27 +540,17 @@ export default function Navbar({ children }: { children?: React.ReactNode }) {
   );
 
   return (
-    <div className="flex min-h-screen" style={{ backgroundColor: '#0A0A0A' }}>
+    <div className="flex min-h-screen bg-brand-bg text-brand-text-primary">
       {/* ─── Desktop sidebar ──────────────────────────────────── */}
       <aside
-        className="hidden md:flex flex-col flex-shrink-0 sticky top-0 h-screen transition-all duration-200 z-50"
-        style={{
-          width: collapsed ? '72px' : '240px',
-          backgroundColor: '#0D0D0D',
-          borderRight: '1px solid rgba(255,255,255,0.06)',
-        }}
+        className="sticky top-0 z-50 hidden h-screen flex-shrink-0 flex-col border-r border-line bg-brand-bg-secondary transition-all duration-200 md:flex"
+        style={{ width: collapsed ? '72px' : '240px' }}
       >
         {sidebarContent(false)}
       </aside>
 
       {/* ─── Mobile top bar ───────────────────────────────────── */}
-      <div className="md:hidden fixed top-0 left-0 right-0 z-50 h-14 flex items-center justify-between px-4"
-        style={{
-          backgroundColor: 'rgba(13,13,13,0.95)',
-          backdropFilter: 'blur(12px)',
-          borderBottom: '1px solid rgba(255,255,255,0.06)',
-        }}
-      >
+      <div className="fixed top-0 left-0 right-0 z-50 flex h-14 items-center justify-between border-b border-line bg-brand-bg-secondary/95 px-4 backdrop-blur-md md:hidden">
         <div className="flex items-center gap-2">
           {brandFavicon && !faviconError ? (
             <div
@@ -593,21 +598,15 @@ export default function Navbar({ children }: { children?: React.ReactNode }) {
             style={{ backgroundColor: 'rgba(0,0,0,0.6)' }}
             onClick={() => setMobileOpen(false)}
           />
-          <aside
-            className="md:hidden fixed top-0 left-0 bottom-0 z-50 w-64 flex flex-col"
-            style={{
-              backgroundColor: '#0D0D0D',
-              borderRight: '1px solid rgba(255,255,255,0.06)',
-            }}
-          >
+          <aside className="fixed bottom-0 left-0 top-0 z-50 flex w-64 flex-col border-r border-line bg-brand-bg-secondary md:hidden">
             {sidebarContent(true)}
           </aside>
         </>
       )}
 
       {/* ─── Main content ─────────────────────────────────────── */}
-      <main className="flex-1 min-w-0 md:pt-0 pt-14">
-        {children}
+      <main className="page-canvas min-w-0 flex-1 pt-14 md:pt-0">
+        <div className="relative z-[1] min-h-full">{children}</div>
       </main>
     </div>
   );

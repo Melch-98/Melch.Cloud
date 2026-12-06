@@ -3,9 +3,15 @@
 import { useEffect, useState, useRef, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Loader, TrendingUp, TrendingDown, Inbox, ArrowRight } from 'lucide-react';
+import { Loader, ArrowRight } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import BatchKindBadges from '@/components/BatchKindBadges';
+import CompareBars from '@/components/ui/CompareBars';
+import KpiCard from '@/components/ui/KpiCard';
+import Panel from '@/components/ui/Panel';
+import PreviewNote from '@/components/ui/PreviewNote';
+import SectionHeading from '@/components/ui/SectionHeading';
+import { buttonClass } from '@/components/ui/styles';
 import { createClient } from '@/lib/supabase';
 
 export const dynamic = 'force-dynamic';
@@ -62,6 +68,7 @@ export default function DashboardPage() {
   const router = useRouter();
   const supabase = createClient();
   const [loading, setLoading] = useState(true);
+  const [previewMode, setPreviewMode] = useState(false);
   const [userName, setUserName] = useState('');
   const [tickerRows, setTickerRows] = useState<TickerRow[]>([]);
   const [tickerError, setTickerError] = useState(false);
@@ -72,6 +79,51 @@ export default function DashboardPage() {
   // Auth + profile gate
   useEffect(() => {
     (async () => {
+      if (
+        process.env.NODE_ENV !== 'production'
+        && new URLSearchParams(window.location.search).get('preview') === '1'
+      ) {
+        setPreviewMode(true);
+        setUserName('Preview');
+        setTickerRows([
+          { brand_id: 'mintier', brand_name: 'Mintier', channel: 'meta', spend: 4200, revenue: 12600, roas: 3 },
+          { brand_id: 'mintier', brand_name: 'Mintier', channel: 'google', spend: 900, revenue: 1800, roas: 2 },
+          { brand_id: 'sample', brand_name: 'Sample', channel: 'meta', spend: 2100, revenue: 1500, roas: 0.71 },
+          { brand_id: 'north', brand_name: 'Northwind', channel: 'google', spend: 640, revenue: 980, roas: 1.53 },
+        ]);
+        setNewBatches([
+          {
+            id: 'batch-1',
+            batch_name: 'MNT_261201_0001',
+            brand_id: 'mintier',
+            brand_name: 'Mintier',
+            creative_type: 'video',
+            is_carousel: false,
+            is_flexible: false,
+            is_whitelist: false,
+            file_count: 4,
+            created_at: new Date(Date.now() - 45 * 60000).toISOString(),
+            drive_folder_url: null,
+            drive_sync_status: 'pending',
+          },
+          {
+            id: 'batch-2',
+            batch_name: 'SMP_261201_0002',
+            brand_id: 'sample',
+            brand_name: 'Sample',
+            creative_type: 'static',
+            is_carousel: true,
+            is_flexible: false,
+            is_whitelist: false,
+            file_count: 3,
+            created_at: new Date(Date.now() - 3 * 3600000).toISOString(),
+            drive_folder_url: null,
+            drive_sync_status: null,
+          },
+        ]);
+        setLoading(false);
+        return;
+      }
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) {
         router.push('/');
@@ -97,7 +149,7 @@ export default function DashboardPage() {
 
   // Ticker fetch + 60s refresh
   useEffect(() => {
-    if (loading) return;
+    if (loading || previewMode) return;
     let cancelled = false;
 
     const load = async () => {
@@ -122,11 +174,11 @@ export default function DashboardPage() {
       cancelled = true;
       clearInterval(id);
     };
-  }, [loading]);
+  }, [loading, previewMode]);
 
   // New batches fetch
   useEffect(() => {
-    if (loading) return;
+    if (loading || previewMode) return;
     let cancelled = false;
 
     const loadBatches = async () => {
@@ -152,7 +204,20 @@ export default function DashboardPage() {
         .limit(20);
 
       if (!cancelled && !error && data) {
-        const mapped: NewBatch[] = (data as any[])
+        const mapped: NewBatch[] = (data as Array<{
+          id: string;
+          batch_name: string;
+          brand_id: string;
+          creative_type: string | null;
+          is_carousel: boolean | null;
+          is_flexible: boolean | null;
+          is_whitelist: boolean | null;
+          file_count: number | null;
+          created_at: string;
+          drive_folder_url: string | null;
+          drive_sync_status: string | null;
+          brands: { name?: string; archived_at?: string | null } | null;
+        }>)
           .filter((r) => r.brands && !r.brands.archived_at)
           .map((r) => ({
             id: r.id,
@@ -178,7 +243,7 @@ export default function DashboardPage() {
       cancelled = true;
       clearInterval(id);
     };
-  }, [loading, supabase]);
+  }, [loading, previewMode, supabase]);
 
   // Aggregate ticker rows by brand (combine Meta + Google)
   const brandAggs = useMemo<BrandAgg[]>(() => {
@@ -223,12 +288,16 @@ export default function DashboardPage() {
   if (loading) {
     return (
       <Navbar>
-        <div className="min-h-screen flex items-center justify-center" style={{ backgroundColor: '#0a0a0a' }}>
-          <Loader className="w-8 h-8 animate-spin" style={{ color: '#C8B89A' }} />
+        <div className="flex min-h-screen items-center justify-center">
+          <Loader className="h-8 w-8 animate-spin text-brand-gold" />
         </div>
       </Navbar>
     );
   }
+
+  const spendTotal = brandAggs.reduce((sum, brand) => sum + brand.spend, 0);
+  const revenueTotal = brandAggs.reduce((sum, brand) => sum + brand.revenue, 0);
+  const blended = spendTotal > 0 ? revenueTotal / spendTotal : 0;
 
   // Build ticker text repeated to feel continuous
   const tickerItems = tickerRows.length === 0
@@ -244,118 +313,87 @@ export default function DashboardPage() {
 
   return (
     <Navbar>
-      <div className="min-h-screen" style={{ backgroundColor: '#0a0a0a', color: '#F5F5F8' }}>
-      <main className="px-8 pt-10 pb-32 max-w-7xl mx-auto w-full">
-        <header className="mb-10">
-          <h1 className="text-3xl font-semibold mb-2">
-            Welcome back{userName ? `, ${userName}` : ''}
-          </h1>
-          <p className="text-sm" style={{ color: '#ABABAB' }}>
-            Your command center at a glance.
-          </p>
-        </header>
+      <div className="min-h-screen pb-24 text-brand-text-primary">
+      <div className="mx-auto w-full max-w-6xl px-6 py-12 md:px-10 md:py-16">
+        <div className="mb-14 flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+          <SectionHeading
+            as="h1"
+            eyebrow="Command Center"
+            title={userName ? `Welcome back, ${userName}` : 'Welcome back'}
+            accent="at a glance."
+            lede={
+              previewMode
+                ? 'Sample rows so the layout can be reviewed. These figures are not live spend.'
+                : 'Today’s Meta and Google spend, rolled up by brand, in USD.'
+            }
+          />
+          {previewMode ? (
+            <PreviewNote />
+          ) : (
+            <p className="font-mono text-xs uppercase tracking-[0.16em] text-brand-text-secondary">
+              <span className="mr-2 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-brand-gold align-middle" />
+              Live · today
+            </p>
+          )}
+        </div>
 
-        {/* Brand-aggregated performance table */}
-        <section
-          className="rounded-2xl border overflow-hidden mb-8"
-          style={{
-            backgroundColor: 'rgba(13,13,13,0.5)',
-            borderColor: 'rgba(255,255,255,0.08)',
-          }}
-        >
-          <div className="flex items-center justify-between px-6 py-4 border-b" style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
-            <div>
-              <h2 className="text-base font-semibold tracking-tight">Today&apos;s Performance</h2>
-              <p className="text-xs mt-0.5" style={{ color: '#6B6560' }}>Meta + Google combined, by brand · USD</p>
-            </div>
-            <div className="flex items-center gap-2 text-[11px] uppercase tracking-wider" style={{ color: '#6B6560' }}>
-              <span className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ backgroundColor: '#C8B89A' }} />
-              Live
-            </div>
+        <section className="mb-16">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            <KpiCard value={fmtMoney(spendTotal)} caption="Spend" description="Meta and Google, today" />
+            <KpiCard value={fmtMoney(revenueTotal)} caption="Revenue" description="Attributed to that spend" />
+            <KpiCard
+              value={spendTotal > 0 ? fmtRoas(blended) : '—'}
+              caption="Blended ROAS"
+              description="Revenue divided by spend"
+            />
+            <KpiCard value={String(brandAggs.length)} caption="Brands" description="Reporting spend today" />
           </div>
-
-          <table className="w-full text-sm">
-            <thead>
-              <tr style={{ backgroundColor: 'rgba(255,255,255,0.02)' }}>
-                <th className="text-left px-6 py-3 text-[11px] font-medium uppercase tracking-wider" style={{ color: '#6B6560' }}>Brand</th>
-                <th className="text-left px-4 py-3 text-[11px] font-medium uppercase tracking-wider" style={{ color: '#6B6560' }}>Channels</th>
-                <th className="text-right px-4 py-3 text-[11px] font-medium uppercase tracking-wider" style={{ color: '#6B6560' }}>Spend</th>
-                <th className="text-right px-4 py-3 text-[11px] font-medium uppercase tracking-wider" style={{ color: '#6B6560' }}>Revenue</th>
-                <th className="text-right px-6 py-3 text-[11px] font-medium uppercase tracking-wider" style={{ color: '#6B6560' }}>ROAS</th>
-              </tr>
-            </thead>
-            <tbody>
-              {brandAggs.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="px-6 py-10 text-center text-xs" style={{ color: '#6B6560' }}>
-                    {tickerError ? 'No data available.' : 'Loading…'}
-                  </td>
-                </tr>
-              ) : (
-                brandAggs.map((b) => (
-                  <tr key={b.brand_id} style={{ borderTop: '1px solid rgba(255,255,255,0.04)' }} className="hover:bg-[rgba(255,255,255,0.02)] transition-colors">
-                    <td className="px-6 py-4 font-medium" style={{ color: '#F5F5F8' }}>{b.brand_name}</td>
-                    <td className="px-4 py-4">
-                      <div className="flex items-center gap-1.5">
-                        {b.channels.includes('meta') && (
-                          <span
-                            className="text-[10px] font-semibold px-2 py-0.5 rounded"
-                            style={{ backgroundColor: 'rgba(66,135,245,0.12)', color: '#4287f5', letterSpacing: '0.05em' }}
-                          >
-                            META
-                          </span>
-                        )}
-                        {b.channels.includes('google') && (
-                          <span
-                            className="text-[10px] font-semibold px-2 py-0.5 rounded"
-                            style={{ backgroundColor: 'rgba(234,67,53,0.12)', color: '#ea4335', letterSpacing: '0.05em' }}
-                          >
-                            GOOGLE
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-4 py-4 text-right tabular-nums" style={{ color: '#F5F5F8' }}>{fmtMoney(b.spend)}</td>
-                    <td className="px-4 py-4 text-right tabular-nums" style={{ color: '#F5F5F8' }}>{fmtMoney(b.revenue)}</td>
-                    <td className="px-6 py-4 text-right tabular-nums font-semibold" style={{ color: b.roas >= 1 ? '#22C55E' : b.roas > 0 ? '#EF4444' : '#6B6560' }}>
-                      {b.spend > 0 ? fmtRoas(b.roas) : '—'}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+          <p className="mt-4 font-mono text-xs text-brand-text-secondary">
+            Today, in USD. ROAS is revenue divided by spend. Sage is 1.0× or better.
+          </p>
         </section>
 
-        {/* New batches widget */}
-        <section
-          className="rounded-2xl border overflow-hidden"
-          style={{
-            backgroundColor: 'rgba(13,13,13,0.5)',
-            borderColor: 'rgba(255,255,255,0.08)',
-          }}
-        >
-          <div className="flex items-center justify-between px-6 py-4 border-b gap-4 flex-wrap" style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
-            <div className="flex items-center gap-2.5">
-              <Inbox className="w-4 h-4" style={{ color: '#C8B89A' }} />
-              <div>
-                <h2 className="text-base font-semibold tracking-tight">New Batches</h2>
-                <p className="text-xs mt-0.5" style={{ color: '#6B6560' }}>
-                  {newBatches.length} awaiting build
-                </p>
-              </div>
-            </div>
+        <section className="mb-16">
+          <SectionHeading
+            index="01"
+            eyebrow="The tape"
+            title="Where the spend"
+            accent="landed."
+            lede="The longest bar is the brand with the most spend. Sage ROAS is at or above 1.0×. Coral is under it."
+          />
+          <Panel className="mt-8 p-6 md:p-8">
+            {brandAggs.length === 0 ? (
+              <p className="text-sm text-brand-text-secondary">{tickerError ? 'No data available.' : 'Loading…'}</p>
+            ) : (
+              <CompareBars
+                format={fmtMoney}
+                rows={brandAggs.map((b) => ({
+                  id: b.brand_id,
+                  label: b.brand_name,
+                  value: b.spend,
+                  mark: b.spend > 0 ? `${fmtRoas(b.roas)} ROAS` : '—',
+                  tone: b.spend <= 0 ? 'muted' : b.roas >= 1 ? 'sage' : 'coral',
+                  detail: `${b.channels.map((c) => (c === 'meta' ? 'Meta' : 'Google')).join(' · ')} · Revenue ${fmtMoney(b.revenue)}`,
+                }))}
+              />
+            )}
+          </Panel>
+        </section>
 
-            <div className="flex items-center gap-3">
+        <section>
+          <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+            <SectionHeading
+              index="02"
+              eyebrow="The queue"
+              title="New batches"
+              accent="waiting to build."
+              lede={`${newBatches.length} awaiting build.`}
+            />
+            <div className="flex flex-wrap items-center gap-2">
               <select
                 value={batchFilter}
                 onChange={(e) => setBatchFilter(e.target.value)}
-                className="text-xs px-3 py-1.5 rounded-lg focus:outline-none transition-colors"
-                style={{
-                  backgroundColor: 'rgba(255,255,255,0.04)',
-                  border: '1px solid rgba(255,255,255,0.08)',
-                  color: '#F5F5F8',
-                }}
+                className="rounded-lg border border-line-strong bg-transparent px-4 py-2 text-sm font-semibold text-brand-text-primary focus:outline-none"
               >
                 <option value="all">All brands</option>
                 {batchBrandOptions.map((b) => (
@@ -363,18 +401,15 @@ export default function DashboardPage() {
                 ))}
               </select>
 
-              <Link
-                href="/admin"
-                className="text-xs font-medium flex items-center gap-1 px-3 py-1.5 rounded-lg transition-colors"
-                style={{ color: '#C8B89A', backgroundColor: 'rgba(200,184,154,0.08)' }}
-              >
-                View queue <ArrowRight className="w-3 h-3" />
+              <Link href="/admin" className={buttonClass}>
+                View queue <ArrowRight className="h-4 w-4" />
               </Link>
             </div>
           </div>
 
+          <Panel className="overflow-hidden">
           {filteredNewBatches.length === 0 ? (
-            <div className="px-6 py-12 text-center text-xs" style={{ color: '#6B6560' }}>
+            <div className="px-6 py-12 text-center text-sm text-brand-text-secondary">
               No new batches in the queue.
             </div>
           ) : (
@@ -384,17 +419,16 @@ export default function DashboardPage() {
                 return (
                   <li
                     key={b.id}
-                    className="flex items-center gap-4 px-6 py-3.5 hover:bg-[rgba(255,255,255,0.02)] transition-colors"
-                    style={{ borderTop: '1px solid rgba(255,255,255,0.04)' }}
+                    className="flex items-center gap-4 border-t border-line px-6 py-4 transition-colors first:border-t-0 hover:bg-white/[0.02]"
                   >
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className="text-sm font-semibold truncate" style={{ color: '#F5F5F8' }}>{b.brand_name}</span>
-                        <span className="text-[11px] font-mono px-1.5 py-0.5 rounded" style={{ color: '#C8B89A', backgroundColor: 'rgba(200,184,154,0.08)' }}>
+                    <div className="min-w-0 flex-1">
+                      <div className="mb-1 flex items-center gap-2">
+                        <span className="truncate text-sm font-semibold text-brand-text-primary">{b.brand_name}</span>
+                        <span className="rounded-full bg-brand-gold/10 px-2 py-0.5 font-mono text-xs text-brand-gold">
                           {b.batch_name}
                         </span>
                       </div>
-                      <div className="flex items-center gap-3 text-[11px]" style={{ color: '#6B6560' }}>
+                      <div className="flex items-center gap-3 text-sm text-brand-text-secondary">
                         <BatchKindBadges isCarousel={b.is_carousel} isFlexible={b.is_flexible} isPartnership={b.is_whitelist} />
                         {!b.is_carousel && !b.is_flexible ? <span>{typeLabel}</span> : null}
                         <span>·</span>
@@ -408,8 +442,7 @@ export default function DashboardPage() {
                         href={b.drive_folder_url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="shrink-0 text-[11px] font-medium px-2.5 py-1 rounded transition-colors"
-                        style={{ color: '#22C55E', backgroundColor: 'rgba(34,197,94,0.08)' }}
+                        className={`${buttonClass} shrink-0 text-chart-sage`}
                       >
                         Open in Dropbox →
                       </a>
@@ -441,18 +474,11 @@ export default function DashboardPage() {
                             btn.disabled = false;
                           }
                         }}
-                        className="shrink-0 text-[11px] font-medium px-2.5 py-1 rounded cursor-pointer transition-colors hover:opacity-80"
-                        style={{
-                          color: b.drive_sync_status === 'failed' ? '#EF4444'
-                            : b.drive_sync_status === 'partial' ? '#F59E0B'
-                            : b.drive_sync_status === 'syncing' ? '#9AADCC'
-                            : '#C8B89A',
-                          backgroundColor: b.drive_sync_status === 'failed' ? 'rgba(239,68,68,0.08)'
-                            : b.drive_sync_status === 'partial' ? 'rgba(245,158,11,0.08)'
-                            : b.drive_sync_status === 'syncing' ? 'rgba(154,173,204,0.08)'
-                            : 'rgba(200,184,154,0.06)',
-                          border: 'none',
-                        }}
+                        className={`${buttonClass} shrink-0 ${
+                          b.drive_sync_status === 'failed' ? 'text-chart-coral'
+                            : b.drive_sync_status === 'partial' ? 'text-brand-gold'
+                            : 'text-brand-gold'
+                        }`}
                       >
                         {b.drive_sync_status === 'failed' ? 'Failed — Retry'
                           : b.drive_sync_status === 'partial' ? 'Partial — Retry'
@@ -462,8 +488,7 @@ export default function DashboardPage() {
                     ) : (
                       <Link
                         href="/admin"
-                        className="shrink-0 text-[11px] font-medium px-2.5 py-1 rounded transition-colors"
-                        style={{ color: '#C8B89A', backgroundColor: 'rgba(200,184,154,0.06)' }}
+                        className={`${buttonClass} shrink-0`}
                       >
                         Open →
                       </Link>
@@ -473,52 +498,35 @@ export default function DashboardPage() {
               })}
             </ul>
           )}
+          </Panel>
         </section>
-      </main>
+      </div>
 
       {/* SportsCenter-style ticker */}
-      <div
-        className="fixed bottom-0 left-0 right-0 border-t overflow-hidden"
-        style={{
-          backgroundColor: 'rgba(10,10,10,0.95)',
-          borderColor: 'rgba(200,184,154,0.2)',
-          backdropFilter: 'blur(8px)',
-          height: '56px',
-        }}
-      >
-        <div className="flex items-center h-full">
-          <div
-            className="flex-shrink-0 px-4 h-full flex items-center font-bold text-xs tracking-wider"
-            style={{
-              backgroundColor: '#C8B89A',
-              color: '#0a0a0a',
-            }}
-          >
-            LIVE · TODAY
+      <div className="fixed bottom-0 left-0 right-0 z-40 h-14 overflow-hidden border-t border-brand-gold/30 bg-brand-bg/95 backdrop-blur-md">
+        <div className="flex h-full items-center">
+          <div className="flex h-full flex-shrink-0 items-center bg-brand-gold px-4 font-mono text-xs font-semibold uppercase tracking-[0.16em] text-brand-bg">
+            Live · today
           </div>
-          <div className="flex-1 overflow-hidden relative">
-            <div className="ticker-track flex items-center gap-12 whitespace-nowrap py-4 px-6">
+          <div className="relative flex-1 overflow-hidden">
+            <div className="ticker-track flex items-center gap-12 whitespace-nowrap px-6 py-4">
               {[...tickerItems, ...tickerItems, ...tickerItems].map((item, i) => (
                 <div key={`${item.key}-${i}`} className="flex items-center gap-3 text-sm">
                   {'brand' in item ? (
                     <>
-                      <span className="font-semibold" style={{ color: '#F5F5F8' }}>{item.brand}</span>
-                      <span className="text-xs px-2 py-0.5 rounded" style={{
-                        backgroundColor: item.channel === 'META' ? 'rgba(24,119,242,0.15)' : 'rgba(234,67,53,0.15)',
-                        color: item.channel === 'META' ? '#4287f5' : '#ea4335',
-                      }}>{item.channel}</span>
-                      <span style={{ color: '#ABABAB' }}>Spend</span>
-                      <span style={{ color: '#F5F5F8' }}>{item.spend}</span>
-                      <span style={{ color: '#ABABAB' }}>·</span>
-                      <span style={{ color: '#ABABAB' }}>ROAS</span>
-                      <span className="flex items-center gap-1" style={{ color: item.positive ? '#22C55E' : '#EF4444' }}>
-                        {item.positive ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
-                        {item.roas}
+                      <span className="font-semibold text-brand-text-primary">{item.brand}</span>
+                      <span className={`rounded-full border px-2.5 py-1 font-mono text-xs tracking-[0.12em] ${item.channel === 'META' ? 'border-brand-gold/40 text-brand-gold' : 'border-chart-brown/60 text-chart-cream'}`}>
+                        {item.channel}
                       </span>
-                      <span style={{ color: '#333' }}>|</span>
+                      <span className="text-brand-text-secondary">Spend</span>
+                      <span className="text-brand-text-primary">{item.spend}</span>
+                      <span className="text-brand-text-secondary">·</span>
+                      <span className="text-brand-text-secondary">ROAS</span>
+                      <span className={item.positive ? 'text-chart-sage' : 'text-chart-coral'}>{item.roas}</span>
+                      <span className="text-line-strong">|</span>
                     </>
                   ) : (
-                    <span style={{ color: '#666' }}>{item.text}</span>
+                    <span className="text-brand-text-secondary">{item.text}</span>
                   )}
                 </div>
               ))}

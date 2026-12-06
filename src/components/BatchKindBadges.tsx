@@ -27,7 +27,7 @@ export default function BatchKindBadges({
       {badges.map((kind) => (
         <span
           key={kind}
-          className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded"
+          className="rounded-full px-2.5 py-1 text-xs font-semibold uppercase tracking-wider"
           style={KIND_STYLE[kind]}
         >
           {batchKindLabel(kind)}

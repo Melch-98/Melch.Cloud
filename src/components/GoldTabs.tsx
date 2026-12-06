@@ -1,7 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-
-const GOLD = '#C8B89A';
-const MUTED = '#666';
+import { pillActive, pillIdle } from '@/components/ui/styles';
 
 export interface GoldTab<T extends string> {
   key: T;
@@ -11,8 +9,8 @@ export interface GoldTab<T extends string> {
 }
 
 /**
- * The tab bar from /analytics/trybe-program.
- * A count is optional. Trybe leaves it off. Partnerships passes one.
+ * Pill tabs shared by Trybe Program and Partnerships.
+ * The selected pill is solid gold. The others are hairline outlines.
  */
 export default function GoldTabs<T extends string>({
   tabs,
@@ -26,12 +24,7 @@ export default function GoldTabs<T extends string>({
   ariaLabel: string;
 }) {
   return (
-    <div
-      className="mb-6 flex w-fit flex-wrap gap-1 rounded-xl p-1"
-      style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}
-      role="tablist"
-      aria-label={ariaLabel}
-    >
+    <div className="mb-8 flex flex-wrap gap-2" role="tablist" aria-label={ariaLabel}>
       {tabs.map(({ key, label, icon: Icon, count }) => {
         const selected = value === key;
         return (
@@ -41,22 +34,12 @@ export default function GoldTabs<T extends string>({
             role="tab"
             aria-selected={selected}
             onClick={() => onChange(key)}
-            className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-all"
-            style={{
-              background: selected ? 'rgba(200,184,154,0.12)' : 'transparent',
-              color: selected ? GOLD : MUTED,
-            }}
+            className={selected ? pillActive : pillIdle}
           >
-            <Icon size={14} />
+            <Icon size={16} aria-hidden />
             {label}
             {typeof count === 'number' ? (
-              <span
-                className="rounded px-1.5 py-0.5 text-xs font-bold"
-                style={{
-                  background: selected ? 'rgba(200,184,154,0.2)' : 'rgba(255,255,255,0.06)',
-                  color: selected ? GOLD : MUTED,
-                }}
-              >
+              <span className={`font-mono text-xs tabular-nums ${selected ? 'text-brand-bg/80' : ''}`}>
                 {count}
               </span>
             ) : null}
