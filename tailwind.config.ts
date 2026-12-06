@@ -9,9 +9,15 @@ const config: Config = {
   theme: {
     extend: {
       fontFamily: {
-        satoshi: ["Satoshi", "Inter", "sans-serif"],
-        inter: ["Inter", "sans-serif"],
-        display: ["Satoshi", "Inter", "sans-serif"],
+        sans: ["var(--font-sans)", "ui-sans-serif", "system-ui", "sans-serif"],
+        satoshi: ["var(--font-sans)", "ui-sans-serif", "system-ui", "sans-serif"],
+        inter: ["var(--font-sans)", "ui-sans-serif", "system-ui", "sans-serif"],
+        display: ["var(--font-sans)", "ui-sans-serif", "system-ui", "sans-serif"],
+        serif: ["var(--font-serif)", "ui-serif", "Georgia", "serif"],
+        mono: ["var(--font-mono)", "ui-monospace", "SFMono-Regular", "monospace"],
+      },
+      borderRadius: {
+        panel: "10px",
       },
       boxShadow: {
         popover: "0 12px 40px rgba(0,0,0,0.45)",
@@ -25,21 +31,27 @@ const config: Config = {
         // Tailwind class names onto Melch's dark surfaces.
         text: {
           primary: "#f5f5f8",
-          secondary: "#c4c4c8",
-          muted: "#888888",
+          secondary: "#c4bbb2",
+          muted: "#8a8178",
         },
         surface: {
-          DEFAULT: "#0a0a0a",
-          raised: "#111111",
-          overlay: "#161616",
-          recessed: "#0d0d0d",
-          control: "#1a1a1a",
+          DEFAULT: "#110f0d",
+          raised: "#181512",
+          overlay: "#1e1a16",
+          recessed: "#0e0c0b",
+          control: "#221e1a",
         },
-        hover: "rgba(255,255,255,0.06)",
+        hover: "rgba(243,236,224,0.06)",
         line: {
-          DEFAULT: "rgba(255,255,255,0.08)",
-          strong: "rgba(255,255,255,0.14)",
-          hover: "rgba(255,255,255,0.2)",
+          DEFAULT: "rgba(243,236,224,0.10)",
+          strong: "rgba(243,236,224,0.16)",
+          hover: "rgba(243,236,224,0.32)",
+        },
+        chart: {
+          cream: "#f3ead7",
+          brown: "#8c735c",
+          coral: "#e07a68",
+          sage: "#8faf86",
         },
         select: {
           DEFAULT: "rgba(200,184,154,0.16)",
@@ -58,15 +70,15 @@ const config: Config = {
         warning: { DEFAULT: "#f59e0b", solid: "#f59e0b" },
         error: { DEFAULT: "#ef4444", solid: "#ef4444" },
         brand: {
-          bg: "#0a0a0a",
-          "bg-secondary": "#0d0d0d",
-          "bg-card": "rgba(13, 13, 13, 0.5)",
+          bg: "#110f0d",
+          "bg-secondary": "#161310",
+          "bg-card": "rgba(22, 19, 16, 0.72)",
           gold: "#c8b89a",
           "text-primary": "#f5f5f8",
-          "text-secondary": "#ababab",
-          "border-white": "rgba(255, 255, 255, 0.1)",
-          "overlay-dark": "rgba(34, 34, 34, 0.8)",
-          surface: "#222222",
+          "text-secondary": "#b7aea4",
+          "border-white": "rgba(243, 236, 224, 0.10)",
+          "overlay-dark": "rgba(28, 24, 20, 0.86)",
+          surface: "#221e1a",
         },
       },
       keyframes: {

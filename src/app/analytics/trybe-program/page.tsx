@@ -4,13 +4,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Loader,
-  Check,
   AlertTriangle,
-  Users,
   Film,
   BarChart3,
   Trophy,
-  Image as ImageIcon,
   RefreshCw,
   Link2,
   ExternalLink,
@@ -18,16 +15,22 @@ import {
 import Navbar from '@/components/Navbar';
 import BrandMenu from '@/components/BrandMenu';
 import GoldTabs from '@/components/GoldTabs';
+import KpiCard from '@/components/ui/KpiCard';
+import Panel from '@/components/ui/Panel';
+import Pill from '@/components/ui/Pill';
+import PreviewNote from '@/components/ui/PreviewNote';
+import SectionHeading from '@/components/ui/SectionHeading';
+import { buttonClass } from '@/components/ui/styles';
 import { createClient } from '@/lib/supabase';
 
-// ─── Palette ────────────────────────────────────────────────────
+// Brand gold stays. Chart marks follow cream / brown / coral.
 const G = '#C8B89A';
-const Gn = '#22C55E';
-const Rd = '#EF4444';
-const Bl = '#60A5FA';
-const Am = '#F59E0B';
-const Pr = '#A78BFA';
-const Gy = '#666';
+const CREAM = '#f3ead7';
+const BROWN = '#8c735c';
+const CORAL = '#e07a68';
+const Rd = CORAL;
+const Am = G;
+const Gy = '#b7aea4';
 const W = '#F5F5F8';
 
 interface Brand {
@@ -122,15 +125,15 @@ const metricOrNa = (n: number | null | undefined, fmt: (v: number) => string = N
   n == null || Number.isNaN(n) ? 'n/a' : fmt(n);
 
 const STATUS_COLORS: Record<string, string> = {
-  pending: Am,
-  approved: '#7C6AF0',
-  rejected: '#8B9BB4',
-  revision_requested: '#E8A0B0',
+  pending: BROWN,
+  approved: CREAM,
+  rejected: CORAL,
+  revision_requested: G,
 };
 
 const FORMAT_COLORS: Record<string, string> = {
-  video: '#7C6AF0',
-  image: Am,
+  video: CREAM,
+  image: BROWN,
   unknown: Gy,
 };
 
@@ -138,7 +141,7 @@ function StatusPill({ status }: { status: string }) {
   const c = STATUS_COLORS[status] || Gy;
   return (
     <span
-      className="inline-flex px-1.5 py-px rounded text-[10px] font-semibold uppercase"
+      className="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold uppercase tracking-wider"
       style={{ background: `${c}18`, color: c }}
     >
       {status.replace(/_/g, ' ')}
@@ -168,10 +171,10 @@ function MetricCell({
 }) {
   return (
     <div className="min-w-0">
-      <p className="text-[9px] uppercase tracking-wider font-bold truncate" style={{ color: Gy }}>
+      <p className="truncate font-mono text-xs uppercase tracking-[0.14em]" style={{ color: Gy }}>
         {label}
       </p>
-      <p className="text-xs font-semibold mt-0.5 truncate" style={{ color: W }}>
+      <p className="mt-0.5 truncate text-sm font-semibold" style={{ color: W }}>
         {value}
       </p>
     </div>
@@ -202,23 +205,35 @@ export default function TrybeProgramPage() {
   const [stackBy, setStackBy] = useState<StackBy>('status');
   const [topAdsFilter, setTopAdsFilter] = useState<TopAdsFilter>('all');
   const [hoverDay, setHoverDay] = useState<string | null>(null);
+  const [previewMode, setPreviewMode] = useState(false);
 
   useEffect(() => {
     if (
       process.env.NODE_ENV !== 'production'
       && new URLSearchParams(window.location.search).get('preview') === '1'
     ) {
+      setPreviewMode(true);
       setRole('admin');
       setBrands([{ id: 'sample', name: 'Sample', slug: 'sample' }]);
       setSelectedBrandId('sample');
       setConfigured(true);
       setOverview({
-        total: 12,
-        by_status: { approved: 8, pending: 4 },
-        by_media: { video: 9, image: 3 },
-        submissions_with_ads: 6,
-        total_ad_placements: 10,
-        timeline: [],
+        total: 42,
+        by_status: { approved: 28, pending: 10, revision_requested: 3, rejected: 1 },
+        by_media: { video: 31, image: 11 },
+        submissions_with_ads: 16,
+        total_ad_placements: 24,
+        timeline: Array.from({ length: 14 }, (_, i) => {
+          const approved = (i % 5) + 1;
+          const pending = i % 3;
+          const day = String(i + 1).padStart(2, '0');
+          return {
+            date: `2026-11-${day}`,
+            total: approved + pending,
+            by_status: { approved, pending },
+            by_media: { video: approved, image: pending },
+          };
+        }),
       });
       setLoading(false);
       return;
@@ -333,7 +348,7 @@ export default function TrybeProgramPage() {
   if (loading) {
     return (
       <Navbar>
-        <div className="min-h-screen flex items-center justify-center" style={{ background: '#0A0A0A' }}>
+        <div className="flex min-h-screen items-center justify-center">
           <Loader className="animate-spin" style={{ color: G }} />
         </div>
       </Navbar>
@@ -356,31 +371,29 @@ export default function TrybeProgramPage() {
 
   return (
     <Navbar>
-      <div className="min-h-screen px-4 md:px-8 py-6 max-w-[1400px]" style={{ background: '#0A0A0A', color: W }}>
-        {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4 mb-6">
-          <div>
-            <p className="text-[10px] uppercase tracking-wider font-bold mb-1" style={{ color: G }}>
-              Creative Analytics
-            </p>
-            <h1 className="text-2xl font-bold tracking-tight">Trybe Program</h1>
-            <p className="text-sm mt-1" style={{ color: Gy }}>
-              Submissions pipeline, creator performance &amp; live ads — read only
-              {trybeMeta?.trybe_program_name ? ` · ${trybeMeta.trybe_program_name}` : ''}
-              {windowInfo ? ` · ${windowInfo.start_date} → ${windowInfo.end_date}` : ''}
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2 flex-wrap">
+      <div className="min-h-screen max-w-6xl px-6 py-12 md:px-10 md:py-16" style={{ color: W }}>
+        <div className="mb-12 flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+          <SectionHeading
+            as="h1"
+            index="01"
+            eyebrow="Creative Analytics"
+            title="Trybe Program"
+            accent="by the numbers."
+            lede={
+              <>
+                Submissions, creator performance, and live ads. Read only.
+                {trybeMeta?.trybe_program_name ? ` ${trybeMeta.trybe_program_name}.` : ''}
+                {windowInfo ? ` ${windowInfo.start_date} to ${windowInfo.end_date}.` : ''}
+              </>
+            }
+          />
+          {previewMode ? <PreviewNote /> : null}
+          <div className="flex flex-wrap items-center gap-2">
             <select
               value={days}
               onChange={(e) => setDays(Number(e.target.value))}
-              className="px-3 py-2 rounded-lg text-xs outline-none"
-              style={{
-                background: 'rgba(255,255,255,0.04)',
-                border: '1px solid rgba(255,255,255,0.08)',
-                color: W,
-              }}
+              className="rounded-lg border border-line-strong bg-transparent px-4 py-2 text-sm font-semibold outline-none"
+              style={{ color: W }}
             >
               {[7, 14, 30, 60, 90].map((d) => (
                 <option key={d} value={d}>
@@ -401,12 +414,7 @@ export default function TrybeProgramPage() {
             <button
               onClick={loadData}
               disabled={fetching}
-              className="p-2 rounded-lg"
-              style={{
-                background: 'rgba(255,255,255,0.04)',
-                border: '1px solid rgba(255,255,255,0.08)',
-                color: Gy,
-              }}
+              className={buttonClass}
               title="Refresh"
             >
               <RefreshCw size={14} className={fetching ? 'animate-spin' : ''} />
@@ -468,53 +476,21 @@ export default function TrybeProgramPage() {
 
         {/* Overview tab */}
         {configured && tab === 'overview' && overview && (
-          <div className="space-y-6">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              {[
-                { label: 'Total submissions', value: N(overview.total), icon: Film, color: G },
-                {
-                  label: 'Approved',
-                  value: N(overview.by_status.approved || 0),
-                  icon: Check,
-                  color: Gn,
-                },
-                {
-                  label: 'Pending review',
-                  value: N(overview.by_status.pending || 0),
-                  icon: Users,
-                  color: Am,
-                },
-                {
-                  label: 'Live as ads',
-                  value: `${N(overview.submissions_with_ads)} · ${N(overview.total_ad_placements)} placements`,
-                  icon: ImageIcon,
-                  color: Bl,
-                },
-              ].map((c) => (
-                <div
-                  key={c.label}
-                  className="rounded-xl p-4"
-                  style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)' }}
-                >
-                  <div className="flex items-center gap-2 mb-2">
-                    <c.icon size={14} style={{ color: c.color }} />
-                    <span className="text-[10px] uppercase tracking-wider font-bold" style={{ color: Gy }}>
-                      {c.label}
-                    </span>
-                  </div>
-                  <p className="text-lg font-bold" style={{ color: W }}>
-                    {c.value}
-                  </p>
-                </div>
-              ))}
+          <div className="space-y-12">
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+              <KpiCard value={N(overview.total)} caption="Total submissions" description="In this window" />
+              <KpiCard value={N(overview.by_status.approved || 0)} caption="Approved" description="Ready to run" />
+              <KpiCard value={N(overview.by_status.pending || 0)} caption="Pending review" description="Still in the queue" />
+              <KpiCard
+                value={N(overview.submissions_with_ads)}
+                caption="Live as ads"
+                description={`${N(overview.total_ad_placements)} placements`}
+              />
             </div>
 
-            <div className="grid md:grid-cols-2 gap-4">
-              <div
-                className="rounded-xl p-4"
-                style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)' }}
-              >
-                <p className="text-xs font-bold uppercase tracking-wider mb-3" style={{ color: G }}>
+            <div className="grid gap-4 md:grid-cols-2">
+              <Panel className="p-5 md:p-6">
+                <p className="mb-4 font-mono text-xs uppercase tracking-[0.16em] text-brand-gold">
                   By status
                 </p>
                 <div className="space-y-2">
@@ -531,81 +507,70 @@ export default function TrybeProgramPage() {
                               {count} · {p.toFixed(0)}%
                             </span>
                           </div>
-                          <div className="h-1.5 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.06)' }}>
+                          <div className="h-2 overflow-hidden rounded-full" style={{ background: 'rgba(243,236,224,0.06)' }}>
                             <div className="h-full rounded-full" style={{ width: `${p}%`, background: c }} />
                           </div>
                         </div>
                       );
                     })}
                 </div>
-              </div>
+              </Panel>
 
-              <div
-                className="rounded-xl p-4"
-                style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)' }}
-              >
-                <p className="text-xs font-bold uppercase tracking-wider mb-3" style={{ color: G }}>
+              <Panel className="p-5 md:p-6">
+                <p className="mb-4 font-mono text-xs uppercase tracking-[0.16em] text-brand-gold">
                   Format mix
                 </p>
-                <div className="space-y-2">
+                <div className="space-y-4">
                   {Object.entries(overview.by_media)
                     .sort((a, b) => b[1] - a[1])
-                    .map(([media, count]) => {
+                    .map(([media, count], index) => {
                       const p = overview.total ? (count / overview.total) * 100 : 0;
                       return (
-                        <div key={media} className="flex items-center justify-between text-sm">
-                          <span className="capitalize" style={{ color: W }}>
-                            {media}
-                          </span>
-                          <span style={{ color: Gy }}>
-                            {count} · {p.toFixed(0)}%
-                          </span>
+                        <div key={media}>
+                          <div className="mb-1.5 flex items-center justify-between text-sm">
+                            <span className="capitalize" style={{ color: W }}>
+                              {media}
+                            </span>
+                            <span className="font-mono text-xs" style={{ color: Gy }}>
+                              {count} · {p.toFixed(0)}%
+                            </span>
+                          </div>
+                          <div className="h-2 overflow-hidden rounded-full" style={{ background: 'rgba(243,236,224,0.06)' }}>
+                            <div
+                              className="h-full rounded-full"
+                              style={{ width: `${p}%`, background: index === 0 ? CREAM : BROWN }}
+                            />
+                          </div>
                         </div>
                       );
                     })}
                   {Object.keys(overview.by_media).length === 0 && (
-                    <p className="text-xs" style={{ color: Gy }}>
+                    <p className="text-sm" style={{ color: Gy }}>
                       No submissions yet
                     </p>
                   )}
                 </div>
-              </div>
+              </Panel>
             </div>
 
             {/* Volume by day — labeled + stacked */}
-            <div
-              className="rounded-xl p-4 overflow-x-auto"
-              style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)' }}
-            >
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-                <p className="text-xs font-bold uppercase tracking-wider" style={{ color: G }}>
+            <Panel className="overflow-x-auto p-5 md:p-6">
+              <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <p className="font-mono text-xs uppercase tracking-[0.16em] text-brand-gold">
                   Submissions per day
                 </p>
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] uppercase tracking-wider font-bold" style={{ color: Gy }}>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-xs uppercase tracking-[0.16em]" style={{ color: Gy }}>
                     Stack by
                   </span>
-                  <div
-                    className="flex gap-1 p-0.5 rounded-lg"
-                    style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}
-                  >
-                    {([
-                      { key: 'status' as StackBy, label: 'Status' },
-                      { key: 'format' as StackBy, label: 'Format' },
-                    ]).map((opt) => (
-                      <button
-                        key={opt.key}
-                        onClick={() => setStackBy(opt.key)}
-                        className="px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider"
-                        style={{
-                          background: stackBy === opt.key ? 'rgba(200,184,154,0.15)' : 'transparent',
-                          color: stackBy === opt.key ? G : Gy,
-                        }}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
+                  {([
+                    { key: 'status' as StackBy, label: 'Status' },
+                    { key: 'format' as StackBy, label: 'Format' },
+                  ]).map((opt) => (
+                    <Pill key={opt.key} active={stackBy === opt.key} onClick={() => setStackBy(opt.key)}>
+                      {opt.label}
+                    </Pill>
+                  ))}
                 </div>
               </div>
 
@@ -642,7 +607,7 @@ export default function TrybeProgramPage() {
                     <>
                       <div className="flex flex-wrap gap-3 mb-3">
                         {legend.map((l) => (
-                          <div key={l.key} className="flex items-center gap-1.5 text-[10px]" style={{ color: Gy }}>
+                          <div key={l.key} className="flex items-center gap-1.5 text-xs" style={{ color: Gy }}>
                             <span
                               className="w-2.5 h-2.5 rounded-sm"
                               style={{ background: colorMap[l.key] || Gy }}
@@ -652,7 +617,13 @@ export default function TrybeProgramPage() {
                         ))}
                       </div>
                       <div className="relative" style={{ minWidth: Math.max(n * 18, 280) }}>
-                        <div className="flex items-end gap-px h-[140px]">
+                        <div
+                          className="flex h-[160px] items-end gap-1"
+                          style={{
+                            backgroundImage: 'linear-gradient(to top, rgba(243,236,224,0.08) 1px, transparent 1px)',
+                            backgroundSize: '100% 32px',
+                          }}
+                        >
                           {slice.map((t) => {
                             const parts =
                               stackBy === 'status' ? t.by_status || {} : t.by_media || {};
@@ -672,7 +643,7 @@ export default function TrybeProgramPage() {
                                 onMouseLeave={() => setHoverDay(null)}
                               >
                                 <div
-                                  className="w-full flex flex-col justify-end rounded-t overflow-hidden"
+                                  className="flex h-full w-full flex-col justify-end overflow-hidden rounded-t-md"
                                   style={{ height: `${Math.max((t.total / max) * 100, t.total > 0 ? 4 : 0)}%` }}
                                 >
                                   {stackKeys.map((k) => {
@@ -701,7 +672,7 @@ export default function TrybeProgramPage() {
                                 </div>
                                 {hoverDay === t.date && (
                                   <div
-                                    className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-10 px-2 py-1.5 rounded-md text-[10px] whitespace-nowrap pointer-events-none"
+                                    className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-10 px-2 py-1.5 rounded-md text-xs whitespace-nowrap pointer-events-none"
                                     style={{
                                       background: '#1A1A1A',
                                       border: '1px solid rgba(255,255,255,0.12)',
@@ -730,7 +701,7 @@ export default function TrybeProgramPage() {
                               >
                                 {show ? (
                                   <span
-                                    className="text-[9px] font-medium block truncate"
+                                    className="block truncate font-mono text-xs"
                                     style={{ color: Gy }}
                                   >
                                     {formatAxisDate(t.date)}
@@ -747,21 +718,18 @@ export default function TrybeProgramPage() {
                   );
                 })()
               )}
-            </div>
+            </Panel>
           </div>
         )}
 
         {/* Leaderboard */}
         {configured && tab === 'leaderboard' && (
-          <div
-            className="rounded-xl overflow-hidden"
-            style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)' }}
-          >
+          <Panel className="overflow-hidden">
             <div className="px-4 py-3 flex items-center justify-between" style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
               <p className="text-xs font-bold uppercase tracking-wider" style={{ color: G }}>
                 Creators by ad spend
               </p>
-              <p className="text-[10px]" style={{ color: Gy }}>
+              <p className="text-xs" style={{ color: Gy }}>
                 From Trybe creator-performance · money in dollars (API cents ÷ 100)
               </p>
             </div>
@@ -771,9 +739,9 @@ export default function TrybeProgramPage() {
               </p>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
+                <table className="w-full text-left text-sm">
                   <thead>
-                    <tr style={{ color: Gy, borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+                    <tr className="font-mono text-xs uppercase tracking-[0.14em]" style={{ color: Gy, borderBottom: '1px solid rgba(243,236,224,0.10)' }}>
                       {['#', 'Creator', 'Spend', 'Earnings', 'GMV', 'Conv.', 'Ads', 'Subs', 'ROAS', 'Last ad'].map(
                         (h) => (
                           <th key={h} className="px-3 py-2 font-medium whitespace-nowrap">
@@ -787,7 +755,7 @@ export default function TrybeProgramPage() {
                     {leaderboard.map((r, i) => (
                       <tr
                         key={r.creator_id || i}
-                        style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}
+                        className="border-b border-line"
                       >
                         <td className="px-3 py-2.5" style={{ color: Gy }}>
                           {i + 1}
@@ -803,7 +771,7 @@ export default function TrybeProgramPage() {
                               />
                             ) : (
                               <div
-                                className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold"
+                                className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold"
                                 style={{ background: 'rgba(200,184,154,0.2)', color: G }}
                               >
                                 {(r.creator_name || '?').charAt(0)}
@@ -825,7 +793,7 @@ export default function TrybeProgramPage() {
                           {N(r.new_submissions)}
                           <span style={{ color: Gy }}> / {N(r.active_submissions)}</span>
                         </td>
-                        <td className="px-3 py-2.5">
+                        <td className={`px-3 py-2.5 ${r.roas == null ? '' : r.roas >= 1 ? 'text-chart-sage' : 'text-chart-coral'}`}>
                           {r.roas == null ? '—' : `${r.roas.toFixed(2)}×`}
                         </td>
                         <td className="px-3 py-2.5" style={{ color: Gy }}>
@@ -837,7 +805,7 @@ export default function TrybeProgramPage() {
                 </table>
               </div>
             )}
-          </div>
+          </Panel>
         )}
 
         {/* Top ads — Alysha-style creative cards */}
@@ -848,7 +816,7 @@ export default function TrybeProgramPage() {
                 <p className="text-sm font-semibold" style={{ color: W }}>
                   Top ads by spend
                 </p>
-                <p className="text-[11px] mt-0.5" style={{ color: Gy }}>
+                <p className="text-sm mt-0.5" style={{ color: Gy }}>
                   One card per creative (deduped by Trybe id). Meta metrics joined when ad name
                   contains trybe=&lt;id&gt;
                   {metaJoin
@@ -858,26 +826,14 @@ export default function TrybeProgramPage() {
               </div>
             </div>
 
-            <div className="flex items-center gap-2 flex-wrap mb-4">
-              <span className="text-[10px] uppercase tracking-wider font-bold" style={{ color: Gy }}>
+            <div className="mb-6 flex flex-wrap items-center gap-2">
+              <span className="font-mono text-xs uppercase tracking-[0.16em]" style={{ color: Gy }}>
                 Show
               </span>
               {topFilters.map((f) => (
-                <button
-                  key={f.key}
-                  onClick={() => setTopAdsFilter(f.key)}
-                  className="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider"
-                  style={{
-                    background:
-                      topAdsFilter === f.key ? 'rgba(200,184,154,0.18)' : 'rgba(255,255,255,0.03)',
-                    color: topAdsFilter === f.key ? G : Gy,
-                    border: `1px solid ${
-                      topAdsFilter === f.key ? 'rgba(200,184,154,0.35)' : 'rgba(255,255,255,0.08)'
-                    }`,
-                  }}
-                >
+                <Pill key={f.key} active={topAdsFilter === f.key} onClick={() => setTopAdsFilter(f.key)}>
                   {f.label}
-                </button>
+                </Pill>
               ))}
             </div>
 
@@ -888,13 +844,10 @@ export default function TrybeProgramPage() {
             ) : (
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
                 {filteredTopAds.map((ad) => (
-                  <div
+                  <Panel
                     key={ad.id}
-                    className="rounded-xl overflow-hidden flex flex-col"
-                    style={{
-                      background: 'rgba(255,255,255,0.02)',
-                      border: '1px solid rgba(255,255,255,0.08)',
-                    }}
+                    hover
+                    className="flex flex-col overflow-hidden"
                   >
                     <div
                       className="aspect-[4/5] relative flex items-center justify-center"
@@ -916,14 +869,14 @@ export default function TrybeProgramPage() {
                       <div className="flex items-center gap-1.5 flex-wrap">
                         {ad.live && (
                           <span
-                            className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider"
+                            className="px-1.5 py-0.5 rounded text-xs font-bold uppercase tracking-wider"
                             style={{ background: Am, color: '#111' }}
                           >
                             Live
                           </span>
                         )}
                         <span
-                          className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider"
+                          className="px-1.5 py-0.5 rounded text-xs font-bold uppercase tracking-wider"
                           style={{
                             background: 'rgba(255,255,255,0.06)',
                             color: Gy,
@@ -943,7 +896,7 @@ export default function TrybeProgramPage() {
                           title={ad.ad_name}
                         >
                           <span className="line-clamp-2">{ad.ad_name}</span>
-                          <span className="inline-flex items-center gap-1 mt-0.5 text-[10px] font-medium" style={{ color: Pr }}>
+                          <span className="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-brand-gold">
                             <ExternalLink size={10} /> Open in Ads Manager
                           </span>
                         </a>
@@ -956,12 +909,12 @@ export default function TrybeProgramPage() {
                           Ad name pending Meta join
                         </p>
                       )}
-                      <p className="text-[10px] truncate" style={{ color: Gy }}>
+                      <p className="text-xs truncate" style={{ color: Gy }}>
                         {ad.creator_name}
                       </p>
 
                       <div>
-                        <p className="text-[9px] uppercase tracking-wider font-bold" style={{ color: Gy }}>
+                        <p className="text-xs uppercase tracking-wider font-bold" style={{ color: Gy }}>
                           Spend
                         </p>
                         <p className="text-sm font-bold" style={{ color: ad.spend != null ? G : Gy }}>
@@ -1008,7 +961,7 @@ export default function TrybeProgramPage() {
                       </div>
 
                       <div className="mt-auto pt-2 space-y-1" style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-                        <p className="text-[10px] truncate" style={{ color: Gy }}>
+                        <p className="text-xs truncate" style={{ color: Gy }}>
                           Trybe {ad.trybe_id || '—'}
                           {ad.meta_campaign_count > 1
                             ? ` · ${ad.meta_campaign_count} campaigns`
@@ -1017,18 +970,18 @@ export default function TrybeProgramPage() {
                               : ''}
                         </p>
                         {!ad.facebook_ad_url && ad.meta_ad_id && (
-                          <p className="text-[9px] truncate" style={{ color: Gy }}>
+                          <p className="text-xs truncate" style={{ color: Gy }}>
                             Meta ad {ad.meta_ad_id}
                           </p>
                         )}
                         {!ad.meta_joined && ad.spend_note && (
-                          <p className="text-[9px]" style={{ color: Gy }}>
+                          <p className="text-xs" style={{ color: Gy }}>
                             {ad.spend_note}
                           </p>
                         )}
                       </div>
                     </div>
-                  </div>
+                  </Panel>
                 ))}
               </div>
             )}

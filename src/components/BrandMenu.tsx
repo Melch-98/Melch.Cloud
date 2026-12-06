@@ -35,23 +35,14 @@ export default function BrandMenu({
       <button
         type="button"
         onClick={() => setOpen(!open)}
-        className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium"
-        style={{
-          background: 'rgba(255,255,255,0.04)',
-          border: '1px solid rgba(255,255,255,0.08)',
-          color: selected ? GOLD : '#999',
-        }}
+        className="flex items-center gap-2 rounded-full border border-line-strong bg-transparent px-4 py-2 text-sm font-semibold text-brand-gold transition-colors hover:border-line-hover"
       >
         {selected || 'Select Brand'}
         <ChevronDown size={14} />
       </button>
       {open ? (
         <div
-          className="absolute right-0 z-30 mt-1 max-h-72 min-w-[200px] overflow-hidden overflow-y-auto rounded-lg"
-          style={{
-            background: '#141414',
-            border: '1px solid rgba(255,255,255,0.1)',
-          }}
+          className="absolute right-0 z-30 mt-2 max-h-72 min-w-[220px] overflow-hidden overflow-y-auto rounded-[10px] border border-line bg-surface-overlay shadow-none"
         >
           {allLabel ? (
             <button
@@ -60,10 +51,10 @@ export default function BrandMenu({
                 onChange('all');
                 setOpen(false);
               }}
-              className="flex w-full items-center justify-between px-3 py-2 text-left text-xs"
+              className="flex w-full items-center justify-between px-4 py-2.5 text-left text-sm"
               style={{
-                color: value === 'all' ? GOLD : '#CCC',
-                background: value === 'all' ? 'rgba(200,184,154,0.08)' : 'transparent',
+                color: value === 'all' ? GOLD : '#F5F5F8',
+                background: value === 'all' ? 'rgba(200,184,154,0.10)' : 'transparent',
               }}
             >
               {allLabel}
@@ -78,10 +69,10 @@ export default function BrandMenu({
                 onChange(brand.id);
                 setOpen(false);
               }}
-              className="flex w-full items-center justify-between px-3 py-2 text-left text-xs"
+              className="flex w-full items-center justify-between px-4 py-2.5 text-left text-sm"
               style={{
-                color: brand.id === value ? GOLD : '#CCC',
-                background: brand.id === value ? 'rgba(200,184,154,0.08)' : 'transparent',
+                color: brand.id === value ? GOLD : '#F5F5F8',
+                background: brand.id === value ? 'rgba(200,184,154,0.10)' : 'transparent',
               }}
             >
               {brand.name}
