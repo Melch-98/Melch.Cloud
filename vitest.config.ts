@@ -11,6 +11,7 @@ export default defineConfig({
       'src/components/funnel-viewer/**/*.test.ts',
       'src/components/upload-v2/**/*.test.ts',
       'src/lib/meta-funnel.test.ts',
+      'src/lib/meta-graph.test.ts',
       'src/lib/ad-activity/activity.test.ts',
       'src/lib/batch-creative-type.test.ts',
       'src/lib/media-info.test.ts',

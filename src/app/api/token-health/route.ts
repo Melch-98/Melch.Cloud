@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { metaGraphFetch, scrubSecret, trimMetaToken } from '@/lib/meta-graph';
 
 export const dynamic = 'force-dynamic';
 
@@ -64,9 +65,9 @@ export async function GET(request: NextRequest) {
 
   // 1. Debug token to check validity and expiry
   try {
-    const debugRes = await fetch(
-      `https://graph.facebook.com/v21.0/debug_token?input_token=${metaToken}&access_token=${metaToken}`
-    );
+    const debugUrl = new URL('https://graph.facebook.com/v21.0/debug_token');
+    debugUrl.searchParams.set('input_token', trimMetaToken(metaToken));
+    const debugRes = await metaGraphFetch(debugUrl.toString(), metaToken);
     if (debugRes.ok) {
       const debugData = await debugRes.json();
       const tokenData = debugData.data;
@@ -99,13 +100,14 @@ export async function GET(request: NextRequest) {
       checks.errors.push('Failed to debug token — may be invalid');
     }
   } catch (e: any) {
-    checks.errors.push(`Token debug failed: ${e.message}`);
+    checks.errors.push(`Token debug failed: ${scrubSecret(e?.message || 'request failed', metaToken)}`);
   }
 
   // 2. Check ad account access
   try {
-    const accountsRes = await fetch(
-      `https://graph.facebook.com/v21.0/me/adaccounts?fields=id,name,account_status&limit=10&access_token=${metaToken}`
+    const accountsRes = await metaGraphFetch(
+      'https://graph.facebook.com/v21.0/me/adaccounts?fields=id,name,account_status&limit=10',
+      metaToken,
     );
     if (accountsRes.ok) {
       const accountsData = await accountsRes.json();

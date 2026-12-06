@@ -10,6 +10,7 @@
  * attribution on any other Melch.Cloud route.
  */
 import { META_API_BASE } from '@/lib/meta-api';
+import { metaGraphFetch, scrubSecret } from '@/lib/meta-graph';
 import type { Ad, SegmentSpend } from '@/components/funnel-viewer/lib/api';
 
 /** Nick, 2026-10-08: this route defaults to 7-day click, with no 1-day view.
@@ -565,11 +566,15 @@ export async function loadFunnelAds(input: {
   }
 
   const graph = input.graph ?? (async (url: string) => {
-    const res = await fetch(url);
+    const res = await metaGraphFetch(url, input.token);
     const payload = await res.json().catch(() => ({}));
     if (!res.ok) {
       const code = Number(payload?.error?.code) || 0;
-      throw new MetaGraphError(payload?.error?.message || `Meta request failed (${res.status})`, code);
+      const message = scrubSecret(
+        payload?.error?.message || `Meta request failed (${res.status})`,
+        input.token,
+      );
+      throw new MetaGraphError(message, code);
     }
     return payload as Record<string, unknown>;
   });
@@ -581,15 +586,14 @@ export async function loadFunnelAds(input: {
     return graph(url);
   };
 
-  const tokenQ = `access_token=${encodeURIComponent(input.token)}`;
   const timeRange = encodeURIComponent(JSON.stringify({ since: input.since, until: input.until }));
   const attr = attributionParam(mode);
   const insightsUrl =
     `${META_API_BASE}/${accountId}/insights?fields=${INSIGHT_FIELDS}` +
-    `&time_range=${timeRange}&level=ad&sort=spend_descending&limit=500&${attr}&${tokenQ}`;
+    `&time_range=${timeRange}&level=ad&sort=spend_descending&limit=500&${attr}`;
   const segmentUrl =
     `${META_API_BASE}/${accountId}/insights?fields=ad_id,spend&breakdowns=user_segment_key` +
-    `&time_range=${timeRange}&level=ad&limit=500&${attr}&${tokenQ}`;
+    `&time_range=${timeRange}&level=ad&limit=500&${attr}`;
 
   try {
     const [insightPage, segmentResult] = await Promise.all([
@@ -609,7 +613,7 @@ export async function loadFunnelAds(input: {
     const nodes: Record<string, Record<string, unknown>> = {};
     for (let i = 0; i < adIds.length; i += 50) {
       const chunk = adIds.slice(i, i + 50);
-      const url = `${META_API_BASE}/?ids=${chunk.join(',')}&fields=name,effective_status,created_time,creative{id}&${tokenQ}`;
+      const url = `${META_API_BASE}/?ids=${chunk.join(',')}&fields=name,effective_status,created_time,creative{id}`;
       try {
         Object.assign(nodes, await idMap(url, counted));
       } catch (err) {
@@ -625,7 +629,7 @@ export async function loadFunnelAds(input: {
       const chunk = creativeIds.slice(i, i + 50);
       const url =
         `${META_API_BASE}/?ids=${chunk.join(',')}&fields=${CREATIVE_FIELDS}` +
-        `&thumbnail_width=640&thumbnail_height=800&${tokenQ}`;
+        `&thumbnail_width=640&thumbnail_height=800`;
       try {
         Object.assign(creatives, await idMap(url, counted));
       } catch (err) {
@@ -633,7 +637,7 @@ export async function loadFunnelAds(input: {
           for (let j = 0; j < chunk.length; j += 25) {
             const small = chunk.slice(j, j + 25);
             const retry =
-              `${META_API_BASE}/?ids=${small.join(',')}&fields=${CREATIVE_FIELDS}&${tokenQ}`;
+              `${META_API_BASE}/?ids=${small.join(',')}&fields=${CREATIVE_FIELDS}`;
             Object.assign(creatives, await idMap(retry, counted));
           }
           continue;

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { getCampaignMetrics, gaqlQuery, resolvePipeboardToken } from '@/lib/pipeboard-google';
 import { fetchAccountCurrency } from '@/lib/meta-api';
+import { metaGraphFetch, scrubSecret } from '@/lib/meta-graph';
 import { getRedis } from '@/lib/redis';
 import { readTickerCache, tickerCacheKey, tickerUtcDay, writeTickerCache } from '@/lib/ticker-stats-cache';
 
@@ -137,9 +138,15 @@ export async function GET(request: NextRequest) {
       : `act_${brand.meta_ad_account_id}`;
     try {
       const currency = await fetchAccountCurrency(metaToken, acctId);
-      const url = `https://graph.facebook.com/v21.0/${acctId}/insights?fields=spend,action_values&date_preset=today&access_token=${encodeURIComponent(metaToken)}`;
-      const res = await fetch(url);
-      if (!res.ok) return null;
+      const url = `https://graph.facebook.com/v21.0/${acctId}/insights?fields=spend,action_values&date_preset=today`;
+      const res = await metaGraphFetch(url, metaToken);
+      if (!res.ok) {
+        const failed = (await res.json().catch(() => ({}))) as { error?: { message?: string; code?: number } };
+        const message = failed.error?.message || `Meta HTTP ${res.status}`;
+        const code = typeof failed.error?.code === 'number' ? ` (code ${failed.error.code})` : '';
+        console.error(`[ticker-stats] Meta insights failed for ${brand.name}: ${scrubSecret(message, metaToken)}${code}`);
+        return null;
+      }
       const j = (await res.json()) as { data?: Array<{ spend?: string; action_values?: Array<{ action_type: string; value: string }> }> };
       const row = j.data?.[0];
       if (!row) return { brand_id: brand.id, brand_name: brand.name, channel: 'meta', spend: 0, revenue: 0, roas: 0 };
@@ -154,7 +161,9 @@ export async function GET(request: NextRequest) {
         revenue,
         roas: spend > 0 ? revenue / spend : 0,
       };
-    } catch {
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Meta request failed';
+      console.error(`[ticker-stats] Meta insights failed for ${brand.name}: ${scrubSecret(message, metaToken)}`);
       return null;
     }
   };
