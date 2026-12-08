@@ -47,6 +47,7 @@ import {
   partnershipTrackerTab,
   rowsForPartnershipTab,
   runningStatus,
+  collectPagedRows,
   suggestPartnershipAds,
   uniqueLiveAds,
   usageEndLabel,
@@ -1066,17 +1067,29 @@ export default function PartnershipsPage() {
     } else {
       setUnreadIds(new Set());
     }
+    let creativeError: string | null = null;
     if (brandIds.length > 0) {
-      const { data: creatives } = await supabase
-        .from('live_creatives')
-        .select('brand_id, ad_id, ad_name, last_active')
-        .eq('platform', 'meta')
-        .in('brand_id', brandIds);
-      setLiveRows((creatives || []) as PartnershipLiveAd[]);
+      const loaded = await collectPagedRows<PartnershipLiveAd>((from, to) =>
+        supabase
+          .from('live_creatives')
+          .select('brand_id, ad_id, ad_name, last_active')
+          .eq('platform', 'meta')
+          .in('brand_id', brandIds)
+          .order('ad_id', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to),
+      );
+      if (loaded.error) {
+        creativeError = loaded.error;
+        setLiveRows([]);
+      } else {
+        const brands = Array.from(new Set(loaded.rows.map((row) => row.brand_id)));
+        setLiveRows(brands.flatMap((brandId) => uniqueLiveAds(brandId, loaded.rows)));
+      }
     } else {
       setLiveRows([]);
     }
-    setError(null);
+    setError(creativeError);
     setLoading(false);
   }, [router, supabase]);
 

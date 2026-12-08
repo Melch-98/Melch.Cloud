@@ -306,6 +306,34 @@ export interface PartnershipLiveAd {
   last_active: string | null;
 }
 
+/** PostgREST returns at most this many rows unless the caller pages. */
+export const LIVE_AD_PAGE_SIZE = 1000;
+
+/**
+ * Read every page. A full page is not the end of the table.
+ * Stops when a page comes back short. A run that never shortens is an error,
+ * so a cap cannot hide the rest of the ads.
+ */
+export async function collectPagedRows<T>(
+  fetchPage: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+  pageSize = LIVE_AD_PAGE_SIZE,
+): Promise<{ rows: T[]; error: string | null }> {
+  if (!Number.isInteger(pageSize) || pageSize < 1) {
+    return { rows: [], error: 'Page size must be a positive whole number' };
+  }
+  const rows: T[] = [];
+  let from = 0;
+  for (let page = 0; page < 100; page += 1) {
+    const result = await fetchPage(from, from + pageSize - 1);
+    if (result.error) return { rows, error: result.error.message };
+    const batch = result.data || [];
+    rows.push(...batch);
+    if (batch.length < pageSize) return { rows, error: null };
+    from += pageSize;
+  }
+  return { rows, error: 'Live ad pages did not end' };
+}
+
 /** One row per ad id for a brand. A flexible ad has several asset rows. */
 export function uniqueLiveAds(brandId: string, ads: readonly PartnershipLiveAd[]): PartnershipLiveAd[] {
   const byId = new Map<string, PartnershipLiveAd>();
