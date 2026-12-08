@@ -548,12 +548,17 @@ function partnerKey(brandId: string, handle: string): string {
   return `${brandId}:${handle}`;
 }
 
+/** Match key: ignore @, case, and underscores or dots at either end. `jessclarke_` matches `jessclarke`. */
+export function partnerHandleKey(value: string | null | undefined): string {
+  return normalizeCreatorHandle(value).replace(/^[_.]+|[_.]+$/g, '');
+}
+
 function submissionHandle(row: { creatorHandle?: string | null; creatorName?: string | null }): string {
-  return normalizeCreatorHandle(row.creatorHandle) || normalizeCreatorHandle(row.creatorName);
+  return partnerHandleKey(row.creatorHandle) || partnerHandleKey(row.creatorName);
 }
 
 /**
- * Flagged partner ads join an uploader row when the handle matches, ignoring @ and case.
+ * Flagged partner ads join an uploader row when the handle matches.
  * Everyone else is one unmatched creator per brand.
  */
 export function groupPartnerAds<T extends { id: string; brandId: string; creatorHandle?: string | null; creatorName?: string | null }>(input: {
@@ -572,7 +577,7 @@ export function groupPartnerAds<T extends { id: string; brandId: string; creator
   const attached = new Map<string, string[]>();
   const loose = new Map<string, { brandId: string; handle: string; adIds: string[] }>();
   for (const ad of input.ads) {
-    const handle = normalizeCreatorHandle(ad.handle);
+    const handle = partnerHandleKey(ad.handle);
     const adId = ad.adId.trim();
     if (!handle || !adId) continue;
     const matches = byKey.get(partnerKey(ad.brandId, handle)) || [];

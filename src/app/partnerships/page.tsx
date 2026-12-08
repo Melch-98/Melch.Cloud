@@ -29,6 +29,7 @@ import {
   type UsageRightsStatus,
 } from '@/lib/partnerships';
 import { shiftIsoDate } from '@/lib/usage-end-date';
+import { surfacePartnerCreator } from '@/lib/live-creatives/partnership';
 
 interface UsageViewer {
   role: string;
@@ -450,9 +451,10 @@ export default function PartnershipsPage() {
     const loaded = await collectPagedRows<PartnerAdRow & { creator_handle: string | null }>((from, to) => {
       let query = client
         .from('live_creatives')
-        .select('brand_id, ad_id, ad_name, thumbnail_url, creator_handle, brands:brand_id (name)')
+        .select('brand_id, ad_id, ad_name, thumbnail_url, creator_handle, creator_handle_source, creator_ig_user_id, brands:brand_id (name, slug, archived_at)')
         .eq('platform', 'meta')
         .eq('is_partnership_ad', true)
+        .is('brands.archived_at', null)
         .order('ad_id', { ascending: true })
         .order('id', { ascending: true });
       if (!admin && brandId) query = query.eq('brand_id', brandId);
@@ -462,15 +464,24 @@ export default function PartnershipsPage() {
     const mapped = new Map<string, PartnerAdRow>();
     for (const row of loaded.rows as unknown as Array<Record<string, unknown>>) {
       const adId = String(row.ad_id || '').trim();
-      const brand = row.brands as { name?: string } | null;
-      if (!adId || mapped.has(adId)) continue;
+      const brand = row.brands as { name?: string; slug?: string; archived_at?: string | null } | null;
+      if (!adId || mapped.has(adId) || !partnershipBrandIsListed(brand)) continue;
+      const handle = surfacePartnerCreator({
+        adName: (row.ad_name as string | null) || null,
+        creatorHandle: (row.creator_handle as string | null) || null,
+        creatorHandleSource: (row.creator_handle_source as string | null) || null,
+        creatorIgUserId: (row.creator_ig_user_id as string | null) || null,
+        brandName: brand?.name || null,
+        brandSlug: brand?.slug || null,
+      });
+      if (!handle) continue;
       mapped.set(adId, {
         brandId: String(row.brand_id || ''),
         brandName: brand?.name || '',
         adId,
         adName: (row.ad_name as string | null) || null,
         thumbnailUrl: (row.thumbnail_url as string | null) || null,
-        handle: (row.creator_handle as string | null) || null,
+        handle,
       });
     }
     setPartnerAds(Array.from(mapped.values()));

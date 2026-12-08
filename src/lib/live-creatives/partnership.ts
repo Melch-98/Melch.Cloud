@@ -113,6 +113,60 @@ export function partnershipColumns(
   };
 }
 
+/** Stored Trybe ads put `trybe=` in the name. No other Trybe spelling is in live_creatives. */
+export function isTrybeAdName(adName: string | null | undefined): boolean {
+  return /trybe\s*=/i.test(adName || '');
+}
+
+/** Partner naming is a handle, then `_whitelist` or `_WHITELISTING` (also `whitelist-2`). */
+export function adNameUsesPartnerConvention(adName: string | null | undefined): boolean {
+  return /_whitelist/i.test(adName || '');
+}
+
+function accountToken(value: string | null | undefined): string {
+  return normalizeCreatorHandle(value).replace(/[^a-z0-9]/g, '');
+}
+
+/** The creator is the brand itself: same IG user id as the sponsor, or the brand's own handle. */
+export function isBrandOwnPartner(input: {
+  handle?: string | null;
+  creatorIgUserId?: string | null;
+  brandName?: string | null;
+  brandSlug?: string | null;
+  brandIgUserId?: string | null;
+}): boolean {
+  const creatorIg = (input.creatorIgUserId || '').trim();
+  const brandIg = (input.brandIgUserId || '').trim();
+  if (creatorIg && brandIg && creatorIg === brandIg) return true;
+  const handle = accountToken(input.handle);
+  if (!handle) return false;
+  const own = [accountToken(input.brandName), accountToken(input.brandSlug)].filter(Boolean);
+  return own.includes(handle);
+}
+
+/**
+ * Handle the tracker should show for one flagged ad.
+ * Trybe ads and the brand's own account are dropped.
+ * An Instagram username is kept. An ad-name handle is kept only for the whitelist convention.
+ */
+export function surfacePartnerCreator(input: {
+  adName?: string | null;
+  creatorHandle?: string | null;
+  creatorHandleSource?: 'instagram' | 'ad_name' | string | null;
+  creatorIgUserId?: string | null;
+  brandName?: string | null;
+  brandSlug?: string | null;
+  brandIgUserId?: string | null;
+}): string | null {
+  if (isTrybeAdName(input.adName)) return null;
+  const handle = normalizeCreatorHandle(input.creatorHandle);
+  if (!handle) return null;
+  if (isBrandOwnPartner({ ...input, handle })) return null;
+  if (input.creatorHandleSource === 'instagram') return handle;
+  if (adNameUsesPartnerConvention(input.adName)) return handle;
+  return null;
+}
+
 /** One Graph read per creator id. A failure stores null so the ad-name handle is used. */
 export async function lookupInstagramUsernames(
   ids: readonly string[],
