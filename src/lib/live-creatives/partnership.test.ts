@@ -128,6 +128,56 @@ describe('partnership detection', () => {
     ]);
   });
 
+  it('attaches a non-whitelist ad name only when that creator already has a row', () => {
+    const amanda = {
+      adName: 'AmandaPandaPaige_HYALURONIC-TRIO_271026',
+      creatorHandle: 'amandapandapaige',
+      creatorHandleSource: 'ad_name' as const,
+      brandId: 'mintier',
+      brandName: 'Mintier',
+      brandSlug: 'mintier',
+    };
+    const rows = [
+      { brandId: 'mintier', creatorHandle: '@amandapandapaige', creatorName: 'Amanda' },
+    ];
+    expect(surfacePartnerCreator({ ...amanda, existingRows: rows })).toBe('amandapandapaige');
+    expect(surfacePartnerCreator({
+      adName: 'BFCM-NC-18',
+      creatorHandle: 'bfcm-nc-18',
+      creatorHandleSource: 'ad_name',
+      brandId: 'mintier',
+      brandName: 'Mintier',
+      brandSlug: 'mintier',
+      existingRows: rows,
+    })).toBeNull();
+    expect(surfacePartnerCreator({
+      adName: 'TheWellnessProcessPod_FollowUp_09-23-2026',
+      creatorHandle: 'thewellnessprocesspod',
+      creatorHandleSource: 'ad_name',
+      brandId: 'mintier',
+      brandName: 'Mintier',
+      brandSlug: 'mintier',
+      existingRows: rows,
+    })).toBeNull();
+    expect(surfacePartnerCreator({
+      ...amanda,
+      adName: 'AmandaPandaPaige_HYALURONIC-TRIO_trybe=abc',
+      existingRows: rows,
+    })).toBeNull();
+    expect(surfacePartnerCreator({
+      ...amanda,
+      brandId: 'other',
+      existingRows: rows,
+    })).toBeNull();
+
+    const grouped = groupPartnerAds({
+      submissions: [{ id: 'sub-amanda', brandId: 'mintier', creatorHandle: '@amandapandapaige', creatorName: 'Amanda' }],
+      ads: [{ brandId: 'mintier', adId: 'amanda-1', handle: 'amandapandapaige' }],
+    });
+    expect(grouped.attachments).toEqual([{ submissionId: 'sub-amanda', adIds: ['amanda-1'] }]);
+    expect(grouped.unmatched).toEqual([]);
+  });
+
   it('builds the submissions row the first date pick needs', () => {
     expect(partnerSubmissionInsert({
       userId: 'user-1',

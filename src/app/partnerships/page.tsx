@@ -447,7 +447,7 @@ export default function PartnershipsPage() {
   const createdSubmissions = useRef(new Map<string, Promise<string | null>>());
   const promotedRows = useRef(new Map<string, UsageRow>());
 
-  const loadPartnerAds = useCallback(async (admin: boolean, brandId: string | null) => {
+  const loadPartnerAds = useCallback(async (admin: boolean, brandId: string | null, submissions: readonly UsageRow[]) => {
     if (!admin && !brandId) return;
     const client = createClient();
     const loaded = await collectPagedRows<PartnerAdRow & { creator_handle: string | null }>((from, to) => {
@@ -468,16 +468,19 @@ export default function PartnershipsPage() {
       const adId = String(row.ad_id || '').trim();
       const brand = row.brands as { name?: string; slug?: string; archived_at?: string | null } | null;
       if (!adId || mapped.has(adId) || !partnerAdBrandIsListed(brand)) continue;
+      const rowBrandId = String(row.brand_id || '');
       const handle = surfacePartnerCreator({
         adName: (row.ad_name as string | null) || null,
         creatorHandle: (row.creator_handle as string | null) || null,
         creatorHandleSource: (row.creator_handle_source as string | null) || null,
+        brandId: rowBrandId,
         brandName: brand?.name || null,
         brandSlug: brand?.slug || null,
+        existingRows: submissions,
       });
       if (!handle) continue;
       mapped.set(adId, {
-        brandId: String(row.brand_id || ''),
+        brandId: rowBrandId,
         brandName: brand?.name || '',
         adId,
         adName: (row.ad_name as string | null) || null,
@@ -619,7 +622,7 @@ export default function PartnershipsPage() {
     setRows(mapped);
     setError(null);
     setLoading(false);
-    void loadPartnerAds(admin, profile.brand_id);
+    void loadPartnerAds(admin, profile.brand_id, mapped);
   }, [loadPartnerAds, router, supabase]);
 
   useEffect(() => {
