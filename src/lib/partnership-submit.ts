@@ -2,7 +2,7 @@ import { dedupeStoredFileNames } from '@/components/upload-v2/map-submission';
 import { weekFolderInsert } from '@/components/upload-v2/submit-flags';
 import { deriveBatchCreativeType } from '@/lib/batch-creative-type';
 import { detectFormat } from '@/lib/media-info';
-import { agreementLengthError, parseAgreementLength } from '@/lib/partnership-approval';
+import { agreementLengthError, normalizeCreatorHandle, parseAgreementLength } from '@/lib/partnership-approval';
 import { usageEndDateError } from '@/lib/usage-end-date';
 
 export const PARTNERSHIP_MAX_FILES = 20;
@@ -122,7 +122,7 @@ export function mapPartnershipSubmission(input: PartnershipDraft & {
       ? 'other'
       : deriveBatchCreativeType(input.files.map((file) => ({ type: file.type, name: file.name }))),
     creator_name: input.creatorName.trim(),
-    creator_social_handle: input.creatorHandle.trim() || null,
+    creator_social_handle: normalizeCreatorHandle(input.creatorHandle) || null,
     landing_page_url: '',
     copy_title: '',
     copy_headline: null,

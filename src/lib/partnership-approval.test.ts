@@ -9,6 +9,7 @@ import {
   matchCreatorPermission,
   metaCreatedTimeIso,
   missingMetaScopes,
+  normalizeCreatorHandle,
   observeApproval,
   pickInstagramAccount,
   scopeNames,
@@ -250,6 +251,19 @@ describe('partnership approval diagnostics', () => {
   });
 });
 
+describe('creator handle normalization', () => {
+  it('extracts an Instagram username and normalizes @, case, and trailing space', () => {
+    expect(normalizeCreatorHandle('https://www.instagram.com/amandapandapaige/?hl=en')).toBe('amandapandapaige');
+    expect(normalizeCreatorHandle('https://instagram.com/AmandaPandaPaige/')).toBe('amandapandapaige');
+    expect(normalizeCreatorHandle('@AmandaPandaPaige')).toBe('amandapandapaige');
+    expect(normalizeCreatorHandle('  @Jane  ')).toBe('jane');
+    expect(normalizeCreatorHandle('Jane ')).toBe('jane');
+    expect(normalizeCreatorHandle('')).toBe('');
+    expect(normalizeCreatorHandle(null)).toBe('');
+    expect(normalizeCreatorHandle('https://www.instagram.com/p/ABC123/')).toBe('');
+  });
+});
+
 describe('partnership approval matching', () => {
   it('matches a handle with or without @ and prefers APPROVED', () => {
     const matched = matchCreatorPermission('@Jane', [
@@ -258,6 +272,9 @@ describe('partnership approval matching', () => {
     ]);
     expect(matched?.permission_status).toBe('APPROVED');
     expect(matchCreatorPermission('', [{ creator_username: 'jane', permission_status: 'APPROVED' }])).toBeNull();
+    expect(matchCreatorPermission('https://www.instagram.com/jane/?hl=en', [
+      { creator_username: 'jane', permission_status: 'APPROVED' },
+    ])?.permission_status).toBe('APPROVED');
   });
 
   it('does not pick an Instagram account when Meta returns zero or several', () => {

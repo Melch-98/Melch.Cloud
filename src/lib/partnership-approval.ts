@@ -56,8 +56,39 @@ export function cantReadMessage(detail: string): string {
   return `${CANT_READ_META}. ${clean}`;
 }
 
+const INSTAGRAM_RESERVED = new Set([
+  'p', 'reel', 'reels', 'stories', 'explore', 'tv', 'accounts', 'direct', 'about',
+]);
+
+/**
+ * Username from an instagram.com profile URL.
+ * Null when the text is not an Instagram URL.
+ * Empty when the first path segment is a reserved page, not a creator.
+ */
+function instagramUsername(value: string): string | null {
+  const match = value.match(/^(?:https?:\/\/)?(?:www\.)?instagram\.com\/([^/?#\s]+)/i);
+  if (!match) return null;
+  let segment = match[1];
+  try {
+    segment = decodeURIComponent(segment);
+  } catch {
+    // Keep the raw path segment when it is not valid encoding.
+  }
+  segment = segment.replace(/^@+/, '').trim();
+  if (!segment || INSTAGRAM_RESERVED.has(segment.toLowerCase())) return '';
+  return segment;
+}
+
+/**
+ * Trim, lowercase, and strip a leading @.
+ * An instagram.com profile URL becomes the username.
+ */
 export function normalizeCreatorHandle(value: string | null | undefined): string {
-  return (value || '').trim().replace(/^@+/, '').toLowerCase();
+  const text = (value || '').trim();
+  if (!text) return '';
+  const fromUrl = instagramUsername(text);
+  const handle = fromUrl === null ? text : fromUrl;
+  return handle.replace(/^@+/, '').trim().toLowerCase();
 }
 
 /** Empty is allowed. A filled value is a whole number of days from 1 to 3650. */

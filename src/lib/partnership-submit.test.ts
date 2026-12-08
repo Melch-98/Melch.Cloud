@@ -81,7 +81,7 @@ describe('partnership submit validation', () => {
       drive_sync_status: 'skipped',
       creative_type: 'other',
       creator_name: 'Jane',
-      creator_social_handle: '@jane',
+      creator_social_handle: 'jane',
       product_name: 'Serum',
       usage_start_date: '2026-12-01',
       usage_end_date: '2026-12-31',
@@ -90,6 +90,25 @@ describe('partnership submit validation', () => {
       platform: 'meta',
       copy_body: '',
     });
+  });
+
+  it('stores a normalized handle and pulls the username out of an Instagram URL', () => {
+    const mapped = mapPartnershipSubmission({
+      ...draft({ creatorHandle: '  @Jane  ' }),
+      userId: 'user-1',
+      batchName: 'MNT_261204_0003',
+      files: [file('clip.mp4')],
+    });
+    expect(mapped.submission.creator_social_handle).toBe('jane');
+    expect(mapped.submission.creator_name).toBe('Jane');
+
+    const fromUrl = mapPartnershipSubmission({
+      ...draft({ creatorHandle: 'https://www.instagram.com/amandapandapaige/?hl=en' }),
+      userId: 'user-1',
+      batchName: 'MNT_261204_0004',
+      files: [file('clip.mp4')],
+    });
+    expect(fromUrl.submission.creator_social_handle).toBe('amandapandapaige');
   });
 
   it('stores perpetual without an end date and keeps file names', () => {

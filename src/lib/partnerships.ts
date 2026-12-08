@@ -1,4 +1,4 @@
-import { shouldPollPartnershipApproval } from '@/lib/partnership-approval';
+import { normalizeCreatorHandle } from '@/lib/partnership-approval';
 import { shiftIsoDate } from '@/lib/usage-end-date';
 
 /**
@@ -239,22 +239,132 @@ interface TrackerRow {
   is_whitelist?: boolean | null;
   agreement_length_days?: number | null;
   brand_name: string;
+  meta_ad_ids?: readonly string[] | null;
 }
 
-/** Ad codes, and file partnerships still waiting on the first accepted day. */
+export function linkedMetaAdIds(row: { meta_ad_ids?: readonly string[] | null }): string[] {
+  return (row.meta_ad_ids || []).map((id) => id.trim()).filter(Boolean);
+}
+
+/**
+ * One identity for the collapsed card.
+ * A filled handle wins. An empty handle falls back to the creator name,
+ * and a name that is itself an @handle or Instagram URL is normalized too.
+ */
+export function partnershipCreatorLabel(
+  handle: string | null | undefined,
+  name: string | null | undefined,
+): string {
+  const fromHandle = normalizeCreatorHandle(handle);
+  if (fromHandle) return `@${fromHandle}`;
+  const rawName = (name || '').trim();
+  if (!rawName) return 'No creator name';
+  const nameIsHandle = rawName.startsWith('@') || /instagram\.com\//i.test(rawName);
+  const fromName = normalizeCreatorHandle(rawName);
+  if (nameIsHandle && fromName) return `@${fromName}`;
+  return rawName;
+}
+
+/** File name without its extension. Matching uses this stem, never the handle alone. */
+export function fileStem(fileName: string): string {
+  const base = (fileName || '').trim().split(/[/\\]/).pop() || '';
+  const dot = base.lastIndexOf('.');
+  if (dot <= 0) return base;
+  return base.slice(0, dot);
+}
+
+const COPY_SUFFIX = /\s*-\s*\(\d+\)\s*$/;
+const DATE_SUFFIX = /[_\-\s]\d{1,2}-\d{1,2}-\d{4}\s*$/;
+
+/** True when whatever follows the stem is only a trailing date and/or ` - (N)`. */
+function ignoredAdSuffix(rest: string): boolean {
+  let value = rest;
+  for (let i = 0; i < 4; i += 1) {
+    const next = value.replace(COPY_SUFFIX, '').replace(DATE_SUFFIX, '').trim();
+    if (next === value) break;
+    value = next;
+  }
+  return value === '';
+}
+
+/**
+ * Case-insensitive stem match.
+ * `stem_MM-DD-YYYY` and `stem_MM-DD-YYYY - (N)` match.
+ * A longer name, or the creator handle by itself, does not.
+ */
+export function adNameMatchesFileStem(adName: string, stem: string): boolean {
+  const key = stem.trim().toLowerCase();
+  const raw = (adName || '').trim().toLowerCase();
+  if (!key || !raw || !raw.startsWith(key)) return false;
+  return ignoredAdSuffix(raw.slice(key.length));
+}
+
+export interface PartnershipLiveAd {
+  brand_id: string;
+  ad_id: string;
+  ad_name: string | null;
+  last_active: string | null;
+}
+
+/** One row per ad id for a brand. A flexible ad has several asset rows. */
+export function uniqueLiveAds(brandId: string, ads: readonly PartnershipLiveAd[]): PartnershipLiveAd[] {
+  const byId = new Map<string, PartnershipLiveAd>();
+  for (const ad of ads) {
+    if (ad.brand_id !== brandId || !ad.ad_id) continue;
+    const existing = byId.get(ad.ad_id);
+    if (!existing || (!(existing.ad_name || '').trim() && (ad.ad_name || '').trim())) {
+      byId.set(ad.ad_id, ad);
+    }
+  }
+  return Array.from(byId.values()).sort((a, b) => (a.ad_name || a.ad_id).localeCompare(b.ad_name || b.ad_id));
+}
+
+/**
+ * Suggestions only. Nothing here writes meta_ad_ids.
+ * An ad matches when its name starts with one of this row's file stems.
+ */
+export function suggestPartnershipAds(
+  brandId: string,
+  fileNames: readonly string[],
+  ads: readonly PartnershipLiveAd[],
+): PartnershipLiveAd[] {
+  const stems = Array.from(new Set(fileNames.map((name) => fileStem(name).trim()).filter(Boolean)));
+  if (!brandId || stems.length === 0) return [];
+  return uniqueLiveAds(brandId, ads).filter((ad) =>
+    stems.some((stem) => adNameMatchesFileStem(ad.ad_name || '', stem)),
+  );
+}
+
+/** Linked ad names from live_creatives. An id with no row falls back to the id. */
+export function linkedPartnershipAdNames(
+  brandId: string,
+  adIds: readonly string[],
+  ads: readonly PartnershipLiveAd[],
+): string[] {
+  const unique = uniqueLiveAds(brandId, ads);
+  return adIds.map((id) => id.trim()).filter(Boolean).map((id) => {
+    const hit = unique.find((ad) => ad.ad_id === id && (ad.ad_name || '').trim());
+    return hit?.ad_name?.trim() || id;
+  });
+}
+
+/**
+ * Pending Meta approval: no accepted day, not APPROVED, no linked Meta ad,
+ * and the stop date has not passed. Ad-code rows are not a special case.
+ */
 export function isAwaitingPartnershipApproval(row: {
   partnership_delivery?: string | null;
   permission_accepted_on?: string | null;
   permission_status?: string | null;
-  is_whitelist?: boolean | null;
   usage_end_date?: string | null;
   usage_perpetual?: boolean | null;
-  agreement_length_days?: number | null;
-}): boolean {
-  if (row.partnership_delivery === 'ad_code') return true;
+  meta_ad_ids?: readonly string[] | null;
+}, today: string): boolean {
   if ((row.permission_accepted_on || '').slice(0, 10)) return false;
   if ((row.permission_status || '').trim().toUpperCase() === 'APPROVED') return false;
-  return shouldPollPartnershipApproval(row);
+  if (linkedMetaAdIds(row).length > 0) return false;
+  if (expiryGroup(today, row) === 'expired') return false;
+  return true;
 }
 
 /**
@@ -268,19 +378,17 @@ export function rowsForPartnershipTab<T extends TrackerRow>(
   unreadIds: ReadonlySet<string>,
 ): T[] {
   if (tab === 'needs-action') return needsActionPartnerships(rows, today, unreadIds);
-  if (tab === 'approval') return rows.filter((row) => isAwaitingPartnershipApproval(row));
+  if (tab === 'approval') return rows.filter((row) => isAwaitingPartnershipApproval(row, today));
   if (tab === 'ending') {
     return rows.filter((row) => {
-      if (row.partnership_delivery === 'ad_code') return false;
       const group = expiryGroup(today, row);
       return group === 'today' || group === '1d' || group === '7d';
     });
   }
   if (tab === 'ended') {
-    return rows.filter((row) => row.partnership_delivery !== 'ad_code' && expiryGroup(today, row) === 'expired');
+    return rows.filter((row) => expiryGroup(today, row) === 'expired');
   }
   return rows.filter((row) => {
-    if (row.partnership_delivery === 'ad_code') return false;
     const group = expiryGroup(today, row);
     return group !== 'expired' && group !== 'today' && group !== '1d' && group !== '7d';
   });

@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  adNameMatchesFileStem,
   batchKindBadges,
   expiryGroup,
+  fileStem,
   hidesPartnershipDownload,
   includedInExpiry,
+  linkedPartnershipAdNames,
+  partnershipCreatorLabel,
   runningStatus,
   splitCreativeQueue,
   groupPartnershipsByBrand,
@@ -12,6 +16,7 @@ import {
   needsActionPartnerships,
   partnershipTrackerTab,
   rowsForPartnershipTab,
+  suggestPartnershipAds,
   usageEndLabel,
 } from '@/lib/partnerships';
 
@@ -103,22 +108,58 @@ describe('partnership end dates', () => {
   it('splits the tracker into the tabbed views', () => {
     const today = '2026-12-04';
     const rows = [
-      { id: 'later', brand_name: 'A', partnership_delivery: 'files', usage_end_date: '2026-12-20', usage_perpetual: false, permission_accepted_on: '2026-12-01', permission_status: 'APPROVED', agreement_length_days: 14 },
+      { id: 'later', brand_name: 'A', partnership_delivery: 'files', usage_end_date: '2026-12-20', usage_perpetual: false, permission_accepted_on: '2026-12-01', permission_status: 'APPROVED', agreement_length_days: 14, meta_ad_ids: ['111'] },
       { id: 'soon', brand_name: 'A', partnership_delivery: 'files', usage_end_date: '2026-12-06', usage_perpetual: false, permission_accepted_on: '2026-12-01', permission_status: 'APPROVED' },
       { id: 'ended', brand_name: 'B', partnership_delivery: 'files', usage_end_date: '2026-12-01', usage_perpetual: false, permission_accepted_on: '2026-11-01', permission_status: 'APPROVED' },
-      { id: 'code', brand_name: 'B', partnership_delivery: 'ad_code', usage_end_date: '2026-12-31', usage_perpetual: false },
-      { id: 'pending', brand_name: 'A', partnership_delivery: 'files', usage_end_date: '2026-12-28', usage_perpetual: false, permission_accepted_on: null, permission_status: 'PENDING', agreement_length_days: null },
-      { id: 'forever', brand_name: 'A', partnership_delivery: 'files', usage_end_date: null, usage_perpetual: true },
+      { id: 'code', brand_name: 'B', partnership_delivery: 'ad_code', usage_end_date: '2026-12-31', usage_perpetual: false, permission_accepted_on: null, permission_status: null, meta_ad_ids: [] as string[] },
+      { id: 'pending', brand_name: 'A', partnership_delivery: 'files', usage_end_date: '2026-12-28', usage_perpetual: false, permission_accepted_on: null, permission_status: 'PENDING', agreement_length_days: null, meta_ad_ids: [] as string[] },
+      { id: 'forever', brand_name: 'A', partnership_delivery: 'files', usage_end_date: null, usage_perpetual: true, permission_accepted_on: '2026-12-01', permission_status: 'APPROVED' },
+      { id: 'code-ended', brand_name: 'A', partnership_delivery: 'ad_code', usage_end_date: '2026-12-01', usage_perpetual: false, permission_accepted_on: null, permission_status: null, meta_ad_ids: [] as string[] },
+      { id: 'code-soon', brand_name: 'B', partnership_delivery: 'ad_code', usage_end_date: '2026-12-06', usage_perpetual: false, permission_accepted_on: '2026-12-01', permission_status: 'APPROVED', meta_ad_ids: [] as string[] },
+      { id: 'linked-pending', brand_name: 'A', partnership_delivery: 'files', usage_end_date: '2026-12-20', usage_perpetual: false, permission_accepted_on: null, permission_status: 'PENDING', meta_ad_ids: ['999'] },
     ];
     expect(partnershipTrackerTab('ending')).toBe('ending');
     expect(partnershipTrackerTab('nope')).toBe('active');
-    expect(rowsForPartnershipTab('needs-action', rows, today, new Set()).map((row) => row.id)).toEqual(['ended', 'soon']);
-    expect(rowsForPartnershipTab('ending', rows, today, new Set()).map((row) => row.id)).toEqual(['soon']);
-    expect(rowsForPartnershipTab('ended', rows, today, new Set()).map((row) => row.id)).toEqual(['ended']);
-    expect(rowsForPartnershipTab('active', rows, today, new Set()).map((row) => row.id)).toEqual(['later', 'pending', 'forever']);
+    expect(rowsForPartnershipTab('needs-action', rows, today, new Set()).map((row) => row.id)).toEqual(['code-ended', 'ended', 'soon', 'code-soon']);
+    expect(rowsForPartnershipTab('ending', rows, today, new Set()).map((row) => row.id)).toEqual(['soon', 'code-soon']);
+    expect(rowsForPartnershipTab('ended', rows, today, new Set()).map((row) => row.id)).toEqual(['ended', 'code-ended']);
+    expect(rowsForPartnershipTab('active', rows, today, new Set()).map((row) => row.id)).toEqual(['later', 'code', 'pending', 'forever', 'linked-pending']);
     expect(rowsForPartnershipTab('approval', rows, today, new Set()).map((row) => row.id)).toEqual(['code', 'pending']);
-    expect(isAwaitingPartnershipApproval(rows[3])).toBe(true);
-    expect(isAwaitingPartnershipApproval(rows[0])).toBe(false);
+    expect(isAwaitingPartnershipApproval(rows[3], today)).toBe(true);
+    expect(isAwaitingPartnershipApproval(rows[0], today)).toBe(false);
+    expect(isAwaitingPartnershipApproval(rows[6], today)).toBe(false);
+    expect(isAwaitingPartnershipApproval(rows[8], today)).toBe(false);
+  });
+
+  it('shows one @handle and falls back to the creator name', () => {
+    expect(partnershipCreatorLabel('@AmandaPandaPaige ', 'https://www.instagram.com/amandapandapaige/?hl=en')).toBe('@amandapandapaige');
+    expect(partnershipCreatorLabel('', 'https://www.instagram.com/amandapandapaige/?hl=en')).toBe('@amandapandapaige');
+    expect(partnershipCreatorLabel('  ', 'Jane Doe')).toBe('Jane Doe');
+    expect(partnershipCreatorLabel(null, '  ')).toBe('No creator name');
+  });
+
+  it('suggests a live ad from the file stem and ignores a handle-only name', () => {
+    expect(fileStem('amandapandapaige_whitelist_serum.mov')).toBe('amandapandapaige_whitelist_serum');
+    expect(fileStem('clip.MP4')).toBe('clip');
+    expect(adNameMatchesFileStem('Clip_12-08-2026', 'clip')).toBe(true);
+    expect(adNameMatchesFileStem('clip_12-8-2026 - (1)', 'Clip')).toBe(true);
+    expect(adNameMatchesFileStem('clip_12-08-2026 - (1)', 'clip')).toBe(true);
+    expect(adNameMatchesFileStem('clipboard_12-08-2026', 'clip')).toBe(false);
+    expect(adNameMatchesFileStem('amandapandapaige_other_12-01-2026', 'amandapandapaige_whitelist_serum')).toBe(false);
+    expect(adNameMatchesFileStem('amandapandapaige', 'amandapandapaige_whitelist_serum')).toBe(false);
+
+    const ads = [
+      { brand_id: 'brand-1', ad_id: 'match', ad_name: 'amandapandapaige_whitelist_serum_12-08-2026 - (1)', last_active: '2026-12-08' },
+      { brand_id: 'brand-1', ad_id: 'match', ad_name: null, last_active: null },
+      { brand_id: 'brand-1', ad_id: 'other', ad_name: 'amandapandapaige_other_angle_12-02-2026', last_active: '2026-12-08' },
+      { brand_id: 'brand-2', ad_id: 'elsewhere', ad_name: 'amandapandapaige_whitelist_serum_12-08-2026', last_active: '2026-12-08' },
+    ];
+    expect(suggestPartnershipAds('brand-1', ['amandapandapaige_whitelist_serum.mov'], ads).map((ad) => ad.ad_id)).toEqual(['match']);
+    expect(suggestPartnershipAds('brand-1', [], ads)).toEqual([]);
+    expect(linkedPartnershipAdNames('brand-1', ['match', 'missing'], ads)).toEqual([
+      'amandapandapaige_whitelist_serum_12-08-2026 - (1)',
+      'missing',
+    ]);
   });
 
   it('hides download for a code-only batch and for a batch with no files', () => {
