@@ -13,6 +13,8 @@ import {
   canEditPartnershipUsageEnd,
   chicagoToday,
   collectPagedRows,
+  PARTNER_AD_BRAND_EMBED,
+  partnerAdBrandIsListed,
   partnershipBrandIsListed,
   groupPartnerAds,
   partnerSubmissionInsert,
@@ -451,7 +453,7 @@ export default function PartnershipsPage() {
     const loaded = await collectPagedRows<PartnerAdRow & { creator_handle: string | null }>((from, to) => {
       let query = client
         .from('live_creatives')
-        .select('brand_id, ad_id, ad_name, thumbnail_url, creator_handle, creator_handle_source, creator_ig_user_id, brands:brand_id (name, slug, archived_at)')
+        .select(`brand_id, ad_id, ad_name, thumbnail_url, creator_handle, creator_handle_source, ${PARTNER_AD_BRAND_EMBED}`)
         .eq('platform', 'meta')
         .eq('is_partnership_ad', true)
         .is('brands.archived_at', null)
@@ -465,12 +467,11 @@ export default function PartnershipsPage() {
     for (const row of loaded.rows as unknown as Array<Record<string, unknown>>) {
       const adId = String(row.ad_id || '').trim();
       const brand = row.brands as { name?: string; slug?: string; archived_at?: string | null } | null;
-      if (!adId || mapped.has(adId) || !partnershipBrandIsListed(brand)) continue;
+      if (!adId || mapped.has(adId) || !partnerAdBrandIsListed(brand)) continue;
       const handle = surfacePartnerCreator({
         adName: (row.ad_name as string | null) || null,
         creatorHandle: (row.creator_handle as string | null) || null,
         creatorHandleSource: (row.creator_handle_source as string | null) || null,
-        creatorIgUserId: (row.creator_ig_user_id as string | null) || null,
         brandName: brand?.name || null,
         brandSlug: brand?.slug || null,
       });

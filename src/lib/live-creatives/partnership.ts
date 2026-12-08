@@ -127,17 +127,12 @@ function accountToken(value: string | null | undefined): string {
   return normalizeCreatorHandle(value).replace(/[^a-z0-9]/g, '');
 }
 
-/** The creator is the brand itself: same IG user id as the sponsor, or the brand's own handle. */
+/** The creator handle is the brand's own account name or slug. */
 export function isBrandOwnPartner(input: {
   handle?: string | null;
-  creatorIgUserId?: string | null;
   brandName?: string | null;
   brandSlug?: string | null;
-  brandIgUserId?: string | null;
 }): boolean {
-  const creatorIg = (input.creatorIgUserId || '').trim();
-  const brandIg = (input.brandIgUserId || '').trim();
-  if (creatorIg && brandIg && creatorIg === brandIg) return true;
   const handle = accountToken(input.handle);
   if (!handle) return false;
   const own = [accountToken(input.brandName), accountToken(input.brandSlug)].filter(Boolean);
@@ -153,10 +148,8 @@ export function surfacePartnerCreator(input: {
   adName?: string | null;
   creatorHandle?: string | null;
   creatorHandleSource?: 'instagram' | 'ad_name' | string | null;
-  creatorIgUserId?: string | null;
   brandName?: string | null;
   brandSlug?: string | null;
-  brandIgUserId?: string | null;
 }): string | null {
   if (isTrybeAdName(input.adName)) return null;
   const handle = normalizeCreatorHandle(input.creatorHandle);

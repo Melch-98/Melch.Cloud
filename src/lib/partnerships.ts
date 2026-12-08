@@ -70,6 +70,16 @@ export function partnershipBrandIsListed(brand: { archived_at?: string | null } 
 }
 
 /**
+ * Partner-ad rows need a brand. A null embed is not listed.
+ * The query uses an inner embed so PostgREST drops archived brands instead of nulling `brands`.
+ */
+export const PARTNER_AD_BRAND_EMBED = 'brands:brand_id!inner(name, slug, archived_at)';
+
+export function partnerAdBrandIsListed(brand: { archived_at?: string | null } | null | undefined): boolean {
+  return !!brand && partnershipBrandIsListed(brand);
+}
+
+/**
  * One identity for the collapsed card.
  * A filled handle wins. An empty handle falls back to the creator name,
  * and a name that is itself an @handle or Instagram URL is normalized too.

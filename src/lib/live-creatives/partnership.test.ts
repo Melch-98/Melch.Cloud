@@ -77,15 +77,14 @@ describe('partnership detection', () => {
 
   it('drops Trybe, the brand account, and ad-name junk, and matches jessclarke_', () => {
     const mintier = { brandName: 'Mintier', brandSlug: 'mintier' };
-    const jaguar = { brandName: 'Organic Jaguar', brandSlug: 'organic-jaguar', brandIgUserId: 'brand-ig' };
-    const keep = (adName: string, handle: string, source: 'ad_name' | 'instagram', brand: typeof mintier | typeof jaguar, creatorIgUserId?: string) => (
-      surfacePartnerCreator({ adName, creatorHandle: handle, creatorHandleSource: source, creatorIgUserId, ...brand })
+    const jaguar = { brandName: 'Organic Jaguar', brandSlug: 'organic-jaguar' };
+    const keep = (adName: string, handle: string, source: 'ad_name' | 'instagram', brand: typeof mintier | typeof jaguar) => (
+      surfacePartnerCreator({ adName, creatorHandle: handle, creatorHandleSource: source, ...brand })
     );
 
     expect(keep('some_creator_trybe=abc123', 'some_creator', 'instagram', mintier)).toBeNull();
     expect(keep('SOME_CREATOR_TRYBE=abc', 'some_creator', 'ad_name', mintier)).toBeNull();
-    expect(keep('OJ_261120_0001-01_Deodorant', 'organicjaguar', 'instagram', jaguar, 'brand-ig')).toBeNull();
-    expect(keep('OJ_261120_0001-01_Deodorant', 'someoneelse', 'instagram', jaguar, 'brand-ig')).toBeNull();
+    expect(keep('OJ_261120_0001-01_Deodorant', 'organicjaguar', 'instagram', jaguar)).toBeNull();
     expect(keep('OrganicJaguar_Shampoo_UGC', 'organicjaguar', 'ad_name', jaguar)).toBeNull();
     expect(keep('OJ|Short 9 - CTA 2|121125', 'oj|short 9 - cta 2|121125', 'ad_name', jaguar)).toBeNull();
     expect(keep('max Edits_OJ_4_FITS_20260814', 'max edits', 'ad_name', jaguar)).toBeNull();
@@ -95,7 +94,7 @@ describe('partnership detection', () => {
     expect(keep('jessclarke_whitelist-2_11-12-2026', 'jessclarke', 'ad_name', mintier)).toBe('jessclarke');
     expect(keep('NITSAN_RAITER_VID_SO_ABOUT_LAST_NIGHT_MEET_PIN_POINT_WHITELISTING_11-04-2026', 'nitsan_raiter', 'ad_name', mintier)).toBe('nitsan_raiter');
     expect(keep('alyssalynch_whitelist_collagen-peptide-face-lift-set_12-02-2026', 'alyssalynch', 'ad_name', mintier)).toBe('alyssalynch');
-    expect(keep('a real creator post', 'wellthybelly', 'instagram', mintier, 'creator-ig')).toBe('wellthybelly');
+    expect(keep('a real creator post', 'wellthybelly', 'instagram', mintier)).toBe('wellthybelly');
 
     const grouped = groupPartnerAds({
       submissions: [

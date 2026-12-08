@@ -15,6 +15,8 @@ import {
   partnershipFileKind,
   partnershipFileTiles,
   splitCreativeQueue,
+  PARTNER_AD_BRAND_EMBED,
+  partnerAdBrandIsListed,
   partnershipBrandIsListed,
   removeMetaAdId,
   toPgTextArray,
@@ -139,6 +141,14 @@ describe('partnership links', () => {
     expect(rows.filter((row) => partnershipBrandIsListed(row.brands)).map((row) => row.id)).toEqual(['live', 'missing']);
     expect(partnershipBrandIsListed({ archived_at: null })).toBe(true);
     expect(partnershipBrandIsListed({ archived_at: '2026-06-01T00:00:00Z' })).toBe(false);
+  });
+
+  it('leaves a partner ad out when the brand embed is missing or archived', () => {
+    expect(PARTNER_AD_BRAND_EMBED).toBe('brands:brand_id!inner(name, slug, archived_at)');
+    expect(partnerAdBrandIsListed(null)).toBe(false);
+    expect(partnerAdBrandIsListed(undefined)).toBe(false);
+    expect(partnerAdBrandIsListed({ archived_at: '2026-06-01T00:00:00Z' })).toBe(false);
+    expect(partnerAdBrandIsListed({ archived_at: null })).toBe(true);
   });
 
   it('retries a link when the stored ids changed, so the other click is kept', async () => {
