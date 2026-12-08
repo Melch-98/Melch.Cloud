@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { ChevronLeft, Loader, Upload } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import { createClient } from '@/lib/supabase';
+import LaunchedAdLinks from '@/components/partnerships/LaunchedAdLinks';
 import { partnershipSubmitError, submitPartnership, type PartnershipSubmitClient } from '@/lib/partnership-submit';
 import { localToday } from '@/lib/usage-end-date';
 
@@ -39,10 +40,22 @@ export default function NewPartnershipPage() {
   const [files, setFiles] = useState<File[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     const init = async () => {
+      if (
+        process.env.NODE_ENV !== 'production'
+        && typeof window !== 'undefined'
+        && new URLSearchParams(window.location.search).get('preview') === '1'
+      ) {
+        setIsAdmin(true);
+        setBrands([{ id: 'brand-mintier', name: 'Mintier' }]);
+        setBrandId('brand-mintier');
+        setLoading(false);
+        return;
+      }
       const supabase = createClient();
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) {
@@ -61,6 +74,7 @@ export default function NewPartnershipPage() {
         }
         return;
       }
+      if (!cancelled) setIsAdmin(profile.role === 'admin');
       if (profile.role === 'strategist') {
         const { data: perms } = await supabase
           .from('user_permissions')
@@ -167,12 +181,12 @@ export default function NewPartnershipPage() {
 
   return (
     <Navbar>
-      <div className="mx-auto max-w-2xl px-6 py-8">
+      <div className="mx-auto max-w-3xl px-6 py-8">
         <Link href="/partnerships" className="inline-flex items-center gap-1.5 text-sm font-semibold" style={{ color: '#C8B89A' }}>
           <ChevronLeft className="h-4 w-4" />
-          Partnerships
+          Usage rights tracker
         </Link>
-        <h1 className="mt-2 text-2xl font-bold text-[#F5F5F8]">New partnership</h1>
+        <h1 className="mt-2 text-2xl font-bold text-[#F5F5F8]">Partner ad uploader</h1>
         <p className="mt-1 text-sm text-[#ABABAB]">
           Send files or an ad code. The code stays in Melch.Cloud and is not sent to Meta.
         </p>
@@ -378,6 +392,7 @@ export default function NewPartnershipPage() {
             {submitting ? 'Saving…' : 'Submit partnership'}
           </button>
         </form>
+        <LaunchedAdLinks isAdmin={isAdmin} />
       </div>
     </Navbar>
   );

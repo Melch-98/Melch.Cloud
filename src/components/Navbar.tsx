@@ -15,10 +15,8 @@ import {
   Users,
   UserCircle,
   BarChart3,
-  FileText,
   Lightbulb,
   Rocket,
-  FlaskConical,
   Sparkles,
   Type,
   Activity,
@@ -29,7 +27,9 @@ import {
   Trophy,
   Orbit,
   Handshake,
+  CalendarClock,
 } from 'lucide-react';
+import { PARTNERSHIP_NAV_CHILDREN, PARTNERSHIP_NAV_ROLES } from '@/lib/partnerships';
 import { createClient } from '@/lib/supabase';
 
 interface NavChild {
@@ -158,7 +158,21 @@ export default function Navbar({ children }: { children?: React.ReactNode }) {
       label: 'Partnerships',
       href: '/partnerships',
       icon: Handshake,
-      roles: ['admin', 'founder', 'strategist'],
+      roles: [...PARTNERSHIP_NAV_ROLES],
+      children: [
+        {
+          label: PARTNERSHIP_NAV_CHILDREN[0].label,
+          href: PARTNERSHIP_NAV_CHILDREN[0].href,
+          icon: Upload,
+          roles: [...PARTNERSHIP_NAV_ROLES],
+        },
+        {
+          label: PARTNERSHIP_NAV_CHILDREN[1].label,
+          href: PARTNERSHIP_NAV_CHILDREN[1].href,
+          icon: CalendarClock,
+          roles: [...PARTNERSHIP_NAV_ROLES],
+        },
+      ],
     },
     {
       label: 'Creative Queue',
@@ -197,19 +211,6 @@ export default function Navbar({ children }: { children?: React.ReactNode }) {
       href: '/ad-changelog',
       icon: Activity,
       roles: ['admin', 'founder'],
-    },
-    {
-      label: 'Copy Templates',
-      href: '/copy-templates',
-      icon: FileText,
-      roles: ['admin', 'strategist'],
-    },
-    {
-      label: 'Ad Lab',
-      href: '/ad-lab',
-      icon: FlaskConical,
-      roles: ['admin'],
-      badge: 'Beta',
     },
     {
       label: 'Statistics',

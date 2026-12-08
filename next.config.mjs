@@ -23,6 +23,8 @@ const nextConfig = {
       { source: '/analytics/geo-performance', destination: '/dashboard', permanent: true },
       { source: '/analytics/landing-pages', destination: '/dashboard', permanent: true },
       { source: '/app', destination: '/dashboard', permanent: true },
+      { source: '/ad-lab', destination: '/dashboard', permanent: true },
+      { source: '/copy-templates', destination: '/dashboard', permanent: true },
       { source: '/app/:path*', destination: '/dashboard', permanent: true },
       { source: '/api/bfcm-pacing', destination: '/dashboard', permanent: true },
       { source: '/api/bfcm-goals', destination: '/dashboard', permanent: true },

@@ -1,4 +1,4 @@
-import { normalizeCreatorHandle } from '@/lib/partnership-approval';
+import { approvalStatusLabel, normalizeCreatorHandle } from '@/lib/partnership-approval';
 import { shiftIsoDate } from '@/lib/usage-end-date';
 
 /**
@@ -347,20 +347,132 @@ export function uniqueLiveAds(brandId: string, ads: readonly PartnershipLiveAd[]
   return Array.from(byId.values()).sort((a, b) => (a.ad_name || a.ad_id).localeCompare(b.ad_name || b.ad_id));
 }
 
+export const PARTNERSHIP_NAV_ROLES = ['admin', 'founder', 'strategist'] as const;
+
+/** Same roles as the Partnerships item. The parent dropdown lists these two. */
+export const PARTNERSHIP_NAV_CHILDREN = [
+  { label: 'Partner Ad Uploader', href: '/partnerships/new' },
+  { label: 'Creator Usage Rights Tracker', href: '/partnerships' },
+] as const;
+
 /**
  * Suggestions only. Nothing here writes meta_ad_ids.
  * An ad matches when its name starts with one of this row's file stems.
+ * Ids already stored on the submission are left out, so one link does not hide the rest.
  */
 export function suggestPartnershipAds(
   brandId: string,
   fileNames: readonly string[],
   ads: readonly PartnershipLiveAd[],
+  linkedIds: readonly string[] = [],
 ): PartnershipLiveAd[] {
   const stems = Array.from(new Set(fileNames.map((name) => fileStem(name).trim()).filter(Boolean)));
   if (!brandId || stems.length === 0) return [];
+  const linked = new Set(linkedIds.map((id) => id.trim()).filter(Boolean));
   return uniqueLiveAds(brandId, ads).filter((ad) =>
-    stems.some((stem) => adNameMatchesFileStem(ad.ad_name || '', stem)),
+    !linked.has(ad.ad_id) && stems.some((stem) => adNameMatchesFileStem(ad.ad_name || '', stem)),
   );
+}
+
+/** Append ids. Ids already stored stay, and a repeat is kept once. */
+export function appendMetaAdIds(existing: readonly string[], add: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const next: string[] = [];
+  for (const id of [...existing, ...add]) {
+    const trimmed = id.trim();
+    if (!trimmed || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    next.push(trimmed);
+  }
+  return next;
+}
+
+/** Remove one id. The others stay. */
+export function removeMetaAdId(existing: readonly string[], removeId: string): string[] {
+  const target = removeId.trim();
+  return existing.map((id) => id.trim()).filter((id) => id && id !== target);
+}
+
+function isoDayCount(day: string): number | null {
+  const text = day.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return null;
+  const [year, month, date] = text.split('-').map(Number);
+  return Date.UTC(year, month - 1, date) / 86_400_000;
+}
+
+/** Whole days from today to the stop date. Negative means the stop date has passed. */
+export function daysUntilStop(
+  today: string,
+  row: { usage_end_date?: string | null; usage_perpetual?: boolean | null },
+): number | null {
+  if (row.usage_perpetual) return null;
+  const end = isoDayCount(row.usage_end_date || '');
+  const start = isoDayCount(today);
+  if (end === null || start === null) return null;
+  return end - start;
+}
+
+export function daysLeftLabel(
+  today: string,
+  row: { usage_end_date?: string | null; usage_perpetual?: boolean | null },
+): string {
+  if (row.usage_perpetual) return 'Perpetual';
+  const days = daysUntilStop(today, row);
+  if (days === null) return 'No end date';
+  if (days === 0) return 'Due today';
+  if (days === 1) return '1 day left';
+  if (days > 1) return `${days} days left`;
+  if (days === -1) return '1 day over';
+  return `${-days} days over`;
+}
+
+export interface TrackerCardContent {
+  handle: string;
+  adName: string;
+  usage: string;
+  daysLeft: string;
+  permission: string;
+}
+
+/** What the usage-rights card prints. Linking controls are not part of this. */
+export function trackerCardContent(input: {
+  creatorHandle: string | null;
+  creatorName: string | null;
+  fileNames: readonly string[];
+  brandId: string;
+  metaAdIds: readonly string[];
+  liveAds: readonly PartnershipLiveAd[];
+  usageStartDate: string | null;
+  usageEndDate: string | null;
+  usagePerpetual: boolean;
+  permissionStatus: string | null;
+  permissionAcceptedOn: string | null;
+  today: string;
+}): TrackerCardContent {
+  const linked = linkedMetaAdIds({ meta_ad_ids: input.metaAdIds });
+  const linkedNames = linkedPartnershipAdNames(input.brandId, linked, input.liveAds);
+  const stems = Array.from(new Set(input.fileNames.map((name) => fileStem(name).trim()).filter(Boolean)));
+  const adName = linked.length > 0
+    ? (linkedNames.join(' · ') || linked.join(' · '))
+    : (stems.join(' · ') || 'No file');
+  const start = (input.usageStartDate || '').slice(0, 10);
+  const end = (input.usageEndDate || '').slice(0, 10);
+  let usage = 'No end date';
+  if (input.usagePerpetual) usage = 'Perpetual';
+  else if (start && end) usage = `${start} – ${end}`;
+  else if (end) usage = end;
+  else if (start) usage = start;
+  const permission = approvalStatusLabel(input.permissionStatus, input.permissionAcceptedOn) || 'No permission status';
+  return {
+    handle: partnershipCreatorLabel(input.creatorHandle, input.creatorName),
+    adName,
+    usage,
+    daysLeft: daysLeftLabel(input.today, {
+      usage_end_date: input.usageEndDate,
+      usage_perpetual: input.usagePerpetual,
+    }),
+    permission,
+  };
 }
 
 /** Linked ad names from live_creatives. An id with no row falls back to the id. */
