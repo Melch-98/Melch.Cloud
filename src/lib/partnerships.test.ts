@@ -22,6 +22,7 @@ import {
   rightsEndSave,
   usageEndSaveDecision,
   sortUsageRights,
+  splitUsageRights,
   suggestPartnershipAds,
   usageRightsDaysLeft,
   usageRightsEndText,
@@ -281,6 +282,33 @@ describe('usage rights table', () => {
     expect(usageEndSaveDecision({ ok: false, saved: true })).toBe('revert');
     expect(usageEndSaveDecision({ ok: true, saved: true })).toBe('keep');
     expect(usageEndSaveDecision({ ok: true, saved: true, notion: 'failed' })).toBe('notion-failed');
+  });
+
+  it('puts only past end dates in Expired and moves a row when the date changes', () => {
+    const today = '2026-12-08';
+    const rows = [
+      { id: 'over-old', creatorHandle: '@a', usage_end_date: '2026-11-01', usage_perpetual: false },
+      { id: 'over-new', creatorHandle: '@b', usage_end_date: '2026-12-07', usage_perpetual: false },
+      { id: 'today', creatorHandle: '@c', usage_end_date: '2026-12-08', usage_perpetual: false },
+      { id: 'soon', creatorHandle: '@d', usage_end_date: '2026-12-20', usage_perpetual: false },
+      { id: 'later', creatorHandle: '@g', usage_end_date: '2027-02-01', usage_perpetual: false },
+      { id: 'forever', creatorHandle: '@e', usage_end_date: '2026-01-01', usage_perpetual: true },
+      { id: 'open', creatorHandle: '@f', usage_end_date: null, usage_perpetual: false },
+    ];
+    const split = splitUsageRights(rows, today);
+    expect(split.current.map((row) => row.id)).toEqual(['today', 'soon', 'later', 'forever', 'open']);
+    expect(split.expired.map((row) => row.id)).toEqual(['over-old', 'over-new']);
+
+    const extended = rows.map((row) => (
+      row.id === 'over-old' ? { ...row, usage_end_date: '2027-01-08' } : row
+    ));
+    const afterExtend = splitUsageRights(extended, today);
+    expect(afterExtend.expired.map((row) => row.id)).toEqual(['over-new']);
+    expect(afterExtend.current.map((row) => row.id)).toEqual(['today', 'soon', 'over-old', 'later', 'forever', 'open']);
+
+    const nextDay = splitUsageRights(rows, '2026-12-09');
+    expect(nextDay.current.map((row) => row.id)).toEqual(['soon', 'later', 'forever', 'open']);
+    expect(nextDay.expired.map((row) => row.id)).toEqual(['over-old', 'over-new', 'today']);
   });
 });
 
