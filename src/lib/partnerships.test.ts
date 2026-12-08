@@ -4,6 +4,7 @@ import {
   appendMetaAdIds,
   batchKindBadges,
   collectPagedRows,
+  commitMetaAdIds,
   expiryGroup,
   fileStem,
   hidesPartnershipDownload,
@@ -18,6 +19,7 @@ import {
   isAwaitingPartnershipApproval,
   needsActionLabel,
   needsActionPartnerships,
+  partnershipBrandIsListed,
   partnershipTrackerTab,
   removeMetaAdId,
   rowsForPartnershipTab,
@@ -244,6 +246,42 @@ describe('partnership end dates', () => {
     expect(again).toEqual(linked);
     expect(removeMetaAdId(linked, 'ad-0')).toHaveLength(5);
     expect(removeMetaAdId(linked, 'ad-0')).not.toContain('ad-0');
+  });
+
+  it('leaves archived brands out of the launched link list, the same way the tracker does', () => {
+    const rows = [
+      { id: 'live', brands: { name: 'Mintier', archived_at: null } },
+      { id: 'old', brands: { name: 'Seven Weeks Coffee Co', archived_at: '2026-01-01' } },
+      { id: 'missing', brands: null },
+    ];
+    expect(rows.filter((row) => partnershipBrandIsListed(row.brands)).map((row) => row.id)).toEqual(['live', 'missing']);
+    expect(partnershipBrandIsListed({ archived_at: null })).toBe(true);
+    expect(partnershipBrandIsListed({ archived_at: '2026-06-01T00:00:00Z' })).toBe(false);
+  });
+
+  it('retries a link when the stored ids changed, so the other click is kept', async () => {
+    let stored: string[] | null = [];
+    let reads = 0;
+    const result = await commitMetaAdIds({
+      read: async () => {
+        reads += 1;
+        return { ids: stored, error: null };
+      },
+      writeIfUnchanged: async (seen, next) => {
+        const same = seen === null ? stored === null : stored !== null && seen.join(',') === stored.join(',');
+        if (!same) return { wrote: false, error: null };
+        if (reads === 1) {
+          stored = ['ad-a'];
+          return { wrote: false, error: null };
+        }
+        stored = next;
+        return { wrote: true, error: null };
+      },
+      change: (current) => appendMetaAdIds(current, ['ad-b']),
+    });
+    expect(result.error).toBeNull();
+    expect(result.ids).toEqual(['ad-a', 'ad-b']);
+    expect(stored).toEqual(['ad-a', 'ad-b']);
   });
 
   it('pages past 1000 live rows and suggests a match from row 1200', async () => {

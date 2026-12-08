@@ -1,10 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { buttonClass } from '@/components/ui/styles';
 import {
   appendMetaAdIds,
   collectPagedRows,
+  commitMetaAdIds,
+  partnershipBrandIsListed,
   partnershipCreatorLabel,
   removeMetaAdId,
   suggestPartnershipAds,
@@ -52,6 +54,7 @@ export default function LaunchedAdLinks({ isAdmin }: { isAdmin: boolean }) {
   const [ads, setAds] = useState<PartnershipLiveAd[]>([]);
   const [preview, setPreview] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const saveQueue = useRef(new Map<string, Promise<void>>());
 
   const load = useCallback(async () => {
     if (
@@ -68,7 +71,7 @@ export default function LaunchedAdLinks({ isAdmin }: { isAdmin: boolean }) {
     const supabase = createClient();
     const { data, error } = await supabase
       .from('submissions')
-      .select('id, batch_name, brand_id, creator_name, creator_social_handle, meta_ad_ids, brands:brand_id(name), submission_files(file_name)')
+      .select('id, batch_name, brand_id, creator_name, creator_social_handle, meta_ad_ids, brands:brand_id(name, archived_at), submission_files(file_name)')
       .eq('is_whitelist', true)
       .eq('batch_status', 'launched')
       .order('created_at', { ascending: false });
@@ -76,7 +79,9 @@ export default function LaunchedAdLinks({ isAdmin }: { isAdmin: boolean }) {
       setMessage(error.message);
       return;
     }
-    const mapped: LaunchedRow[] = ((data || []) as unknown as Array<Record<string, unknown>>).map((row) => {
+    const mapped: LaunchedRow[] = ((data || []) as unknown as Array<Record<string, unknown>>)
+      .filter((row) => partnershipBrandIsListed(row.brands as { archived_at?: string | null } | null))
+      .map((row) => {
       const brand = row.brands as { name?: string } | null;
       const files = (row.submission_files as Array<{ file_name?: string }> | null) || [];
       return {
@@ -117,12 +122,45 @@ export default function LaunchedAdLinks({ isAdmin }: { isAdmin: boolean }) {
     void load();
   }, [load]);
 
-  const save = async (id: string, ids: string[]) => {
-    setRows((prev) => prev.map((row) => (row.id === id ? { ...row, metaAdIds: ids } : row)));
-    if (preview) return;
-    const supabase = createClient();
-    const { error } = await supabase.from('submissions').update({ meta_ad_ids: ids }).eq('id', id);
-    if (error) setMessage(error.message);
+  const changeIds = (id: string, change: (current: string[]) => string[]) => {
+    const previous = saveQueue.current.get(id) ?? Promise.resolve();
+    const job = previous.catch(() => undefined).then(async () => {
+      if (preview) {
+        setRows((prev) => prev.map((row) => (
+          row.id === id ? { ...row, metaAdIds: change(row.metaAdIds) } : row
+        )));
+        return;
+      }
+      const supabase = createClient();
+      const result = await commitMetaAdIds({
+        read: async () => {
+          const { data, error } = await supabase
+            .from('submissions')
+            .select('meta_ad_ids')
+            .eq('id', id)
+            .maybeSingle();
+          if (error) return { ids: null, error: error.message };
+          if (!data) return { ids: null, error: 'Partnership not found' };
+          const stored = data.meta_ad_ids;
+          return { ids: Array.isArray(stored) ? stored as string[] : null, error: null };
+        },
+        writeIfUnchanged: async (seen, next) => {
+          let query = supabase.from('submissions').update({ meta_ad_ids: next }).eq('id', id);
+          query = seen === null ? query.is('meta_ad_ids', null) : query.eq('meta_ad_ids', seen);
+          const { data, error } = await query.select('id');
+          if (error) return { wrote: false, error: error.message };
+          return { wrote: (data || []).length > 0, error: null };
+        },
+        change,
+      });
+      if (result.error) {
+        setMessage(result.error);
+        return;
+      }
+      setRows((prev) => prev.map((row) => (row.id === id ? { ...row, metaAdIds: result.ids } : row)));
+    });
+    saveQueue.current.set(id, job);
+    return job;
   };
 
   if (!isAdmin && !preview) return null;
@@ -153,7 +191,7 @@ export default function LaunchedAdLinks({ isAdmin }: { isAdmin: boolean }) {
                       <button
                         type="button"
                         className={buttonClass}
-                        onClick={() => void save(row.id, appendMetaAdIds(row.metaAdIds, [ad.ad_id]))}
+                        onClick={() => void changeIds(row.id, (current) => appendMetaAdIds(current, [ad.ad_id]))}
                       >
                         Link
                       </button>
@@ -171,7 +209,7 @@ export default function LaunchedAdLinks({ isAdmin }: { isAdmin: boolean }) {
                           <button
                             type="button"
                             className={buttonClass}
-                            onClick={() => void save(row.id, removeMetaAdId(row.metaAdIds, id))}
+                            onClick={() => void changeIds(row.id, (current) => removeMetaAdId(current, id))}
                           >
                             Unlink
                           </button>
@@ -184,7 +222,7 @@ export default function LaunchedAdLinks({ isAdmin }: { isAdmin: boolean }) {
                   <button
                     type="button"
                     className={`${buttonClass} mt-3`}
-                    onClick={() => void save(row.id, appendMetaAdIds(row.metaAdIds, suggestions.map((ad) => ad.ad_id)))}
+                    onClick={() => void changeIds(row.id, (current) => appendMetaAdIds(current, suggestions.map((ad) => ad.ad_id)))}
                   >
                     Link all suggested
                   </button>

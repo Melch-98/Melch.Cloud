@@ -40,6 +40,7 @@ import {
   expiryGroup,
   groupPartnershipsByBrand,
   hidesPartnershipDownload,
+  partnershipBrandIsListed,
   partnershipTrackerTab,
   rowsForPartnershipTab,
   runningStatus,
@@ -811,10 +812,7 @@ export default function PartnershipsPage() {
       return;
     }
     const mapped: PartnershipBatch[] = ((data || []) as unknown as Array<Record<string, unknown>>)
-      .filter((row) => {
-        const brand = row.brands as { archived_at?: string | null } | null;
-        return !brand?.archived_at;
-      })
+      .filter((row) => partnershipBrandIsListed(row.brands as { archived_at?: string | null } | null))
       .map((row) => {
         const brand = row.brands as { name?: string } | null;
         return {
