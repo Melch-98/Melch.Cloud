@@ -387,6 +387,7 @@ function PartnershipCard({
   const adIdKey = (batch.meta_ad_ids || []).join(', ');
   const [adIds, setAdIds] = useState(adIdKey);
   const [adsMessage, setAdsMessage] = useState('');
+  const [pickerOpen, setPickerOpen] = useState(false);
   useEffect(() => {
     setAdIds(adIdKey);
   }, [adIdKey]);
@@ -509,7 +510,7 @@ function PartnershipCard({
   const suggestions = linkedIds.length === 0
     ? suggestPartnershipAds(batch.brand_id, batch.files.map((file) => file.file_name), liveAds)
     : [];
-  const showPicker = isAdmin && linkedIds.length === 0 && suggestions.length === 0;
+  const canPick = isAdmin && linkedIds.length === 0 && suggestions.length === 0;
   const linkAd = (adId: string) => {
     const next = Array.from(new Set([...linkedIds, adId]));
     onSaveAds(batch.id, next);
@@ -540,20 +541,7 @@ function PartnershipCard({
           <div className="mt-1 flex flex-col items-start gap-2">
             {linkedIds.length > 0 ? (
               linkedNames.map((name, index) => (
-                <div key={linkedIds[index]} className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm text-gray-300">{name}</span>
-                  {isAdmin ? (
-                    <button
-                      type="button"
-                      className={actionClass}
-                      style={{ color: '#C8B89A', backgroundColor: 'rgba(200,184,154,0.12)' }}
-                      onClick={() => unlinkAd(linkedIds[index])}
-                      aria-label={`Unlink ${name}`}
-                    >
-                      Unlink
-                    </button>
-                  ) : null}
-                </div>
+                <p key={linkedIds[index]} className="text-sm text-gray-300">{name}</p>
               ))
             ) : (
               <div className="flex flex-wrap items-center gap-2">
@@ -567,7 +555,6 @@ function PartnershipCard({
               </div>
             )}
           </div>
-          {running ? <p className="mt-1 text-sm" style={{ color: '#9AADCC' }}>{running}</p> : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {approvalText ? (
@@ -640,40 +627,43 @@ function PartnershipCard({
           </button>
         </div>
       </div>
-      {suggestions.length > 0 || showPicker || (launchPrompt && isAdmin) ? (
-        <div className="space-y-3 border-t px-4 py-3" style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
+      {suggestions.length > 0 || canPick || (launchPrompt && isAdmin) ? (
+        <div className="space-y-2 border-t px-4 py-2" style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
           {launchPrompt && isAdmin ? (
             <p className="text-sm text-gray-400">Link a live ad now, or skip. Nothing is linked until you choose.</p>
           ) : null}
-          {suggestions.length > 0 ? (
-            <div className="space-y-2">
-              <p className="font-mono text-xs uppercase tracking-[0.16em] text-brand-gold">Suggested</p>
-              {suggestions.map((ad) => (
-                <div key={ad.ad_id} className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="min-w-0 truncate text-sm text-gray-300">{ad.ad_name || ad.ad_id}</span>
-                  {isAdmin ? (
-                    <button
-                      type="button"
-                      className={actionClass}
-                      style={{ color: '#C8B89A', backgroundColor: 'rgba(200,184,154,0.12)' }}
-                      onClick={() => linkAd(ad.ad_id)}
-                      aria-label={`Link ${ad.ad_name || ad.ad_id}`}
-                    >
-                      Link
-                    </button>
-                  ) : null}
-                </div>
-              ))}
+          {suggestions.map((ad) => (
+            <div key={ad.ad_id} className="flex items-center gap-2">
+              <span className="shrink-0 font-mono text-xs uppercase tracking-[0.16em] text-brand-gold">Suggested</span>
+              <span className="min-w-0 flex-1 truncate text-sm text-gray-300">{ad.ad_name || ad.ad_id}</span>
+              {isAdmin ? (
+                <button
+                  type="button"
+                  className={buttonClass}
+                  onClick={() => linkAd(ad.ad_id)}
+                  aria-label={`Link ${ad.ad_name || ad.ad_id}`}
+                >
+                  Link
+                </button>
+              ) : null}
             </div>
+          ))}
+          {canPick && !pickerOpen ? (
+            <button
+              type="button"
+              className={buttonClass}
+              onClick={() => setPickerOpen(true)}
+            >
+              Link Meta ad
+            </button>
           ) : null}
-          {showPicker ? (
+          {canPick && pickerOpen ? (
             <LiveAdPicker batchId={batch.id} ads={uniqueLiveAds(batch.brand_id, liveAds)} onLink={linkAd} />
           ) : null}
           {launchPrompt && isAdmin ? (
             <button
               type="button"
-              className={actionClass}
-              style={{ color: '#C8B89A', backgroundColor: 'rgba(200,184,154,0.12)' }}
+              className={buttonClass}
               onClick={onSkipLaunch}
             >
               Skip
@@ -683,6 +673,7 @@ function PartnershipCard({
       ) : null}
       {open ? (
         <div className="space-y-4 border-t px-4 py-4" style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
+          {running ? <p className="text-sm" style={{ color: '#9AADCC' }}>{running}</p> : null}
           <div className="text-sm text-gray-400">
             <p>{batch.batch_name}</p>
             {product ? <p className="mt-1 text-gray-300">{product}</p> : null}
@@ -838,6 +829,21 @@ function PartnershipCard({
                 Save
               </button>
             </div>
+            {linkedIds.length > 0 ? (
+              <div className="mt-2 flex flex-wrap gap-2">
+                {linkedIds.map((id, index) => (
+                  <button
+                    key={id}
+                    type="button"
+                    className={buttonClass}
+                    onClick={() => unlinkAd(id)}
+                    aria-label={`Unlink ${linkedNames[index] || id}`}
+                  >
+                    Unlink
+                  </button>
+                ))}
+              </div>
+            ) : null}
             {adsMessage ? <p className="mt-2 text-sm text-gray-500">{adsMessage}</p> : null}
           </div>
           ) : null}
