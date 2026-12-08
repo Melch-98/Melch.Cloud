@@ -537,3 +537,99 @@ export function sortUsageRights<T extends {
     return brandA < brandB ? -1 : brandA > brandB ? 1 : 0;
   });
 }
+
+export interface PartnerAdRef {
+  brandId: string;
+  adId: string;
+  handle: string | null;
+}
+
+function partnerKey(brandId: string, handle: string): string {
+  return `${brandId}:${handle}`;
+}
+
+function submissionHandle(row: { creatorHandle?: string | null; creatorName?: string | null }): string {
+  return normalizeCreatorHandle(row.creatorHandle) || normalizeCreatorHandle(row.creatorName);
+}
+
+/**
+ * Flagged partner ads join an uploader row when the handle matches, ignoring @ and case.
+ * Everyone else is one unmatched creator per brand.
+ */
+export function groupPartnerAds<T extends { id: string; brandId: string; creatorHandle?: string | null; creatorName?: string | null }>(input: {
+  ads: readonly PartnerAdRef[];
+  submissions: readonly T[];
+}): { attachments: Array<{ submissionId: string; adIds: string[] }>; unmatched: Array<{ brandId: string; handle: string; adIds: string[] }> } {
+  const byKey = new Map<string, T[]>();
+  for (const row of input.submissions) {
+    const handle = submissionHandle(row);
+    if (!handle) continue;
+    const key = partnerKey(row.brandId, handle);
+    const list = byKey.get(key) || [];
+    list.push(row);
+    byKey.set(key, list);
+  }
+  const attached = new Map<string, string[]>();
+  const loose = new Map<string, { brandId: string; handle: string; adIds: string[] }>();
+  for (const ad of input.ads) {
+    const handle = normalizeCreatorHandle(ad.handle);
+    const adId = ad.adId.trim();
+    if (!handle || !adId) continue;
+    const matches = byKey.get(partnerKey(ad.brandId, handle)) || [];
+    if (matches.length > 0) {
+      for (const row of matches) {
+        const ids = attached.get(row.id) || [];
+        if (!ids.includes(adId)) ids.push(adId);
+        attached.set(row.id, ids);
+      }
+      continue;
+    }
+    const key = partnerKey(ad.brandId, handle);
+    const group = loose.get(key) || { brandId: ad.brandId, handle, adIds: [] };
+    if (!group.adIds.includes(adId)) group.adIds.push(adId);
+    loose.set(key, group);
+  }
+  return {
+    attachments: Array.from(attached.entries()).map(([submissionId, adIds]) => ({ submissionId, adIds })),
+    unmatched: Array.from(loose.values()),
+  };
+}
+
+/** The submissions row created the first time a discovered partner gets an end date. */
+export function partnerSubmissionInsert(input: {
+  userId: string;
+  brandId: string;
+  batchName: string;
+  handle: string;
+  adIds: readonly string[];
+}): {
+  brand_id: string;
+  user_id: string;
+  batch_name: string;
+  creator_name: string;
+  creator_social_handle: string;
+  is_whitelist: true;
+  meta_ad_ids: string[];
+  file_count: number;
+  drive_sync_status: 'skipped';
+  creative_type: 'other';
+  landing_page_url: string;
+  notes: string;
+} {
+  const handle = normalizeCreatorHandle(input.handle);
+  const adIds = Array.from(new Set(input.adIds.map((id) => id.trim()).filter(Boolean)));
+  return {
+    brand_id: input.brandId,
+    user_id: input.userId,
+    batch_name: input.batchName,
+    creator_name: handle,
+    creator_social_handle: handle,
+    is_whitelist: true,
+    meta_ad_ids: adIds,
+    file_count: 0,
+    drive_sync_status: 'skipped',
+    creative_type: 'other',
+    landing_page_url: '',
+    notes: '',
+  };
+}

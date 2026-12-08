@@ -2,6 +2,7 @@
 // Token goes out as Authorization: Bearer. It is not written to logs.
 
 import { draftsFromAd, storyIdForPostFetch, type StoryPost } from '@/lib/live-creatives/assets';
+import { lookupInstagramUsernames, partnershipColumns, partnershipFromCreative } from '@/lib/live-creatives/partnership';
 import { brandBudgetOpen, graphBase, metaGraphGet, scrubSecret, tokenDead } from '@/lib/live-creatives/graph';
 import { hostsFromBrandConfig } from '@/lib/live-creatives/landing';
 import { mergeCronRow, omitCronProtected, type ExistingLiveCreative } from '@/lib/live-creatives/merge';
@@ -45,6 +46,7 @@ export const CREATIVE_FIELD_LIST = [
   'effective_object_story_id', 'object_story_id', 'link_url', 'object_url', 'template_url',
   'call_to_action_type', 'call_to_action', 'effective_instagram_media_id', 'source_instagram_media_id',
   'instagram_permalink_url', 'destination_spec', 'creative_sourcing_spec', 'url_tags',
+  'instagram_branded_content', 'facebook_branded_content',
 ];
 
 export const POST_FIELDS = 'call_to_action,attachments{unshimmed_url,url,target,type,subattachments{unshimmed_url,url,target}}';
@@ -521,20 +523,22 @@ async function syncBrand(input: {
   const hosts = hostsForBrand(input.brand);
   const products: Array<{ handle: string; title: string }> = [];
   const nowIso = input.now.toISOString();
-  const drafts = ads.flatMap((ad) => {
+  const built = ads.flatMap((ad) => {
     const adId = String(ad?.id || '');
     if (!adId) return [];
     const creativeId = typeof ad?.creative?.id === 'string' ? ad.creative.id : null;
     const creative = creativeId ? asRecord(creatives.map[creativeId]) : null;
+    const adName = typeof ad?.name === 'string' ? ad.name : null;
     const storyField = creative?.effective_object_story_id;
     const storyFallback = creative?.object_story_id;
     const storyId = typeof storyField === 'string' ? storyField : (typeof storyFallback === 'string' ? storyFallback : '');
     const post = storyId ? asPost(posts.map[storyId]) : null;
     const promoted = ad?.adset?.promoted_object?.product_set_id;
+    const signal = partnershipFromCreative(creative, adName);
     return draftsFromAd({
       brandId: input.brand.id,
       adId,
-      adName: typeof ad?.name === 'string' ? ad.name : null,
+      adName,
       creativeId,
       creative,
       post,
@@ -544,8 +548,17 @@ async function syncBrand(input: {
       },
       hosts,
       products,
-    });
+    }).map((row) => ({ row, signal }));
   });
+  const usernames = await lookupInstagramUsernames(
+    built.map((item) => item.signal.creatorIgUserId || '').filter(Boolean),
+    input.graph,
+    input.token,
+  );
+  const drafts = built.map(({ row, signal }) => ({
+    ...row,
+    ...partnershipColumns(signal, signal.creatorIgUserId ? usernames.get(signal.creatorIgUserId) ?? null : null),
+  }));
 
   const existing = await existingByKey(input.supabase, input.brand.id, drafts.map((row) => row.ad_id));
   const merged = drafts.map((row) => omitCronProtected(
