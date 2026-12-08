@@ -615,7 +615,7 @@ export default function CampaignPerformancePage() {
   if (loading) {
     return (
       <Navbar>
-        <div className="flex items-center justify-center h-screen" style={{ backgroundColor: '#0A0A0A' }}>
+        <div className="flex items-center justify-center h-screen">
           <Loader className="animate-spin" size={24} style={{ color: GOLD }} />
         </div>
       </Navbar>
@@ -626,7 +626,7 @@ export default function CampaignPerformancePage() {
 
   return (
     <Navbar>
-      <div className="flex flex-col h-screen" style={{ backgroundColor: '#0A0A0A' }}>
+      <div className="flex flex-col h-screen">
         {/* ─── TOP BAR ─── */}
         <div
           className="flex items-center justify-between px-5 md:px-7 py-5 flex-shrink-0"
@@ -1208,7 +1208,7 @@ export default function CampaignPerformancePage() {
                           >
                             <td
                               className="sticky left-0 z-10 px-4 py-3"
-                              style={{ backgroundColor: isSelected ? '#141210' : '#0e0e0e' }}
+                              style={{ backgroundColor: isSelected ? '#161616' : '#0e0e0e' }}
                             >
                               <div className="flex items-center gap-2">
                                 <PlatformBadge platform={c.platform} />

@@ -311,7 +311,7 @@ export default function AdLabPage() {
   if (loading) {
     return (
       <Navbar>
-        <div className="min-h-screen flex items-center justify-center" style={{ backgroundColor: '#0a0a0a' }}>
+        <div className="min-h-screen flex items-center justify-center">
           <Loader className="w-8 h-8 animate-spin" style={{ color: '#C8B89A' }} />
         </div>
       </Navbar>
@@ -322,7 +322,7 @@ export default function AdLabPage() {
 
   return (
     <Navbar>
-      <div className="min-h-screen" style={{ backgroundColor: '#0a0a0a', color: '#F5F5F8' }}>
+      <div className="min-h-screen" style={{ color: '#F5F5F8' }}>
         <main className="px-8 pt-10 pb-20 max-w-7xl mx-auto w-full">
           <header className="mb-8">
             <h1 className="text-3xl font-semibold mb-2">Ad Lab</h1>

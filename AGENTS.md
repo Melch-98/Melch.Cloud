@@ -31,7 +31,7 @@ Do **not** invent brand rosters, spend, ROAS, or account IDs. Read live data fro
 | Meta Ads | Marketing API; token via `META_ACCESS_TOKEN` or `app_settings.meta_access_token` (**manual refresh**). Graph calls send the trimmed token as `Authorization: Bearer` via `src/lib/meta-graph.ts`, not in the URL. |
 | Trybe | Per-brand key on `brand_integrations` (`provider = 'trybe'`). Read-only. See below. |
 
-Design: warm near-black `#110f0d`, text `#f5f5f8`, gold `#c8b89a` (`brand.*` in Tailwind). Editorial type is Instrument Sans, Instrument Serif italic for the accent phrase, and IBM Plex Mono for eyebrows, loaded with `next/font`. Shared surfaces are in `src/components/ui` (page glow, Panel, KpiCard, SectionHeading, pills). Chart marks use cream for the primary value, muted brown for the rest, sage when a figure is good, and coral when it is not. The minimum type size is `text-xs`.
+Design: true black `#000000`, charcoal surfaces (`#111111` sidebar, `#161616` panels), text `#f5f5f8`, gold `#c8b89a` (`brand.*` in Tailwind). A gold glow sits on the black page canvas. Editorial type is Instrument Sans, Instrument Serif italic for the accent phrase, and IBM Plex Mono for eyebrows, loaded with `next/font`. Shared surfaces are in `src/components/ui` (page glow, Panel, KpiCard, SectionHeading, pills). Chart marks use cream for the primary value, muted brown for the rest, sage when a figure is good, and coral when it is not. The minimum type size is `text-xs`.
 
 ## Product map (plain English)
 

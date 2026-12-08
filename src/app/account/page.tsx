@@ -210,7 +210,6 @@ export default function AccountPage() {
       <Navbar>
         <div
           className="flex items-center justify-center min-h-screen"
-          style={{ backgroundColor: '#0A0A0A' }}
         >
           <div
             className="w-8 h-8 border-2 rounded-full animate-spin"
@@ -229,7 +228,6 @@ export default function AccountPage() {
       <Navbar>
         <div
           className="flex items-center justify-center min-h-screen"
-          style={{ backgroundColor: '#0A0A0A' }}
         >
           <div className="text-center">
             <p style={{ color: '#888' }}>Unable to load profile</p>
@@ -243,7 +241,6 @@ export default function AccountPage() {
     <Navbar>
       <div
         className="min-h-screen p-6 md:p-8"
-        style={{ backgroundColor: '#0A0A0A' }}
       >
         <div className="max-w-2xl mx-auto space-y-8">
           {/* Header */}

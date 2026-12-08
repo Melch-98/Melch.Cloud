@@ -30,7 +30,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 export default function PrivacyPolicyPage() {
   return (
-    <div className="min-h-screen" style={{ backgroundColor: '#0A0A0A', color: TEXT_PRIMARY }}>
+    <div className="min-h-screen" style={{ backgroundColor: '#000000', color: TEXT_PRIMARY }}>
       <Navbar />
       <main className="max-w-3xl mx-auto px-6 py-16">
         <div

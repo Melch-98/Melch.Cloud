@@ -259,12 +259,12 @@ export default function ReachSpendPanel({
             <div className="h-80 w-full" role="img" aria-label={`${reachName} and spend, 7-day average, ${pretty(since)} to ${pretty(until)}`}>
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={plotted} margin={{ top: 8, right: 12, left: 4, bottom: 0 }}>
-                  <CartesianGrid stroke="rgba(243,236,224,0.08)" vertical={false} />
+                  <CartesianGrid stroke="rgba(255,255,255,0.08)" vertical={false} />
                   <XAxis
                     dataKey="day"
                     tickFormatter={axisDay}
-                    tick={{ fill: '#b7aea4', fontSize: 12 }}
-                    axisLine={{ stroke: 'rgba(243,236,224,0.16)' }}
+                    tick={{ fill: '#b0b0b0', fontSize: 12 }}
+                    axisLine={{ stroke: 'rgba(255,255,255,0.16)' }}
                     tickLine={false}
                     minTickGap={28}
                   />
