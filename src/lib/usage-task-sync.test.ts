@@ -239,5 +239,144 @@ describe('usage task retry errors', () => {
     expect(founderBody.warning).toBeUndefined();
     expect(JSON.stringify(founderBody)).not.toContain('secret_');
     expect(JSON.stringify(founderBody)).not.toContain('validation_error');
+    expect(founderRes.status).toBe(200);
+    expect(founderBody.saved).toBe(true);
+    expect(founderBody.notion).toBe('failed');
+  });
+
+  it('returns 500 when the usage end date did not save', async () => {
+    notionHolder.current = {
+      listClients: async () => [],
+      createTask: async () => ({ id: 'page-1', url: 'https://www.notion.so/page-1' }),
+      updateDue: async () => undefined,
+      readDue: async () => null,
+    };
+    supabaseHolder.current = {
+      from(table: string) {
+        if (table === 'users_profile') {
+          return {
+            select() {
+              return {
+                eq() {
+                  return { maybeSingle: async () => ({ data: { full_name: 'Nick', email: 'nick@melch.cloud' }, error: null }) };
+                },
+              };
+            },
+          };
+        }
+        return {
+          select() {
+            return { eq: () => ({ maybeSingle: async () => ({ data: submissionRow, error: null }) }) };
+          },
+          update() {
+            return { eq: async () => ({ error: { message: 'update failed secret_dbwritevalue123456' } }) };
+          },
+        };
+      },
+    };
+    authenticateRequest.mockResolvedValue(caller('admin'));
+    const res = await POST(new NextRequest('http://localhost/api/submissions/usage-task', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ submission_id: 'sub-1', usage_end_date: '2027-06-01', allow_past: true }),
+    }));
+    expect(res.status).toBe(500);
+    const body = await res.json();
+    expect(body).toEqual({ ok: false, saved: false, error: 'Could not save the usage end date' });
+    expect(JSON.stringify(body)).not.toContain('secret_dbwritevalue123456');
+  });
+
+  it('keeps 200 when the date saved and Notion then failed', async () => {
+    notionHolder.current = {
+      listClients: async () => [{ id: 'client-1', name: 'Mintier' }],
+      createTask: async () => {
+        throw new NotionApiError(500, 'internal', 'notion down secret_notionvalue123456');
+      },
+      updateDue: async () => undefined,
+      readDue: async () => null,
+    };
+    supabaseHolder.current = {
+      from(table: string) {
+        if (table === 'users_profile') {
+          return {
+            select() {
+              return {
+                eq() {
+                  return { maybeSingle: async () => ({ data: { full_name: 'Nick', email: 'nick@melch.cloud' }, error: null }) };
+                },
+              };
+            },
+          };
+        }
+        return {
+          select() {
+            return { eq: () => ({ maybeSingle: async () => ({ data: submissionRow, error: null }) }) };
+          },
+          update() {
+            return { eq: async () => ({ error: null }) };
+          },
+        };
+      },
+    };
+    authenticateRequest.mockResolvedValue(caller('founder'));
+    const res = await POST(new NextRequest('http://localhost/api/submissions/usage-task', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ submission_id: 'sub-1', usage_end_date: '2027-06-01' }),
+    }));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.ok).toBe(true);
+    expect(body.saved).toBe(true);
+    expect(body.action).toBe('failed');
+    expect(body.notion).toBe('failed');
+    expect(body.usage_end_date).toBe('2026-11-01');
+    expect(JSON.stringify(body)).not.toContain('secret_notionvalue123456');
+  });
+
+  it('returns saved true when the date write and the Notion task both succeed', async () => {
+    notionHolder.current = {
+      listClients: async () => [{ id: 'client-1', name: 'Mintier' }],
+      createTask: async () => ({ id: 'page-1', url: 'https://www.notion.so/page-1' }),
+      updateDue: async () => undefined,
+      readDue: async () => null,
+    };
+    supabaseHolder.current = {
+      from(table: string) {
+        if (table === 'users_profile') {
+          return {
+            select() {
+              return {
+                eq() {
+                  return { maybeSingle: async () => ({ data: { full_name: 'Nick', email: 'nick@melch.cloud' }, error: null }) };
+                },
+              };
+            },
+          };
+        }
+        return {
+          select() {
+            return { eq: () => ({ maybeSingle: async () => ({ data: submissionRow, error: null }) }) };
+          },
+          update() {
+            const result = Promise.resolve({ error: null });
+            return { eq: () => Object.assign(result, { is: async () => ({ error: null }) }) };
+          },
+        };
+      },
+    };
+    authenticateRequest.mockResolvedValue(caller('founder'));
+    const res = await POST(new NextRequest('http://localhost/api/submissions/usage-task', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ submission_id: 'sub-1', usage_end_date: '2027-06-01' }),
+    }));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.saved).toBe(true);
+    expect(body.ok).toBe(true);
+    expect(body.action).toBe('created');
+    expect(body.taskOk).toBe(true);
+    expect(body.notion).toBeUndefined();
   });
 });

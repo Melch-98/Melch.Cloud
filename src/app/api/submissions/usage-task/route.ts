@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticateRequest } from '@/lib/auth';
 import { createServiceClient } from '@/lib/supabase-server';
+import { sanitizeSecretText } from '@/lib/notion-error';
 import { loadUsageSubmission, runUsageTaskSync, saveUsageEndDate, UsageDateError } from '@/lib/usage-task-sync';
 
 // Next.js 14 caches GET fetch in the data cache. force-dynamic alone does
@@ -11,8 +12,8 @@ export const revalidate = 0;
 
 /**
  * Create or update the Agency Tasks page for a batch usage end date.
- * The upload has already been saved. This route always answers 200 once
- * the caller is allowed, including when Notion is down or the key is unset.
+ * A failed usage_end_date write is a 500. Once that write has succeeded,
+ * or this call does not write a date, a later Notion error stays a 200.
  */
 export async function POST(request: NextRequest) {
   const { auth, error: authError, status } = await authenticateRequest(request);
@@ -41,6 +42,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'submission_id is required' }, { status: 400 });
   }
 
+  // Uploads already stored the date and only ask for the Notion task.
+  // A date in this body is not stored until saveUsageEndDate returns.
+  let datePersisted = !('usage_end_date' in body);
   try {
     const existing = await loadUsageSubmission(supabase, submissionId);
     if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 });
@@ -60,7 +64,10 @@ export async function POST(request: NextRequest) {
           .eq('id', submissionId)
           .maybeSingle();
         if (boundsError) {
-          return NextResponse.json({ error: 'Could not save the usage end date' }, { status: 500 });
+          return NextResponse.json(
+            { ok: false, saved: false, error: 'Could not save the usage end date' },
+            { status: 500 },
+          );
         }
         const start = String(bounds?.usage_start_date || '').slice(0, 10);
         if (/^\d{4}-\d{2}-\d{2}$/.test(start) && next < start) {
@@ -71,8 +78,9 @@ export async function POST(request: NextRequest) {
         allowPast,
         clearPerpetual: body.usage_perpetual === false,
       });
+      datePersisted = true;
       if (!next) {
-        return NextResponse.json({ ok: true, action: 'skipped', usage_end_date: null });
+        return NextResponse.json({ ok: true, saved: true, action: 'skipped', usage_end_date: null });
       }
     }
 
@@ -86,6 +94,7 @@ export async function POST(request: NextRequest) {
       notion_page_id: result.notionPageId,
       notion_page_url: result.notionPageUrl,
     };
+    if (!result.ok) payload.notion = 'failed';
     if (auth.role === 'admin') {
       if (!result.ok && result.failure) payload.failure = result.failure;
       if (result.clientLookupFailure) payload.warning = result.clientLookupFailure;
@@ -97,8 +106,20 @@ export async function POST(request: NextRequest) {
     }
     console.warn('Usage task route failed', {
       submissionId,
-      error: error instanceof Error ? error.message : 'usage task',
+      error: sanitizeSecretText(error instanceof Error ? error.message : 'usage task'),
     });
-    return NextResponse.json({ ok: true, saved: true, action: 'failed', taskOk: false });
+    if (datePersisted) {
+      return NextResponse.json({
+        ok: true,
+        saved: true,
+        action: 'failed',
+        notion: 'failed',
+        taskOk: false,
+      });
+    }
+    return NextResponse.json(
+      { ok: false, saved: false, error: 'Could not save the usage end date' },
+      { status: 500 },
+    );
   }
 }

@@ -342,6 +342,17 @@ export type RightsEndSave =
   | { ok: true; usage_end_date: string | null; clearPerpetual: boolean }
   | { ok: false; error: string };
 
+/** What the rights-end cell does with the usage-task response. */
+export function usageEndSaveDecision(input: {
+  ok: boolean;
+  saved?: boolean;
+  notion?: string | null;
+}): 'revert' | 'keep' | 'notion-failed' {
+  if (!input.ok || input.saved !== true) return 'revert';
+  if (input.notion === 'failed') return 'notion-failed';
+  return 'keep';
+}
+
 /**
  * Map the rights-end date input onto the usage-task write.
  * A past date is allowed. Empty clears the date and leaves perpetual alone.

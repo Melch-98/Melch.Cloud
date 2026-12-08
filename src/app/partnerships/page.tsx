@@ -14,6 +14,7 @@ import {
   partnershipBrandIsListed,
   partnershipCreatorLabel,
   rightsEndSave,
+  usageEndSaveDecision,
   sortUsageRights,
   usageRightsDaysLeft,
   usageRightsEndText,
@@ -144,6 +145,7 @@ function RightsEndCell({
   const saved = storedEnd(row.usage_end_date);
   const [draft, setDraft] = useState(saved);
   const [cellError, setCellError] = useState<string | null>(null);
+  const [cellNote, setCellNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const committed = useRef(saved);
 
@@ -169,6 +171,7 @@ function RightsEndCell({
     const previousPerpetual = row.usage_perpetual;
     const nextPerpetual = mapped.clearPerpetual ? false : row.usage_perpetual;
     setCellError(null);
+    setCellNote(null);
     setDraft(mapped.usage_end_date || '');
     committed.current = mapped.usage_end_date || '';
     onApply(row.id, mapped.usage_end_date, nextPerpetual);
@@ -190,12 +193,24 @@ function RightsEndCell({
           ...(mapped.clearPerpetual ? { usage_perpetual: false } : {}),
         }),
       });
-      const payload = await res.json().catch(() => ({}));
-      if (!res.ok) {
+      const payload = await res.json().catch(() => ({})) as { saved?: boolean; notion?: string };
+      const decision = usageEndSaveDecision({
+        ok: res.ok,
+        saved: payload.saved,
+        notion: payload.notion,
+      });
+      if (decision === 'revert') {
         committed.current = storedEnd(previousEnd);
         setDraft(committed.current);
         onRevert(row.id, previousEnd, previousPerpetual);
-        setCellError(typeof payload.error === 'string' ? payload.error : 'Could not save');
+        setCellError('Could not save');
+        setCellNote(null);
+      } else if (decision === 'notion-failed') {
+        setCellError(null);
+        setCellNote('Saved. Notion will retry.');
+      } else {
+        setCellError(null);
+        setCellNote(null);
       }
     } catch {
       committed.current = storedEnd(previousEnd);
@@ -243,6 +258,7 @@ function RightsEndCell({
         </button>
       ) : null}
       {cellError ? <span className="text-xs text-chart-coral">{cellError}</span> : null}
+      {cellNote ? <span className="text-xs text-brand-text-secondary">{cellNote}</span> : null}
     </div>
   );
 }

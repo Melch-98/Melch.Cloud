@@ -16,6 +16,7 @@ import {
   toPgTextArray,
   canEditPartnershipUsageEnd,
   rightsEndSave,
+  usageEndSaveDecision,
   sortUsageRights,
   suggestPartnershipAds,
   usageRightsDaysLeft,
@@ -267,5 +268,14 @@ describe('usage rights table', () => {
     })).toEqual({ ok: true, usage_end_date: null, clearPerpetual: false });
 
     expect(rightsEndSave({ value: 'tomorrow', usageStartDate: null, usagePerpetual: false }).ok).toBe(false);
+  });
+
+  it('reverts a usage-end cell unless the response says the date saved', () => {
+    expect(usageEndSaveDecision({ ok: false, saved: false })).toBe('revert');
+    expect(usageEndSaveDecision({ ok: true, saved: false })).toBe('revert');
+    expect(usageEndSaveDecision({ ok: true })).toBe('revert');
+    expect(usageEndSaveDecision({ ok: false, saved: true })).toBe('revert');
+    expect(usageEndSaveDecision({ ok: true, saved: true })).toBe('keep');
+    expect(usageEndSaveDecision({ ok: true, saved: true, notion: 'failed' })).toBe('notion-failed');
   });
 });
