@@ -11,11 +11,7 @@ import { partnershipSubmitError, submitPartnership, type PartnershipSubmitClient
 import { localToday } from '@/lib/usage-end-date';
 
 const inputClass =
-  'h-10 w-full rounded-lg px-3 text-sm text-[#F5F5F8] placeholder:text-gray-600 focus:outline-none';
-const inputStyle: React.CSSProperties = {
-  backgroundColor: 'rgba(255,255,255,0.04)',
-  border: '1px solid rgba(255,255,255,0.08)',
-};
+  'h-10 w-full rounded-lg border border-white/[0.08] bg-surface-control px-3 text-sm text-[#F5F5F8] placeholder:text-gray-600 focus:outline-none';
 const labelClass = 'mb-1.5 block text-sm font-medium text-[#ABABAB]';
 
 const PRODUCT_SHORTCUTS = ['Homepage', 'Shop All', 'No landing page'];
@@ -192,8 +188,7 @@ export default function NewPartnershipPage() {
         </p>
 
         <form
-          className="mt-6 space-y-5 rounded-2xl border border-white/[0.06] p-6"
-          style={{ backgroundColor: 'rgba(255,255,255,0.03)' }}
+          className="relative z-10 mt-6 space-y-5 rounded-2xl border border-white/[0.06] bg-surface-raised p-6"
           onSubmit={(event) => {
             event.preventDefault();
             void onSubmit();
@@ -207,7 +202,6 @@ export default function NewPartnershipPage() {
               disabled={brandLocked}
               onChange={(event) => setBrandId(event.target.value)}
               className={inputClass}
-              style={inputStyle}
             >
               <option value="">Choose a brand</option>
               {brands.map((brand) => (
@@ -219,17 +213,17 @@ export default function NewPartnershipPage() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="partnership-creator" className={labelClass}>Creator name</label>
-              <input id="partnership-creator" value={creatorName} onChange={(event) => setCreatorName(event.target.value)} className={inputClass} style={inputStyle} />
+              <input id="partnership-creator" value={creatorName} onChange={(event) => setCreatorName(event.target.value)} className={inputClass} />
             </div>
             <div>
               <label htmlFor="partnership-handle" className={labelClass}>Creator handle</label>
-              <input id="partnership-handle" value={creatorHandle} onChange={(event) => setCreatorHandle(event.target.value)} placeholder="@creator" className={inputClass} style={inputStyle} />
+              <input id="partnership-handle" value={creatorHandle} onChange={(event) => setCreatorHandle(event.target.value)} placeholder="@creator" className={inputClass} />
             </div>
           </div>
 
           <div>
             <label htmlFor="partnership-product" className={labelClass}>Product</label>
-            <input id="partnership-product" value={productLabel} onChange={(event) => setProductLabel(event.target.value)} placeholder="Product name" className={inputClass} style={inputStyle} />
+            <input id="partnership-product" value={productLabel} onChange={(event) => setProductLabel(event.target.value)} placeholder="Product name" className={inputClass} />
             <div className="mt-2 flex flex-wrap gap-2">
               {PRODUCT_SHORTCUTS.map((label) => (
                 <button
@@ -252,7 +246,7 @@ export default function NewPartnershipPage() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="partnership-start" className={labelClass}>Usage start</label>
-              <input id="partnership-start" type="date" value={usageStartDate} onChange={(event) => setUsageStartDate(event.target.value)} className={inputClass} style={{ ...inputStyle, colorScheme: 'dark' }} />
+              <input id="partnership-start" type="date" value={usageStartDate} onChange={(event) => setUsageStartDate(event.target.value)} className={inputClass} style={{ colorScheme: 'dark' }} />
             </div>
             <div>
               <label htmlFor="partnership-end" className={labelClass}>Usage end</label>
@@ -267,7 +261,7 @@ export default function NewPartnershipPage() {
                   if (event.target.value) setPerpetual(false);
                 }}
                 className={`${inputClass} disabled:opacity-40`}
-                style={{ ...inputStyle, colorScheme: 'dark' }}
+                style={{ colorScheme: 'dark' }}
               />
             </div>
           </div>
@@ -283,7 +277,6 @@ export default function NewPartnershipPage() {
               onChange={(event) => setAgreementLengthDays(event.target.value)}
               placeholder="14"
               className={inputClass}
-              style={inputStyle}
             />
             <p className="mt-1.5 text-sm text-gray-500">
               Optional. For files, the stop date is the day they accept plus this many days. A fixed end date still works until then. An ad code keeps the dates you enter.
@@ -311,19 +304,18 @@ export default function NewPartnershipPage() {
               onChange={(event) => setRightsTerms(event.target.value)}
               placeholder="Optional"
               className={`${inputClass} h-auto min-h-[5.5rem] py-2.5`}
-              style={inputStyle}
             />
           </div>
           <div>
             <label htmlFor="partnership-platform" className={labelClass}>Platform</label>
-            <input id="partnership-platform" value={platform} onChange={(event) => setPlatform(event.target.value)} className={inputClass} style={inputStyle} />
+            <input id="partnership-platform" value={platform} onChange={(event) => setPlatform(event.target.value)} className={inputClass} />
           </div>
 
           <div>
             <label className={labelClass}>Files</label>
             <label
-              className="flex min-h-[96px] cursor-pointer flex-col items-center justify-center rounded-lg px-4 py-4 text-center"
-              style={{ border: '1px dashed rgba(255,255,255,0.2)', backgroundColor: 'rgba(255,255,255,0.02)' }}
+              className="flex min-h-[96px] cursor-pointer flex-col items-center justify-center rounded-lg bg-surface-control px-4 py-4 text-center"
+              style={{ border: '1px dashed rgba(255,255,255,0.2)' }}
               onDragOver={(event) => event.preventDefault()}
               onDrop={(event) => {
                 event.preventDefault();
@@ -354,7 +346,7 @@ export default function NewPartnershipPage() {
             {files.length > 0 ? (
               <ul className="mt-3 space-y-2">
                 {files.map((file) => (
-                  <li key={file.name} className="flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm text-gray-300" style={{ backgroundColor: 'rgba(255,255,255,0.03)' }}>
+                  <li key={file.name} className="flex items-center justify-between gap-3 rounded-lg bg-surface-overlay px-3 py-2 text-sm text-gray-300">
                     <span className="truncate">{file.name}</span>
                     <button type="button" className="shrink-0 text-sm font-semibold text-[#C8B89A]" onClick={() => setFiles(files.filter((item) => item !== file))}>
                       Remove
@@ -375,7 +367,6 @@ export default function NewPartnershipPage() {
               onChange={(event) => setAdCode(event.target.value)}
               placeholder="Paste the creator's ad code"
               className={`${inputClass} h-auto min-h-[6.5rem] py-2.5 disabled:opacity-40`}
-              style={inputStyle}
             />
           </div>
 
