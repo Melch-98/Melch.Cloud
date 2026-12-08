@@ -1,8 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Loader } from 'lucide-react';
+import { Loader, Video } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import BrandMenu from '@/components/BrandMenu';
 import PreviewNote from '@/components/ui/PreviewNote';
@@ -11,8 +12,11 @@ import { createClient } from '@/lib/supabase';
 import {
   canEditPartnershipUsageEnd,
   chicagoToday,
+  collectPagedRows,
   partnershipBrandIsListed,
   partnershipCreatorLabel,
+  partnershipDetailModel,
+  type PartnershipDetailModel,
   rightsEndSave,
   usageEndSaveDecision,
   sortUsageRights,
@@ -40,6 +44,30 @@ interface UsageRow {
   usage_start_date: string | null;
   usage_end_date: string | null;
   usage_perpetual: boolean;
+}
+
+const STORAGE_BASE = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
+
+const SAMPLE_THUMB = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="200"><rect width="160" height="200" fill="#1c1917"/><rect x="28" y="36" width="104" height="128" rx="8" fill="#c8b89a" opacity="0.45"/></svg>',
+)}`;
+
+function previewDetail(id: string): PartnershipDetailModel {
+  if (id === 'soon') {
+    return {
+      ads: [
+        { adId: 'ad-alyssa', name: 'serum reel', thumbnailUrl: SAMPLE_THUMB },
+        { adId: 'ad-plain', name: 'serum static', thumbnailUrl: null },
+      ],
+      files: [
+        { id: 'file-still', name: 'serum.png', kind: 'image', url: SAMPLE_THUMB },
+        { id: 'file-reel', name: 'serum.mov', kind: 'video', url: '' },
+      ],
+      adCode: null,
+      empty: false,
+    };
+  }
+  return { ads: [], files: [], adCode: null, empty: true };
 }
 
 const SELECT = `
@@ -117,6 +145,94 @@ function previewRows(today: string): UsageRow[] {
       usage_perpetual: false,
     },
   ];
+}
+
+function AdThumb({ name, url }: { name: string; url: string | null }) {
+  const [failed, setFailed] = useState(false);
+  const show = Boolean(url) && !failed;
+  return (
+    <figure className="w-28 shrink-0">
+      <div className="flex h-36 w-28 items-center justify-center overflow-hidden rounded-md border border-line bg-white/[0.04]">
+        {show ? (
+          // Stored live_creatives URL or a public creatives object. Not a live Meta call.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={url || ''} alt={name} className="h-full w-full object-cover" onError={() => setFailed(true)} />
+        ) : (
+          <span className="px-2 text-center text-xs text-brand-text-secondary">No thumbnail</span>
+        )}
+      </div>
+      <figcaption className="mt-2 line-clamp-2 text-sm text-brand-text-primary">{name}</figcaption>
+    </figure>
+  );
+}
+
+function FileThumb({ name, kind, url }: { name: string; kind: 'image' | 'video'; url: string }) {
+  const [failed, setFailed] = useState(false);
+  const showImage = kind === 'image' && Boolean(url) && !failed;
+  return (
+    <figure className="w-28 shrink-0">
+      <div className="flex h-36 w-28 items-center justify-center overflow-hidden rounded-md border border-line bg-white/[0.04]">
+        {showImage ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={url} alt={name} className="h-full w-full object-cover" onError={() => setFailed(true)} />
+        ) : kind === 'video' ? (
+          <Video className="h-6 w-6 text-brand-gold" aria-hidden="true" />
+        ) : (
+          <span className="px-2 text-center text-xs text-brand-text-secondary">No thumbnail</span>
+        )}
+      </div>
+      <figcaption className="mt-2 line-clamp-2 text-sm text-brand-text-primary">{name}</figcaption>
+    </figure>
+  );
+}
+
+function DetailBody({ detail }: { detail: PartnershipDetailModel | 'loading' | { error: string } }) {
+  if (detail === 'loading') {
+    return <p className="text-sm text-brand-text-secondary">Loading ads…</p>;
+  }
+  if ('error' in detail) {
+    return <p className="text-sm text-chart-coral">{detail.error}</p>;
+  }
+  if (detail.empty) {
+    return (
+      <p className="text-sm text-brand-text-secondary">
+        No ads linked yet.{' '}
+        <Link href="/partnerships/new" className="text-brand-gold underline">
+          Link them in Partner Ad Uploader.
+        </Link>
+      </p>
+    );
+  }
+  return (
+    <div className="space-y-6">
+      {detail.ads.length > 0 ? (
+        <div>
+          <p className="mb-3 font-mono text-sm uppercase tracking-[0.16em] text-brand-text-secondary">Linked ads</p>
+          <div className="flex flex-wrap gap-4">
+            {detail.ads.map((ad) => (
+              <AdThumb key={ad.adId} name={ad.name} url={ad.thumbnailUrl} />
+            ))}
+          </div>
+        </div>
+      ) : null}
+      {detail.files.length > 0 ? (
+        <div>
+          <p className="mb-3 font-mono text-sm uppercase tracking-[0.16em] text-brand-text-secondary">Files</p>
+          <div className="flex flex-wrap gap-4">
+            {detail.files.map((file) => (
+              <FileThumb key={file.id} name={file.name} kind={file.kind} url={file.url} />
+            ))}
+          </div>
+        </div>
+      ) : null}
+      {detail.adCode ? (
+        <div>
+          <p className="mb-3 font-mono text-sm uppercase tracking-[0.16em] text-brand-text-secondary">Ad code</p>
+          <pre className="whitespace-pre-wrap break-all text-sm text-brand-text-primary">{detail.adCode}</pre>
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 function statusClass(status: UsageRightsStatus): string {
@@ -272,6 +388,10 @@ export default function PartnershipsPage() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [viewer, setViewer] = useState<UsageViewer | null>(null);
   const [rows, setRows] = useState<UsageRow[]>([]);
+  const [openIds, setOpenIds] = useState<string[]>([]);
+  const [details, setDetails] = useState<Record<string, PartnershipDetailModel | 'loading' | { error: string }>>({});
+  const detailsRef = useRef(details);
+  detailsRef.current = details;
   const [brandFilter, setBrandFilter] = useState('all');
 
   const load = useCallback(async () => {
@@ -361,6 +481,74 @@ export default function PartnershipsPage() {
   const scoped = activeFilter === 'all' ? rows : rows.filter((row) => row.brandId === activeFilter);
   const tableRows = sortUsageRights(scoped, today);
 
+  const loadDetail = useCallback(async (row: UsageRow) => {
+    if (detailsRef.current[row.id]) return;
+    if (previewMode) {
+      setDetails((current) => ({ ...current, [row.id]: previewDetail(row.id) }));
+      return;
+    }
+    setDetails((current) => ({ ...current, [row.id]: 'loading' }));
+    const client = createClient();
+    const { data, error: loadError } = await client
+      .from('submissions')
+      .select(`
+        meta_ad_ids, ad_code,
+        submission_files (id, file_name, file_url, file_type, media_format)
+      `)
+      .eq('id', row.id)
+      .maybeSingle();
+    if (loadError || !data) {
+      setDetails((current) => ({ ...current, [row.id]: { error: 'Could not load ads.' } }));
+      return;
+    }
+    const record = data as unknown as Record<string, unknown>;
+    const metaAdIds = Array.isArray(record.meta_ad_ids) ? record.meta_ad_ids as string[] : [];
+    const files = (record.submission_files as Array<{
+      id?: string;
+      file_name?: string | null;
+      file_url?: string | null;
+      file_type?: string | null;
+      media_format?: string | null;
+    }> | null) || [];
+    let liveAds: Array<{ ad_id: string; ad_name: string | null; thumbnail_url: string | null }> = [];
+    const ids = metaAdIds.map((id) => id.trim()).filter(Boolean);
+    if (ids.length > 0 && row.brandId) {
+      const loaded = await collectPagedRows<{ ad_id: string; ad_name: string | null; thumbnail_url: string | null }>(
+        (from, to) => client
+          .from('live_creatives')
+          .select('ad_id, ad_name, thumbnail_url')
+          .eq('brand_id', row.brandId)
+          .eq('platform', 'meta')
+          .in('ad_id', ids)
+          .order('ad_id', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to),
+      );
+      if (loaded.error) {
+        setDetails((current) => ({ ...current, [row.id]: { error: 'Could not load ads.' } }));
+        return;
+      }
+      liveAds = loaded.rows;
+    }
+    setDetails((current) => ({
+      ...current,
+      [row.id]: partnershipDetailModel({
+        metaAdIds,
+        adCode: (record.ad_code as string | null) || null,
+        files,
+        liveAds,
+        storageBaseUrl: STORAGE_BASE,
+      }),
+    }));
+  }, [previewMode]);
+
+  const toggleRow = (row: UsageRow) => {
+    setOpenIds((current) => (
+      current.includes(row.id) ? current.filter((id) => id !== row.id) : [...current, row.id]
+    ));
+    if (!detailsRef.current[row.id]) void loadDetail(row);
+  };
+
   const applyEnd = (id: string, usageEndDate: string | null, usagePerpetual: boolean) => {
     setRows((current) => current.map((row) => (
       row.id === id ? { ...row, usage_end_date: usageEndDate, usage_perpetual: usagePerpetual } : row
@@ -432,26 +620,51 @@ export default function PartnershipsPage() {
               ) : tableRows.map((row) => {
                 const days = usageRightsDaysLeft(today, row);
                 const status = usageRightsStatus(today, row);
+                const open = openIds.includes(row.id);
+                const label = partnershipCreatorLabel(row.creatorHandle, row.creatorName);
+                const detailId = `partnership-detail-${row.id}`;
                 return (
-                  <tr key={row.id} className="border-b border-line">
-                    <td className="px-4 py-4 text-base text-brand-text-primary">
-                      {partnershipCreatorLabel(row.creatorHandle, row.creatorName)}
-                    </td>
-                    <td className="px-4 py-4 text-base text-brand-text-secondary">{row.brandName || '—'}</td>
-                    <td className="px-4 py-4 text-base text-brand-text-secondary">{usageRightsStartText(row.usage_start_date)}</td>
-                    <td className="px-4 py-4 text-base text-brand-text-secondary">
-                      {viewer && canEditPartnershipUsageEnd(viewer, row) ? (
-                        <RightsEndCell
-                          row={row}
-                          preview={previewMode}
-                          onApply={applyEnd}
-                          onRevert={applyEnd}
-                        />
-                      ) : usageRightsEndText(row)}
-                    </td>
-                    <td className="px-4 py-4 text-base tabular-nums text-brand-text-primary">{days === null ? '' : days}</td>
-                    <td className={`px-4 py-4 text-base ${statusClass(status)}`}>{status}</td>
-                  </tr>
+                  <Fragment key={row.id}>
+                    <tr className="cursor-pointer border-b border-line" onClick={() => toggleRow(row)}>
+                      <td className="px-4 py-4 text-base text-brand-text-primary">
+                        <button
+                          type="button"
+                          aria-expanded={open}
+                          aria-controls={detailId}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            toggleRow(row);
+                          }}
+                          className="text-left text-base text-brand-text-primary"
+                        >
+                          {label}
+                        </button>
+                      </td>
+                      <td className="px-4 py-4 text-base text-brand-text-secondary">{row.brandName || '—'}</td>
+                      <td className="px-4 py-4 text-base text-brand-text-secondary">{usageRightsStartText(row.usage_start_date)}</td>
+                      <td className="px-4 py-4 text-base text-brand-text-secondary">
+                        {viewer && canEditPartnershipUsageEnd(viewer, row) ? (
+                          <div onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
+                            <RightsEndCell
+                              row={row}
+                              preview={previewMode}
+                              onApply={applyEnd}
+                              onRevert={applyEnd}
+                            />
+                          </div>
+                        ) : usageRightsEndText(row)}
+                      </td>
+                      <td className="px-4 py-4 text-base tabular-nums text-brand-text-primary">{days === null ? '' : days}</td>
+                      <td className={`px-4 py-4 text-base ${statusClass(status)}`}>{status}</td>
+                    </tr>
+                    {open ? (
+                      <tr id={detailId} className="border-b border-line">
+                        <td colSpan={6} className="bg-white/[0.02] px-4 py-5">
+                          <DetailBody detail={details[row.id] || 'loading'} />
+                        </td>
+                      </tr>
+                    ) : null}
+                  </Fragment>
                 );
               })}
             </tbody>
