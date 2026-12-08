@@ -2,6 +2,7 @@
 // The hourly sync and the one-time backfill both use these helpers.
 
 import { normalizeCreatorHandle } from '@/lib/partnership-approval';
+import { partnerHandleKey } from '@/lib/partnerships';
 import { graphBase } from '@/lib/live-creatives/graph';
 
 const COPY_SUFFIX = /\s*-\s*\(\d+\)\s*$/;
@@ -139,17 +140,44 @@ export function isBrandOwnPartner(input: {
   return own.includes(handle);
 }
 
+function knownUploaderHandle(input: {
+  brandId?: string | null;
+  handle: string;
+  existingRows?: readonly {
+    brandId: string;
+    creatorHandle?: string | null;
+    creatorName?: string | null;
+  }[];
+}): boolean {
+  const key = partnerHandleKey(input.handle);
+  const brandId = (input.brandId || '').trim();
+  if (!key || !brandId) return false;
+  return (input.existingRows || []).some((row) => {
+    if (row.brandId !== brandId) return false;
+    const theirs = partnerHandleKey(row.creatorHandle) || partnerHandleKey(row.creatorName);
+    return theirs === key;
+  });
+}
+
 /**
  * Handle the tracker should show for one flagged ad.
  * Trybe ads and the brand's own account are dropped.
- * An Instagram username is kept. An ad-name handle is kept only for the whitelist convention.
+ * An Instagram username is kept. An ad-name handle is kept for the whitelist
+ * convention, or when that handle already belongs to an uploader row on the same brand.
+ * The second case only attaches. It does not create a row.
  */
 export function surfacePartnerCreator(input: {
   adName?: string | null;
   creatorHandle?: string | null;
   creatorHandleSource?: 'instagram' | 'ad_name' | string | null;
+  brandId?: string | null;
   brandName?: string | null;
   brandSlug?: string | null;
+  existingRows?: readonly {
+    brandId: string;
+    creatorHandle?: string | null;
+    creatorName?: string | null;
+  }[];
 }): string | null {
   if (isTrybeAdName(input.adName)) return null;
   const handle = normalizeCreatorHandle(input.creatorHandle);
@@ -157,6 +185,7 @@ export function surfacePartnerCreator(input: {
   if (isBrandOwnPartner({ ...input, handle })) return null;
   if (input.creatorHandleSource === 'instagram') return handle;
   if (adNameUsesPartnerConvention(input.adName)) return handle;
+  if (knownUploaderHandle({ brandId: input.brandId, handle, existingRows: input.existingRows })) return handle;
   return null;
 }
 
