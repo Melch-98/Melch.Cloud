@@ -181,7 +181,7 @@ export default function LaunchedAdLinks({ isAdmin }: { isAdmin: boolean }) {
             const suggestions = suggestPartnershipAds(row.brandId, row.fileNames, ads, row.metaAdIds);
             const handle = partnershipCreatorLabel(row.creatorHandle, row.creatorName);
             return (
-              <li key={row.id} id={`link-${row.id}`} className="rounded-2xl border border-white/[0.06] px-4 py-3" style={{ backgroundColor: 'rgba(255,255,255,0.03)' }}>
+              <li key={row.id} id={`link-${row.id}`} className="rounded-2xl border border-white/[0.06] bg-surface-raised px-4 py-3">
                 <p className="text-sm font-semibold text-[#F5F5F8]">{handle}</p>
                 <p className="mt-1 text-xs text-gray-500">{row.brandName} · {row.batchName}</p>
                 {row.metaAdIds.length > 0 ? (
