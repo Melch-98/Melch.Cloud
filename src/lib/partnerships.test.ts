@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   adNameMatchesFileStem,
   batchKindBadges,
+  collectPagedRows,
   expiryGroup,
   fileStem,
   hidesPartnershipDownload,
@@ -160,6 +161,26 @@ describe('partnership end dates', () => {
       'amandapandapaige_whitelist_serum_12-08-2026 - (1)',
       'missing',
     ]);
+  });
+
+  it('pages past 1000 live rows and suggests a match from row 1200', async () => {
+    const total = 1395;
+    const ads = Array.from({ length: total }, (_, index) => ({
+      brand_id: 'mintier',
+      ad_id: `ad-${index}`,
+      ad_name: index === 1200 ? 'creator_whitelist_serum_12-08-2026' : `other_angle_${index}_12-01-2026`,
+      last_active: '2026-12-08',
+    }));
+    const calls: Array<[number, number]> = [];
+    const loaded = await collectPagedRows(async (from, to) => {
+      calls.push([from, to]);
+      return { data: ads.slice(from, to + 1), error: null };
+    });
+    expect(loaded.error).toBeNull();
+    expect(loaded.rows).toHaveLength(1395);
+    expect(calls).toEqual([[0, 999], [1000, 1999]]);
+    expect(suggestPartnershipAds('mintier', ['creator_whitelist_serum.mov'], loaded.rows.slice(0, 1000))).toEqual([]);
+    expect(suggestPartnershipAds('mintier', ['creator_whitelist_serum.mov'], loaded.rows).map((ad) => ad.ad_id)).toEqual(['ad-1200']);
   });
 
   it('hides download for a code-only batch and for a batch with no files', () => {
