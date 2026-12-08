@@ -38,17 +38,36 @@ import {
 import {
   EXPIRY_GROUP_LABEL,
   expiryGroup,
+  fileStem,
   groupPartnershipsByBrand,
   hidesPartnershipDownload,
+  linkedMetaAdIds,
+  linkedPartnershipAdNames,
+  partnershipCreatorLabel,
   partnershipTrackerTab,
   rowsForPartnershipTab,
   runningStatus,
+  suggestPartnershipAds,
+  uniqueLiveAds,
   usageEndLabel,
+  type PartnershipLiveAd,
   type PartnershipTrackerTab,
 } from '@/lib/partnerships';
 import { localToday, usageEndDateError } from '@/lib/usage-end-date';
 
 type BatchStatus = 'new' | 'building' | 'ready' | 'launched';
+
+function previewLiveAds(): PartnershipLiveAd[] {
+  return [
+    { brand_id: 'brand-mintier', ad_id: 'ad-amanda', ad_name: 'amandapandapaige_whitelist_serum_12-01-2026', last_active: '2026-12-08T08:00:00Z' },
+    { brand_id: 'brand-mintier', ad_id: 'ad-amanda', ad_name: 'amandapandapaige_whitelist_serum_12-01-2026', last_active: '2026-12-08T08:00:00Z' },
+    { brand_id: 'brand-mintier', ad_id: 'ad-amanda-other', ad_name: 'amandapandapaige_other_angle_12-02-2026', last_active: '2026-12-08T08:00:00Z' },
+    { brand_id: 'brand-mintier', ad_id: 'ad-sam', ad_name: 'sam_whitelist_serum_12-02-2026 - (1)', last_active: '2026-12-07T08:00:00Z' },
+    { brand_id: 'brand-mintier', ad_id: 'ad-lee', ad_name: 'lee_whitelist_serum_12-03-2026', last_active: '2026-12-08T08:00:00Z' },
+    { brand_id: 'brand-mintier', ad_id: 'ad-jules', ad_name: 'jules_partnership_code_12-04-2026', last_active: '2026-12-06T08:00:00Z' },
+    { brand_id: 'brand-other', ad_id: 'ad-noor', ad_name: 'noor_whitelist_serum_12-04-2026', last_active: '2026-12-05T08:00:00Z' },
+  ];
+}
 
 function previewBatches(): PartnershipBatch[] {
   const base = {
@@ -76,8 +95,8 @@ function previewBatches(): PartnershipBatch[] {
       batch_name: 'MNT_261201_0001',
       brand_id: 'brand-mintier',
       brand_name: 'Mintier',
-      creator_name: 'Jane',
-      creator_social_handle: '@jane',
+      creator_name: 'https://www.instagram.com/amandapandapaige/?hl=en',
+      creator_social_handle: '@AmandaPandaPaige ',
       batch_status: 'launched',
       created_at: '2026-12-01T12:00:00Z',
       usage_end_date: '2026-12-20',
@@ -86,6 +105,7 @@ function previewBatches(): PartnershipBatch[] {
       permission_status: 'APPROVED',
       partnership_delivery: 'files',
       ad_code: null,
+      files: [{ id: 'file-amanda', file_name: 'amandapandapaige_whitelist_serum.mov', product_name: 'Serum' }],
     },
     {
       ...base,
@@ -103,6 +123,7 @@ function previewBatches(): PartnershipBatch[] {
       permission_status: 'APPROVED',
       partnership_delivery: 'files',
       ad_code: null,
+      files: [{ id: 'file-sam', file_name: 'sam_whitelist_serum.mov', product_name: 'Serum' }],
     },
     {
       ...base,
@@ -156,6 +177,7 @@ function previewBatches(): PartnershipBatch[] {
       permission_status: 'PENDING',
       partnership_delivery: 'files',
       ad_code: null,
+      files: [{ id: 'file-noor', file_name: 'noor_whitelist_serum.mov', product_name: 'Serum' }],
     },
     {
       ...base,
@@ -173,6 +195,8 @@ function previewBatches(): PartnershipBatch[] {
       permission_status: 'APPROVED',
       partnership_delivery: 'files',
       ad_code: null,
+      meta_ad_ids: ['ad-lee'],
+      files: [{ id: 'file-lee', file_name: 'lee_whitelist_serum.mov', product_name: 'Serum' }],
     },
   ];
 }
@@ -263,6 +287,55 @@ function productOf(batch: PartnershipBatch): string | null {
   return fromFile || null;
 }
 
+function LiveAdPicker({
+  batchId,
+  ads,
+  onLink,
+}: {
+  batchId: string;
+  ads: PartnershipLiveAd[];
+  onLink: (adId: string) => void;
+}) {
+  const [query, setQuery] = useState('');
+  const q = query.trim().toLowerCase();
+  const matches = ads.filter((ad) => {
+    if (!q) return true;
+    const name = (ad.ad_name || '').toLowerCase();
+    return name.includes(q) || ad.ad_id.toLowerCase().includes(q);
+  }).slice(0, 6);
+  return (
+    <div>
+      <label className="font-mono text-xs uppercase tracking-[0.16em] text-brand-text-secondary" htmlFor={`pick-${batchId}`}>
+        Search live ads
+      </label>
+      <input
+        id={`pick-${batchId}`}
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        placeholder="Search this brand's ads"
+        className={`${trackerFieldClass} mt-1.5 w-full`}
+        style={trackerFieldStyle}
+      />
+      <ul className="mt-2 space-y-2">
+        {matches.map((ad) => (
+          <li key={ad.ad_id} className="flex items-center justify-between gap-2">
+            <span className="min-w-0 truncate text-sm text-gray-300">{ad.ad_name || ad.ad_id}</span>
+            <button
+              type="button"
+              className={actionClass}
+              style={{ color: '#C8B89A', backgroundColor: 'rgba(200,184,154,0.12)' }}
+              onClick={() => onLink(ad.ad_id)}
+            >
+              Link
+            </button>
+          </li>
+        ))}
+        {matches.length === 0 ? <li className="text-sm text-gray-500">No live ads match</li> : null}
+      </ul>
+    </div>
+  );
+}
+
 function PartnershipCard({
   batch,
   isAdmin,
@@ -275,6 +348,9 @@ function PartnershipCard({
   onSaveAds,
   onTermsSaved,
   brandUnreadable,
+  liveAds,
+  launchPrompt,
+  onSkipLaunch,
   startOpen = false,
 }: {
   batch: PartnershipBatch;
@@ -294,6 +370,9 @@ function PartnershipCard({
     usage_end_date: string | null;
   }) => void;
   brandUnreadable: string | null;
+  liveAds: PartnershipLiveAd[];
+  launchPrompt: boolean;
+  onSkipLaunch: () => void;
   startOpen?: boolean;
 }) {
   const [open, setOpen] = useState(startOpen);
@@ -305,8 +384,13 @@ function PartnershipCard({
   const [termsMessage, setTermsMessage] = useState('');
   const [termsBusy, setTermsBusy] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [adIds, setAdIds] = useState((batch.meta_ad_ids || []).join(', '));
+  const adIdKey = (batch.meta_ad_ids || []).join(', ');
+  const [adIds, setAdIds] = useState(adIdKey);
   const [adsMessage, setAdsMessage] = useState('');
+  const [pickerOpen, setPickerOpen] = useState(false);
+  useEffect(() => {
+    setAdIds(adIdKey);
+  }, [adIdKey]);
   const config = statusConfig[batch.batch_status];
   const endLabel = usageEndLabel(batch);
   const product = productOf(batch);
@@ -419,7 +503,24 @@ function PartnershipCard({
   };
 
   const stop = stopChip(batch, localToday());
-  const approvalText = brandUnreadable && !batch.permission_accepted_on
+  const creatorLabel = partnershipCreatorLabel(batch.creator_social_handle, batch.creator_name);
+  const stems = Array.from(new Set(batch.files.map((file) => fileStem(file.file_name)).filter(Boolean)));
+  const linkedIds = linkedMetaAdIds(batch);
+  const linkedNames = linkedPartnershipAdNames(batch.brand_id, linkedIds, liveAds);
+  const suggestions = linkedIds.length === 0
+    ? suggestPartnershipAds(batch.brand_id, batch.files.map((file) => file.file_name), liveAds)
+    : [];
+  const canPick = isAdmin && linkedIds.length === 0 && suggestions.length === 0;
+  const linkAd = (adId: string) => {
+    const next = Array.from(new Set([...linkedIds, adId]));
+    onSaveAds(batch.id, next);
+    setAdsMessage('');
+  };
+  const unlinkAd = (adId: string) => {
+    onSaveAds(batch.id, linkedIds.filter((id) => id !== adId));
+    setAdsMessage('');
+  };
+  const approvalText = brandUnreadable && polled && !batch.permission_accepted_on
     ? 'Can\'t read Meta approvals'
     : statusLabel
       ? statusLabel
@@ -434,18 +535,25 @@ function PartnershipCard({
       id={`batch-${batch.id}`}
       className={`${panelClass} ${panelHoverClass} overflow-hidden`}
     >
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-baseline gap-x-2">
-            <span className="text-sm font-semibold text-[#F5F5F8]">{batch.creator_name || 'No creator name'}</span>
-            {batch.creator_social_handle ? (
-              <span className="text-sm" style={{ color: '#ABABAB' }}>{batch.creator_social_handle}</span>
-            ) : null}
-          </div>
-          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-400">
-            {batch.brand_name ? <span>{batch.brand_name}</span> : null}
-            <span>{batch.batch_name}</span>
-            {product ? <span>{product}</span> : null}
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-3 px-4 py-3">
+        <div className="min-w-[min(100%,18rem)] flex-1">
+          <p className="text-sm font-semibold text-[#F5F5F8]">{creatorLabel}</p>
+          <div className="mt-1 flex flex-col items-start gap-2">
+            {linkedIds.length > 0 ? (
+              linkedNames.map((name, index) => (
+                <p key={linkedIds[index]} className="text-sm text-gray-300">{name}</p>
+              ))
+            ) : (
+              <div className="flex flex-wrap items-center gap-2">
+                {stems.length > 0 ? <span className="text-sm text-gray-400">{stems.join(' · ')}</span> : null}
+                <span
+                  className="rounded-full px-2.5 py-1 text-xs font-semibold uppercase tracking-wider"
+                  style={{ color: '#6B6560', background: 'rgba(107,101,96,0.14)' }}
+                >
+                  Not linked to Meta
+                </span>
+              </div>
+            )}
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -519,8 +627,57 @@ function PartnershipCard({
           </button>
         </div>
       </div>
+      {suggestions.length > 0 || canPick || (launchPrompt && isAdmin) ? (
+        <div className="space-y-2 border-t px-4 py-2" style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
+          {launchPrompt && isAdmin ? (
+            <p className="text-sm text-gray-400">Link a live ad now, or skip. Nothing is linked until you choose.</p>
+          ) : null}
+          {suggestions.map((ad) => (
+            <div key={ad.ad_id} className="flex items-center gap-2">
+              <span className="shrink-0 font-mono text-xs uppercase tracking-[0.16em] text-brand-gold">Suggested</span>
+              <span className="min-w-0 flex-1 truncate text-sm text-gray-300">{ad.ad_name || ad.ad_id}</span>
+              {isAdmin ? (
+                <button
+                  type="button"
+                  className={buttonClass}
+                  onClick={() => linkAd(ad.ad_id)}
+                  aria-label={`Link ${ad.ad_name || ad.ad_id}`}
+                >
+                  Link
+                </button>
+              ) : null}
+            </div>
+          ))}
+          {canPick && !pickerOpen ? (
+            <button
+              type="button"
+              className={buttonClass}
+              onClick={() => setPickerOpen(true)}
+            >
+              Link Meta ad
+            </button>
+          ) : null}
+          {canPick && pickerOpen ? (
+            <LiveAdPicker batchId={batch.id} ads={uniqueLiveAds(batch.brand_id, liveAds)} onLink={linkAd} />
+          ) : null}
+          {launchPrompt && isAdmin ? (
+            <button
+              type="button"
+              className={buttonClass}
+              onClick={onSkipLaunch}
+            >
+              Skip
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       {open ? (
         <div className="space-y-4 border-t px-4 py-4" style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
+          {running ? <p className="text-sm" style={{ color: '#9AADCC' }}>{running}</p> : null}
+          <div className="text-sm text-gray-400">
+            <p>{batch.batch_name}</p>
+            {product ? <p className="mt-1 text-gray-300">{product}</p> : null}
+          </div>
           <div className="flex flex-wrap items-center gap-2">
             <label className="text-sm text-gray-500" htmlFor={`length-${batch.id}`}>Agreement</label>
             <input
@@ -647,6 +804,7 @@ function PartnershipCard({
           {batch.rights_terms ? (
             <p className="whitespace-pre-wrap text-sm leading-6 text-gray-300">{batch.rights_terms}</p>
           ) : null}
+          {isAdmin ? (
           <div>
             <label className="text-sm text-gray-400" htmlFor={`ads-${batch.id}`}>Meta ad ids</label>
             <div className="mt-1.5 flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -671,9 +829,24 @@ function PartnershipCard({
                 Save
               </button>
             </div>
-            {running ? <p className="mt-2 text-sm" style={{ color: '#9AADCC' }}>{running}</p> : null}
+            {linkedIds.length > 0 ? (
+              <div className="mt-2 flex flex-wrap gap-2">
+                {linkedIds.map((id, index) => (
+                  <button
+                    key={id}
+                    type="button"
+                    className={buttonClass}
+                    onClick={() => unlinkAd(id)}
+                    aria-label={`Unlink ${linkedNames[index] || id}`}
+                  >
+                    Unlink
+                  </button>
+                ))}
+              </div>
+            ) : null}
             {adsMessage ? <p className="mt-2 text-sm text-gray-500">{adsMessage}</p> : null}
           </div>
+          ) : null}
           {batch.files.length > 0 ? (
             <ul className="space-y-2">
               {batch.files.map((file) => (
@@ -757,7 +930,8 @@ export default function PartnershipsPage() {
   const [approvalDetails, setApprovalDetails] = useState<Record<string, string>>({});
   const [tab, setTab] = useState<PartnershipTrackerTab>('active');
   const [unreadIds, setUnreadIds] = useState<Set<string>>(new Set());
-  const [liveRows, setLiveRows] = useState<Array<{ brand_id: string; ad_id: string; last_active: string | null }>>([]);
+  const [liveRows, setLiveRows] = useState<PartnershipLiveAd[]>([]);
+  const [launchPromptId, setLaunchPromptId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (
@@ -768,6 +942,7 @@ export default function PartnershipsPage() {
       setPreviewMode(true);
       setIsAdmin(true);
       setBatches(previewBatches());
+      setLiveRows(previewLiveAds());
       setApprovalErrors({ 'brand-mintier': 'Partnership Meta token not set up yet' });
       setApprovalDetails({ 'brand-mintier': 'token missing instagram_basic, pages_show_list' });
       setUnreadIds(new Set(['batch-notice']));
@@ -888,19 +1063,17 @@ export default function PartnershipsPage() {
         if (!notice.read_at) unread.add(notice.submission_id);
       }
       setUnreadIds(unread);
-
-      const adIds = Array.from(new Set(mapped.flatMap((batch) => batch.meta_ad_ids)));
-      if (adIds.length > 0) {
-        const { data: creatives } = await supabase
-          .from('live_creatives')
-          .select('brand_id, ad_id, last_active')
-          .in('ad_id', adIds);
-        setLiveRows((creatives || []) as Array<{ brand_id: string; ad_id: string; last_active: string | null }>);
-      } else {
-        setLiveRows([]);
-      }
     } else {
       setUnreadIds(new Set());
+    }
+    if (brandIds.length > 0) {
+      const { data: creatives } = await supabase
+        .from('live_creatives')
+        .select('brand_id, ad_id, ad_name, last_active')
+        .eq('platform', 'meta')
+        .in('brand_id', brandIds);
+      setLiveRows((creatives || []) as PartnershipLiveAd[]);
+    } else {
       setLiveRows([]);
     }
     setError(null);
@@ -943,24 +1116,26 @@ export default function PartnershipsPage() {
   };
 
   const saveAds = async (id: string, ids: string[]) => {
-    const { error: saveError } = await supabase.from('submissions').update({ meta_ad_ids: ids }).eq('id', id);
-    if (saveError) {
-      setError(saveError.message);
-      return;
+    if (!previewMode) {
+      const { error: saveError } = await supabase.from('submissions').update({ meta_ad_ids: ids }).eq('id', id);
+      if (saveError) {
+        setError(saveError.message);
+        return;
+      }
     }
     setBatches((prev) => prev.map((batch) => (batch.id === id ? { ...batch, meta_ad_ids: ids } : batch)));
-    if (ids.length === 0) return;
-    const { data: creatives } = await supabase
-      .from('live_creatives')
-      .select('brand_id, ad_id, last_active')
-      .in('ad_id', ids);
-    setLiveRows((prev) => {
-      const next = prev.filter((row) => !ids.includes(row.ad_id));
-      return next.concat((creatives || []) as Array<{ brand_id: string; ad_id: string; last_active: string | null }>);
-    });
+    if (ids.length > 0) setLaunchPromptId((current) => (current === id ? null : current));
   };
 
   const markRead = async (id: string) => {
+    if (previewMode) {
+      setUnreadIds((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+      return;
+    }
     const readAt = new Date().toISOString();
     const { error: readError } = await supabase
       .from('usage_notices')
@@ -998,6 +1173,9 @@ export default function PartnershipsPage() {
       setBatches((prev) => prev.map((item) => (item.id === id ? { ...item, ...patch } : item)));
     },
     brandUnreadable: approvalErrors[batch.brand_id] || null,
+    liveAds: liveRows,
+    launchPrompt: launchPromptId === batch.id,
+    onSkipLaunch: () => setLaunchPromptId((current) => (current === batch.id ? null : current)),
   });
   const expandFirst = process.env.NODE_ENV !== 'production'
     && typeof window !== 'undefined'
@@ -1027,19 +1205,22 @@ export default function PartnershipsPage() {
   };
 
   const changeStatus = async (id: string, status: BatchStatus) => {
-    const { data: { session } } = await supabase.auth.getSession();
-    const res = await fetch('/api/batch-status', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
-      },
-      body: JSON.stringify({ submissionId: id, status }),
-    });
-    if (!res.ok) {
-      setError('Failed to update status');
-      return;
+    if (!previewMode) {
+      const { data: { session } } = await supabase.auth.getSession();
+      const res = await fetch('/api/batch-status', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
+        },
+        body: JSON.stringify({ submissionId: id, status }),
+      });
+      if (!res.ok) {
+        setError('Failed to update status');
+        return;
+      }
     }
+    const current = batches.find((batch) => batch.id === id);
     setBatches((prev) =>
       prev.map((batch) =>
         batch.id === id
@@ -1047,6 +1228,9 @@ export default function PartnershipsPage() {
           : batch
       )
     );
+    if (status === 'launched' && current && linkedMetaAdIds(current).length === 0) {
+      setLaunchPromptId(id);
+    }
   };
 
   const download = async (id: string) => {
@@ -1137,7 +1321,7 @@ export default function PartnershipsPage() {
             { key: 'active', label: 'Active', icon: Rocket, count: tabCounts.active },
             { key: 'ending', label: 'Ending soon', icon: CalendarClock, count: tabCounts.ending },
             { key: 'ended', label: 'Ended', icon: Archive, count: tabCounts.ended },
-            { key: 'approval', label: 'Awaiting approval', icon: KeyRound, count: tabCounts.approval },
+            { key: 'approval', label: 'Pending Meta approval', icon: KeyRound, count: tabCounts.approval },
           ]}
         />
 
@@ -1145,7 +1329,7 @@ export default function PartnershipsPage() {
           <KpiCard value={String(tabCounts.active)} caption="Active" description="Running with time left" />
           <KpiCard value={String(tabCounts.ending)} caption="Ending in 7 days" description="Stop date inside the week" />
           <KpiCard value={String(tabCounts.ended)} caption="Overdue" description="Past the stop date" />
-          <KpiCard value={String(tabCounts.approval)} caption="Awaiting approval" description="Ad codes and pending files" />
+          <KpiCard value={String(tabCounts.approval)} caption="Pending Meta approval" description="No accepted day, no linked ad, still before the stop date" />
         </div>
 
         {!groupByBrand ? brands.filter(([id]) => approvalErrors[id] && (activeFilter === 'all' || activeFilter === id)).map(([id, name]) => (
@@ -1158,14 +1342,14 @@ export default function PartnershipsPage() {
         {tabRows.length === 0 ? (
           <Panel className="px-6 py-16 text-center">
             <p className="font-mono text-xs uppercase tracking-[0.18em] text-brand-gold">
-              {tab === 'needs-action' ? 'Needs action' : tab === 'active' ? 'Active' : tab === 'ending' ? 'Ending soon' : tab === 'ended' ? 'Ended' : 'Awaiting approval'}
+              {tab === 'needs-action' ? 'Needs action' : tab === 'active' ? 'Active' : tab === 'ending' ? 'Ending soon' : tab === 'ended' ? 'Ended' : 'Pending Meta approval'}
             </p>
             <p className="mt-2 text-sm" style={{ color: '#666' }}>
               {tab === 'needs-action' && 'Nothing needs action. Stop dates are outside the next 7 days and notices are read.'}
               {tab === 'active' && 'No active partnerships. New work with a stop date ahead shows up here.'}
               {tab === 'ending' && 'Nothing ends in the next 7 days.'}
               {tab === 'ended' && 'No partnerships have passed their stop date.'}
-              {tab === 'approval' && 'No ad codes or file partnerships are waiting on approval.'}
+              {tab === 'approval' && 'No partnerships are waiting on Meta approval.'}
             </p>
           </Panel>
         ) : groupByBrand ? (
