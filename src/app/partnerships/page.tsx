@@ -236,7 +236,7 @@ function RightsEndCell({
         onBlur={(event) => {
           void commit(event.currentTarget.value);
         }}
-        className="h-8 max-w-[11rem] rounded-md px-2 text-sm text-brand-text-primary disabled:opacity-50"
+        className="h-10 w-full max-w-[13rem] rounded-md px-3 text-base text-brand-text-primary disabled:opacity-50"
         style={{
           colorScheme: 'dark',
           backgroundColor: 'rgba(255,255,255,0.04)',
@@ -252,7 +252,7 @@ function RightsEndCell({
             setDraft('');
             void commit('');
           }}
-          className="text-sm text-brand-text-secondary disabled:opacity-50"
+          className="text-base text-brand-text-secondary disabled:opacity-50"
         >
           ×
         </button>
@@ -388,8 +388,8 @@ export default function PartnershipsPage() {
 
   return (
     <Navbar>
-      <div className="min-h-screen max-w-6xl px-6 py-12 text-brand-text-primary md:px-10 md:py-16">
-        <div className="mb-12 flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+      <div className="min-h-screen w-full p-6 text-brand-text-primary md:p-8">
+        <div className="mb-8 flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
           <SectionHeading
             as="h1"
             eyebrow="Partnerships"
@@ -411,21 +411,21 @@ export default function PartnershipsPage() {
         {error ? <p className="mb-6 text-sm text-chart-coral">{error}</p> : null}
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[44rem] border-collapse text-left text-sm">
+          <table className="w-full min-w-[56rem] border-collapse text-left text-base">
             <thead>
-              <tr className="border-b border-line font-mono text-xs uppercase tracking-[0.16em] text-brand-text-secondary">
-                <th className="px-3 py-3 font-medium">Creator</th>
-                <th className="px-3 py-3 font-medium">Brand</th>
-                <th className="px-3 py-3 font-medium">Rights start</th>
-                <th className="px-3 py-3 font-medium">Rights end</th>
-                <th className="px-3 py-3 font-medium">Days left</th>
-                <th className="px-3 py-3 font-medium">Status</th>
+              <tr className="border-b border-line font-mono text-sm uppercase tracking-[0.16em] text-brand-text-secondary">
+                <th className="min-w-[11rem] px-4 py-4 font-medium">Creator</th>
+                <th className="min-w-[9rem] px-4 py-4 font-medium">Brand</th>
+                <th className="min-w-[9rem] px-4 py-4 font-medium">Rights start</th>
+                <th className="min-w-[14rem] px-4 py-4 font-medium">Rights end</th>
+                <th className="min-w-[7rem] px-4 py-4 font-medium">Days left</th>
+                <th className="min-w-[10rem] px-4 py-4 font-medium">Status</th>
               </tr>
             </thead>
             <tbody>
               {tableRows.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-3 py-8 text-sm text-brand-text-secondary">
+                  <td colSpan={6} className="px-4 py-10 text-base text-brand-text-secondary">
                     No partnerships.
                   </td>
                 </tr>
@@ -434,12 +434,12 @@ export default function PartnershipsPage() {
                 const status = usageRightsStatus(today, row);
                 return (
                   <tr key={row.id} className="border-b border-line">
-                    <td className="px-3 py-3 text-sm text-brand-text-primary">
+                    <td className="px-4 py-4 text-base text-brand-text-primary">
                       {partnershipCreatorLabel(row.creatorHandle, row.creatorName)}
                     </td>
-                    <td className="px-3 py-3 text-sm text-brand-text-secondary">{row.brandName || '—'}</td>
-                    <td className="px-3 py-3 text-sm text-brand-text-secondary">{usageRightsStartText(row.usage_start_date)}</td>
-                    <td className="px-3 py-3 text-sm text-brand-text-secondary">
+                    <td className="px-4 py-4 text-base text-brand-text-secondary">{row.brandName || '—'}</td>
+                    <td className="px-4 py-4 text-base text-brand-text-secondary">{usageRightsStartText(row.usage_start_date)}</td>
+                    <td className="px-4 py-4 text-base text-brand-text-secondary">
                       {viewer && canEditPartnershipUsageEnd(viewer, row) ? (
                         <RightsEndCell
                           row={row}
@@ -449,8 +449,8 @@ export default function PartnershipsPage() {
                         />
                       ) : usageRightsEndText(row)}
                     </td>
-                    <td className="px-3 py-3 text-sm tabular-nums text-brand-text-primary">{days === null ? '' : days}</td>
-                    <td className={`px-3 py-3 text-sm ${statusClass(status)}`}>{status}</td>
+                    <td className="px-4 py-4 text-base tabular-nums text-brand-text-primary">{days === null ? '' : days}</td>
+                    <td className={`px-4 py-4 text-base ${statusClass(status)}`}>{status}</td>
                   </tr>
                 );
               })}
