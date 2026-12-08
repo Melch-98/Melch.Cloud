@@ -23,6 +23,7 @@ import {
   Type,
   Activity,
   LineChart,
+  TrendingUp,
   Video,
   Home,
   Trophy,
@@ -166,16 +167,24 @@ export default function Navbar({ children }: { children?: React.ReactNode }) {
       roles: ['admin'],
     },
     {
-      label: 'Campaigns',
+      label: 'Performance',
       href: '/analytics/campaigns',
-      icon: Activity,
+      icon: TrendingUp,
       roles: ['admin', 'founder', 'strategist'],
-    },
-    {
-      label: 'New Reach',
-      href: '/analytics/reach',
-      icon: LineChart,
-      roles: ['admin', 'founder', 'strategist'],
+      children: [
+        {
+          label: 'Campaigns',
+          href: '/analytics/campaigns',
+          icon: Activity,
+          roles: ['admin', 'founder', 'strategist'],
+        },
+        {
+          label: 'New Reach',
+          href: '/analytics/reach',
+          icon: LineChart,
+          roles: ['admin', 'founder', 'strategist'],
+        },
+      ],
     },
       { label: 'Creative Analytics', href: '/analytics', icon: Sparkles, roles: ['admin', 'strategist', 'founder'], badge: 'Beta', children: [
         { label: 'Top Creatives', href: '/analytics', icon: Sparkles },
@@ -254,10 +263,12 @@ export default function Navbar({ children }: { children?: React.ReactNode }) {
   const isParentActive = (link: NavLink) =>
     link.children ? link.children.some((c) => pathname === c.href) : false;
 
-  // Auto-expand parents whose children are active
+  // Auto-expand parents whose children are active. Scan the full config,
+  // not the role-filtered list: the profile role arrives after first paint,
+  // and a direct visit to a child route should already be open.
   useEffect(() => {
     const newExpanded = new Set<string>();
-    visibleLinks.forEach((link) => {
+    navLinks.forEach((link) => {
       if (link.children && link.children.some((c) => pathname === c.href)) {
         newExpanded.add(link.label);
       }
