@@ -22,6 +22,7 @@ import {
   Sparkles,
   Type,
   Activity,
+  LineChart,
   Video,
   Home,
   Trophy,
@@ -168,6 +169,12 @@ export default function Navbar({ children }: { children?: React.ReactNode }) {
       label: 'Campaigns',
       href: '/analytics/campaigns',
       icon: Activity,
+      roles: ['admin', 'founder', 'strategist'],
+    },
+    {
+      label: 'New Reach',
+      href: '/analytics/reach',
+      icon: LineChart,
       roles: ['admin', 'founder', 'strategist'],
     },
       { label: 'Creative Analytics', href: '/analytics', icon: Sparkles, roles: ['admin', 'strategist', 'founder'], badge: 'Beta', children: [

@@ -15,6 +15,10 @@
     {
       "path": "/api/cron/live-creatives",
       "schedule": "10 * * * *"
+    },
+    {
+      "path": "/api/cron/meta-reach",
+      "schedule": "25 * * * *"
     }
   ]
 }

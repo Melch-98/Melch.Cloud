@@ -49,7 +49,8 @@ Design: warm near-black `#110f0d`, text `#f5f5f8`, gold `#c8b89a` (`brand.*` in 
 | `/auth/set-password` | public (one-time link) | Set a password from an invite or recovery link, then enter the app |
 | `/admin/onboard` | admin / founder | Onboarding wizard (create brand, integrations, invite users, archive) |
 | `/admin/dropbox` | admin | Dropbox connect page. `GET /api/auth/dropbox/start` and `GET /api/auth/dropbox/callback` require a signed-in admin (session cookie or bearer). The callback verifies an HMAC-signed `state` bound to that admin (10 minutes, `DROPBOX_APP_SECRET`) before exchanging the code. Upload sync still uses the stored `integrations` refresh token. |
-| `/analytics/campaigns` | admin / founder / strategist | Campaign performance from Meta and Google |
+| `/analytics/campaigns` | admin / founder / strategist | Campaign performance from Meta and Google. The header links to New reach vs spend. |
+| `/analytics/reach` | admin / strategist / founder | New reach vs spend. 7-day average of daily Meta account reach and total spend, plus reach per $1. Nav item **New Reach**, under Campaigns. Non-admins are locked to `users_profile.brand_id`. Archived brands are omitted. |
 | `/analytics/efficiency`, `/analytics/ltv-cohorts`, `/analytics/forecast`, `/analytics/creative-matrix`, `/analytics/ad-perspective`, `/analytics/daily-pnl`, `/analytics/geo-performance`, `/analytics/landing-pages` | — | Retired. Permanent redirects to `/dashboard` (`next.config.mjs`). |
 | `/analytics/trybe-program` | admin / strategist / founder | Trybe Program Overview (read-only). Nav: Creative Analytics → **Trybe Program**. Excludes FOND. |
 | `/analytics` (+ copy) | role-gated | Creative analytics. Top Creatives filters and groups by the landing-page product (`live_creatives`). |
@@ -92,6 +93,14 @@ Prefer service-role clients only on the server. Browser uses anon key + RLS.
 - v1 is **read-only** (no approve/reject). Contract and endpoint list: `docs/TRYBE_API_LOCKED.md`. Client: `src/lib/trybe-api.ts`.
 - Top ads do not invent spend. Trybe submissions expose `ads.count` and a date range, not per-ad spend. Cards are one creative per `trybe_id`. Spend/impressions/purchases come from a Meta join when `ad_name` contains `trybe=<id>`; otherwise show n/a.
 
+## New reach vs spend
+
+Page: `/analytics/reach`. Stored rows: `meta_reach_daily`. Sync state: `meta_reach_sync`. Cron: `GET /api/cron/meta-reach` hourly at :25 (`Bearer CRON_SECRET`). Read: `GET /api/meta-reach`. Apply `supabase/migrations/add_meta_reach_daily.sql` before the cron can write. Deploy does not apply it.
+
+New reach is Meta’s `user_segment_key` breakdown, prospecting bucket only (`new` / `prospecting`), requested at `level=account` with `time_increment=1`. That breakdown is documented for Advantage+ shopping campaigns. Engaged and existing are not added in. The same run requests account spend and reach with no breakdown, so spend is the whole account for that day. Each stored reach number is unique people that day. The chart averages seven of those days. It does not add them. Reach per $1 is the reach average divided by the spend average.
+
+When the breakdown errors, comes back empty, or only returns a key this app does not recognize, the row’s `new_reach` stays null and the chart is labeled **Total reach**. A failed breakdown does not wipe a new-audience number already stored. The first runs walk back 365 days, 90 days at a time. After that, a brand refreshes the last 14 days once the last success is 20 hours old. A dead Meta token stops the rest of the run.
+
 ## Reporting currency
 
 Campaigns convert Meta and Google spend into one reporting currency. Resolution (`src/lib/currency.ts` `resolveReportingCurrency`): explicit override, then Meta account currency, then Google customer currency, then USD. The helper still accepts a shop override; no current page passes one. Shared formatters: `makeFmt` in `src/lib/format.ts`. FX is a USD pivot from `open.er-api.com` (1h cache, static fallback). Notes: `docs/currency.md`.
@@ -128,5 +137,5 @@ Step 1 is rules-based. No AI. `GET /api/cron/live-creatives` runs hourly at minu
 
 - Path alias: `@/*` → `src/*`.
 - Local: `npm install` then `npm run dev` (needs env mirroring Vercel for real data).
-- Cron: `vercel.json` → `/api/cron/sync-pending` every 5 minutes (Dropbox resume), `/api/cron/ad-activity` every 15 minutes, and `/api/cron/live-creatives` hourly at minute 10. All use `CRON_SECRET`. The 5-minute Dropbox cron is already running in production, so this project accepts sub-daily schedules.
+- Cron: `vercel.json` → `/api/cron/sync-pending` every 5 minutes (Dropbox resume), `/api/cron/ad-activity` every 15 minutes, `/api/cron/live-creatives` hourly at minute 10, and `/api/cron/meta-reach` hourly at minute 25. All use `CRON_SECRET`. The 5-minute Dropbox cron is already running in production, so this project accepts sub-daily schedules.
 - Agents: prefer this file over archived Hermes. Update **this** file when product truth changes.

@@ -645,6 +645,9 @@ export default function CampaignPerformancePage() {
             <p className="text-xs mt-0.5" style={{ color: '#555' }}>
               {selectedBrand ? `${selectedBrand.name} — ` : ''}Cross-platform campaign metrics and trends
             </p>
+            <a href="/analytics/reach" className="mt-1 inline-flex text-sm font-semibold" style={{ color: GOLD }}>
+              New reach vs spend
+            </a>
           </div>
 
           <div className="flex items-center gap-2">
