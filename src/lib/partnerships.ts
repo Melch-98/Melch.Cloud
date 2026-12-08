@@ -246,6 +246,11 @@ export function linkedMetaAdIds(row: { meta_ad_ids?: readonly string[] | null })
   return (row.meta_ad_ids || []).map((id) => id.trim()).filter(Boolean);
 }
 
+/** Tracker and the uploader list both skip a brand once it is archived. */
+export function partnershipBrandIsListed(brand: { archived_at?: string | null } | null | undefined): boolean {
+  return !brand?.archived_at;
+}
+
 /**
  * One identity for the collapsed card.
  * A filled handle wins. An empty handle falls back to the creator name,
@@ -387,10 +392,50 @@ export function appendMetaAdIds(existing: readonly string[], add: readonly strin
   return next;
 }
 
+/**
+ * Postgres text[] literal. postgrest-js 2.101.1 turns a JS array into `eq.a,b`
+ * with no braces, which Postgres rejects. Callers pass this string to
+ * `.filter(column, 'eq', literal)` instead of `.eq(column, array)`.
+ * An empty list is `{}`. Quotes and backslashes inside a value are escaped.
+ */
+export function toPgTextArray(values: readonly string[]): string {
+  if (values.length === 0) return '{}';
+  const quoted = values.map((value) => {
+    const escaped = value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+    return `"${escaped}"`;
+  });
+  return `{${quoted.join(',')}}`;
+}
+
 /** Remove one id. The others stay. */
 export function removeMetaAdId(existing: readonly string[], removeId: string): string[] {
   const target = removeId.trim();
   return existing.map((id) => id.trim()).filter((id) => id && id !== target);
+}
+
+/**
+ * Read the stored ids, apply the change, and write only if that stored value
+ * is still there. A lost write retries against the newer row, so two clicks
+ * cannot replace each other's ids.
+ */
+export async function commitMetaAdIds(input: {
+  read: () => Promise<{ ids: string[] | null; error: string | null }>;
+  writeIfUnchanged: (seen: string[] | null, next: string[]) => Promise<{ wrote: boolean; error: string | null }>;
+  change: (current: string[]) => string[];
+  attempts?: number;
+}): Promise<{ ids: string[]; error: string | null }> {
+  const attempts = input.attempts ?? 5;
+  let last: string[] = [];
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    const read = await input.read();
+    if (read.error) return { ids: read.ids || [], error: read.error };
+    last = read.ids || [];
+    const next = input.change(last);
+    const write = await input.writeIfUnchanged(read.ids, next);
+    if (write.error) return { ids: last, error: write.error };
+    if (write.wrote) return { ids: next, error: null };
+  }
+  return { ids: last, error: 'The ad links changed while saving. Try again.' };
 }
 
 function isoDayCount(day: string): number | null {
