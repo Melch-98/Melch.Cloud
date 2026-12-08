@@ -9,7 +9,11 @@ import {
   fileStem,
   PARTNERSHIP_NAV_CHILDREN,
   PARTNERSHIP_NAV_ROLES,
+  partnershipAdTiles,
   partnershipCreatorLabel,
+  partnershipDetailModel,
+  partnershipFileKind,
+  partnershipFileTiles,
   splitCreativeQueue,
   partnershipBrandIsListed,
   removeMetaAdId,
@@ -277,5 +281,59 @@ describe('usage rights table', () => {
     expect(usageEndSaveDecision({ ok: false, saved: true })).toBe('revert');
     expect(usageEndSaveDecision({ ok: true, saved: true })).toBe('keep');
     expect(usageEndSaveDecision({ ok: true, saved: true, notion: 'failed' })).toBe('notion-failed');
+  });
+});
+
+describe('partnership detail tiles', () => {
+  const base = 'https://example.supabase.co';
+
+  it('maps each linked ad id to a stored thumbnail or a placeholder', () => {
+    const tiles = partnershipAdTiles(['ad-1', 'ad-2', 'ad-missing'], [
+      { ad_id: 'ad-1', ad_name: null, thumbnail_url: 'https://cdn.example/a.jpg' },
+      { ad_id: 'ad-1', ad_name: 'Serum reel', thumbnail_url: null },
+      { ad_id: 'ad-2', ad_name: 'Static serum', thumbnail_url: '  ' },
+    ]);
+    expect(tiles).toEqual([
+      { adId: 'ad-1', name: 'Serum reel', thumbnailUrl: 'https://cdn.example/a.jpg' },
+      { adId: 'ad-2', name: 'Static serum', thumbnailUrl: null },
+      { adId: 'ad-missing', name: 'ad-missing', thumbnailUrl: null },
+    ]);
+  });
+
+  it('maps uploaded files to public creatives URLs and marks video', () => {
+    expect(partnershipFileKind({ media_format: 'VIDEO', file_name: 'clip.jpg' })).toBe('video');
+    expect(partnershipFileKind({ file_type: 'video/mp4', file_name: 'clip' })).toBe('video');
+    expect(partnershipFileKind({ file_name: 'still.png' })).toBe('image');
+    expect(partnershipFileTiles([
+      { id: 'f1', file_name: 'still.png', file_url: 'brand/batch/still.png', media_format: 'STATIC' },
+      { id: 'f2', file_name: 'reel.mov', file_url: '/brand/batch/reel.mov', media_format: 'VIDEO' },
+    ], base)).toEqual([
+      {
+        id: 'f1',
+        name: 'still.png',
+        kind: 'image',
+        url: 'https://example.supabase.co/storage/v1/object/public/creatives/brand/batch/still.png',
+      },
+      {
+        id: 'f2',
+        name: 'reel.mov',
+        kind: 'video',
+        url: 'https://example.supabase.co/storage/v1/object/public/creatives/brand/batch/reel.mov',
+      },
+    ]);
+  });
+
+  it('shows an ad code on a code-only batch and an empty line when nothing is stored', () => {
+    const code = partnershipDetailModel({
+      metaAdIds: [],
+      adCode: '  spring-code  ',
+      files: [],
+    });
+    expect(code.empty).toBe(false);
+    expect(code.adCode).toBe('spring-code');
+    expect(code.ads).toEqual([]);
+    expect(code.files).toEqual([]);
+
+    expect(partnershipDetailModel({ metaAdIds: [], adCode: ' ', files: [] }).empty).toBe(true);
   });
 });

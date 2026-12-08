@@ -129,6 +129,113 @@ export interface PartnershipLiveAd {
   last_active: string | null;
 }
 
+export interface PartnershipAdTile {
+  adId: string;
+  name: string;
+  thumbnailUrl: string | null;
+}
+
+export interface PartnershipFileTile {
+  id: string;
+  name: string;
+  kind: 'image' | 'video';
+  url: string;
+}
+
+export interface PartnershipDetailModel {
+  ads: PartnershipAdTile[];
+  files: PartnershipFileTile[];
+  adCode: string | null;
+  empty: boolean;
+}
+
+const VIDEO_NAME = /\.(mp4|mov|webm|m4v)$/i;
+
+/** Image unless the stored format or the file name says video. There is no poster column. */
+export function partnershipFileKind(file: {
+  file_name?: string | null;
+  media_format?: string | null;
+  file_type?: string | null;
+}): 'image' | 'video' {
+  const format = (file.media_format || '').trim().toUpperCase();
+  if (format === 'VIDEO') return 'video';
+  const type = (file.file_type || '').trim().toLowerCase();
+  if (type.startsWith('video/')) return 'video';
+  if (VIDEO_NAME.test(file.file_name || '')) return 'video';
+  return 'image';
+}
+
+/** Public object URL. The creatives bucket is public; submissions already builds this path. */
+export function creativePublicUrl(storageBaseUrl: string, filePath: string): string {
+  const base = storageBaseUrl.replace(/\/$/, '');
+  const path = filePath.replace(/^\/+/, '');
+  return `${base}/storage/v1/object/public/creatives/${path}`;
+}
+
+/**
+ * One tile per linked Meta ad id. Thumbnail and name come from stored
+ * live_creatives rows. A missing thumbnail stays null for a placeholder.
+ */
+export function partnershipAdTiles(
+  adIds: readonly string[] | null | undefined,
+  ads: readonly { ad_id: string; ad_name?: string | null; thumbnail_url?: string | null }[],
+): PartnershipAdTile[] {
+  return (adIds || []).map((id) => id.trim()).filter(Boolean).map((adId) => {
+    const matches = ads.filter((ad) => ad.ad_id === adId);
+    const withThumb = matches.find((ad) => (ad.thumbnail_url || '').trim());
+    const named = matches.find((ad) => (ad.ad_name || '').trim());
+    const name = ((withThumb?.ad_name || named?.ad_name || '')).trim() || adId;
+    const thumbnailUrl = (withThumb?.thumbnail_url || '').trim() || null;
+    return { adId, name, thumbnailUrl };
+  });
+}
+
+export function partnershipFileTiles(
+  files: readonly {
+    id?: string | null;
+    file_name?: string | null;
+    file_url?: string | null;
+    media_format?: string | null;
+    file_type?: string | null;
+  }[],
+  storageBaseUrl: string,
+): PartnershipFileTile[] {
+  return files.map((file, index) => {
+    const name = (file.file_name || '').trim() || 'File';
+    const path = (file.file_url || '').trim();
+    return {
+      id: (file.id || '').trim() || `${name}-${index}`,
+      name,
+      kind: partnershipFileKind(file),
+      url: path ? creativePublicUrl(storageBaseUrl, path) : '',
+    };
+  });
+}
+
+export function partnershipDetailModel(input: {
+  metaAdIds?: readonly string[] | null;
+  adCode?: string | null;
+  files?: readonly {
+    id?: string | null;
+    file_name?: string | null;
+    file_url?: string | null;
+    media_format?: string | null;
+    file_type?: string | null;
+  }[];
+  liveAds?: readonly { ad_id: string; ad_name?: string | null; thumbnail_url?: string | null }[];
+  storageBaseUrl?: string;
+}): PartnershipDetailModel {
+  const ads = partnershipAdTiles(input.metaAdIds, input.liveAds || []);
+  const files = partnershipFileTiles(input.files || [], input.storageBaseUrl || '');
+  const adCode = (input.adCode || '').trim() || null;
+  return {
+    ads,
+    files,
+    adCode,
+    empty: ads.length === 0 && files.length === 0 && !adCode,
+  };
+}
+
 /** PostgREST returns at most this many rows unless the caller pages. */
 export const LIVE_AD_PAGE_SIZE = 1000;
 
