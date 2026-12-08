@@ -14,6 +14,8 @@ import {
   chicagoToday,
   collectPagedRows,
   partnershipBrandIsListed,
+  groupPartnerAds,
+  partnerSubmissionInsert,
   partnershipCreatorLabel,
   partnershipDetailModel,
   type PartnershipDetailModel,
@@ -44,6 +46,17 @@ interface UsageRow {
   usage_start_date: string | null;
   usage_end_date: string | null;
   usage_perpetual: boolean;
+  synthetic?: boolean;
+  partnerAdIds?: string[];
+}
+
+interface PartnerAdRow {
+  brandId: string;
+  brandName: string;
+  adId: string;
+  adName: string | null;
+  thumbnailUrl: string | null;
+  handle: string | null;
 }
 
 const STORAGE_BASE = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
@@ -67,8 +80,35 @@ function previewDetail(id: string): PartnershipDetailModel {
       empty: false,
     };
   }
+  if (id === 'meta:brand-mintier:aubreygavellowood') {
+    return {
+      ads: [{ adId: 'ad-aubrey', name: 'AUBREYGAVELOWOOD', thumbnailUrl: SAMPLE_THUMB }],
+      files: [],
+      adCode: null,
+      empty: false,
+    };
+  }
   return { ads: [], files: [], adCode: null, empty: true };
 }
+
+const PREVIEW_PARTNER_ADS: PartnerAdRow[] = [
+  {
+    brandId: 'brand-mintier',
+    brandName: 'Mintier',
+    adId: 'ad-alyssa-new',
+    adName: 'alyssalynch newer',
+    thumbnailUrl: null,
+    handle: 'alyssalynch',
+  },
+  {
+    brandId: 'brand-mintier',
+    brandName: 'Mintier',
+    adId: 'ad-aubrey',
+    adName: 'AUBREYGAVELOWOOD',
+    thumbnailUrl: SAMPLE_THUMB,
+    handle: 'aubreygavellowood',
+  },
+];
 
 const SELECT = `
   id, brand_id, user_id, creator_name, creator_social_handle,
@@ -252,11 +292,13 @@ function RightsEndCell({
   preview,
   onApply,
   onRevert,
+  ensureSubmission,
 }: {
   row: UsageRow;
   preview: boolean;
   onApply: (id: string, usageEndDate: string | null, usagePerpetual: boolean) => void;
   onRevert: (id: string, usageEndDate: string | null, usagePerpetual: boolean) => void;
+  ensureSubmission?: () => Promise<string | null>;
 }) {
   const saved = storedEnd(row.usage_end_date);
   const [draft, setDraft] = useState(saved);
@@ -283,6 +325,16 @@ function RightsEndCell({
       setCellError(mapped.error);
       return;
     }
+    let submissionId = row.id;
+    if (ensureSubmission) {
+      const ensured = await ensureSubmission();
+      if (!ensured) {
+        setDraft(committed.current);
+        setCellError('Could not save');
+        return;
+      }
+      submissionId = ensured;
+    }
     const previousEnd = row.usage_end_date;
     const previousPerpetual = row.usage_perpetual;
     const nextPerpetual = mapped.clearPerpetual ? false : row.usage_perpetual;
@@ -290,7 +342,7 @@ function RightsEndCell({
     setCellNote(null);
     setDraft(mapped.usage_end_date || '');
     committed.current = mapped.usage_end_date || '';
-    onApply(row.id, mapped.usage_end_date, nextPerpetual);
+    onApply(submissionId, mapped.usage_end_date, nextPerpetual);
     if (preview) return;
     setBusy(true);
     try {
@@ -303,7 +355,7 @@ function RightsEndCell({
           ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
         },
         body: JSON.stringify({
-          submission_id: row.id,
+          submission_id: submissionId,
           usage_end_date: mapped.usage_end_date,
           allow_past: true,
           ...(mapped.clearPerpetual ? { usage_perpetual: false } : {}),
@@ -318,7 +370,7 @@ function RightsEndCell({
       if (decision === 'revert') {
         committed.current = storedEnd(previousEnd);
         setDraft(committed.current);
-        onRevert(row.id, previousEnd, previousPerpetual);
+        onRevert(submissionId, previousEnd, previousPerpetual);
         setCellError('Could not save');
         setCellNote(null);
       } else if (decision === 'notion-failed') {
@@ -331,7 +383,7 @@ function RightsEndCell({
     } catch {
       committed.current = storedEnd(previousEnd);
       setDraft(committed.current);
-      onRevert(row.id, previousEnd, previousPerpetual);
+      onRevert(submissionId, previousEnd, previousPerpetual);
       setCellError('Could not save');
     } finally {
       setBusy(false);
@@ -388,6 +440,98 @@ export default function PartnershipsPage() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [viewer, setViewer] = useState<UsageViewer | null>(null);
   const [rows, setRows] = useState<UsageRow[]>([]);
+  const [partnerAds, setPartnerAds] = useState<PartnerAdRow[]>([]);
+  const createdSubmissions = useRef(new Map<string, Promise<string | null>>());
+  const promotedRows = useRef(new Map<string, UsageRow>());
+
+  const loadPartnerAds = useCallback(async (admin: boolean, brandId: string | null) => {
+    if (!admin && !brandId) return;
+    const client = createClient();
+    const loaded = await collectPagedRows<PartnerAdRow & { creator_handle: string | null }>((from, to) => {
+      let query = client
+        .from('live_creatives')
+        .select('brand_id, ad_id, ad_name, thumbnail_url, creator_handle, brands:brand_id (name)')
+        .eq('platform', 'meta')
+        .eq('is_partnership_ad', true)
+        .order('ad_id', { ascending: true })
+        .order('id', { ascending: true });
+      if (!admin && brandId) query = query.eq('brand_id', brandId);
+      return query.range(from, to);
+    });
+    if (loaded.error) return;
+    const mapped = new Map<string, PartnerAdRow>();
+    for (const row of loaded.rows as unknown as Array<Record<string, unknown>>) {
+      const adId = String(row.ad_id || '').trim();
+      const brand = row.brands as { name?: string } | null;
+      if (!adId || mapped.has(adId)) continue;
+      mapped.set(adId, {
+        brandId: String(row.brand_id || ''),
+        brandName: brand?.name || '',
+        adId,
+        adName: (row.ad_name as string | null) || null,
+        thumbnailUrl: (row.thumbnail_url as string | null) || null,
+        handle: (row.creator_handle as string | null) || null,
+      });
+    }
+    setPartnerAds(Array.from(mapped.values()));
+  }, []);
+
+  const ensurePartnerSubmission = (row: UsageRow) => {
+    if (!row.synthetic) return Promise.resolve(row.id);
+    const running = createdSubmissions.current.get(row.id);
+    if (running) return running;
+    const job = (async (): Promise<string | null> => {
+      const client = createClient();
+      const { data: { session } } = await client.auth.getSession();
+      if (!session?.access_token) return null;
+      const nameRes = await fetch('/api/batch-name', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({ brand_id: row.brandId }),
+      });
+      const nameBody = await nameRes.json().catch(() => ({})) as { batch_name?: string };
+      if (!nameRes.ok || !nameBody.batch_name) return null;
+      const payload = partnerSubmissionInsert({
+        userId: session.user.id,
+        brandId: row.brandId,
+        batchName: nameBody.batch_name,
+        handle: row.creatorHandle || '',
+        adIds: row.partnerAdIds || [],
+      });
+      const { data, error: insertError } = await client.from('submissions').insert(payload).select('id').single();
+      if (insertError || !data?.id) return null;
+      const realId = String(data.id);
+      const created: UsageRow = {
+        id: realId,
+        brandId: row.brandId,
+        userId: session.user.id,
+        brandName: row.brandName,
+        creatorHandle: row.creatorHandle,
+        creatorName: row.creatorName,
+        usage_start_date: null,
+        usage_end_date: null,
+        usage_perpetual: false,
+      };
+      promotedRows.current.set(realId, created);
+      setRows((current) => (current.some((item) => item.id === realId) ? current : [...current, created]));
+      setOpenIds((current) => current.map((id) => (id === row.id ? realId : id)));
+      setDetails((current) => {
+        if (!current[row.id]) return current;
+        const next = { ...current, [realId]: current[row.id] };
+        delete next[row.id];
+        return next;
+      });
+      return realId;
+    })();
+    createdSubmissions.current.set(row.id, job);
+    void job.then((id) => {
+      if (!id) createdSubmissions.current.delete(row.id);
+    });
+    return job;
+  };
   const [openIds, setOpenIds] = useState<string[]>([]);
   const [expiredOpen, setExpiredOpen] = useState(false);
   const [details, setDetails] = useState<Record<string, PartnershipDetailModel | 'loading' | { error: string }>>({});
@@ -406,6 +550,7 @@ export default function PartnershipsPage() {
       setIsAdmin(true);
       setViewer({ role: 'admin', userId: 'preview', brandId: null });
       setRows(previewRows(today));
+      setPartnerAds(PREVIEW_PARTNER_ADS);
       setLoading(false);
       return;
     }
@@ -462,7 +607,8 @@ export default function PartnershipsPage() {
     setRows(mapped);
     setError(null);
     setLoading(false);
-  }, [router, supabase]);
+    void loadPartnerAds(admin, profile.brand_id);
+  }, [loadPartnerAds, router, supabase]);
 
   useEffect(() => {
     void load();
@@ -474,12 +620,33 @@ export default function PartnershipsPage() {
   }, []);
 
   const today = chicagoToday();
+  const groupedPartners = groupPartnerAds({
+    ads: partnerAds,
+    submissions: rows,
+  });
+  const extraAdIds = new Map(groupedPartners.attachments.map((item) => [item.submissionId, item.adIds]));
+  const displayRows: UsageRow[] = [
+    ...rows.map((row) => ({ ...row, partnerAdIds: extraAdIds.get(row.id) || [] })),
+    ...groupedPartners.unmatched.map((group) => ({
+      id: `meta:${group.brandId}:${group.handle}`,
+      brandId: group.brandId,
+      userId: '',
+      brandName: partnerAds.find((ad) => ad.brandId === group.brandId)?.brandName || '',
+      creatorHandle: group.handle,
+      creatorName: group.handle,
+      usage_start_date: null,
+      usage_end_date: null,
+      usage_perpetual: false,
+      synthetic: true,
+      partnerAdIds: group.adIds,
+    })),
+  ];
   const brands = Array.from(
-    new Map(rows.filter((row) => row.brandName).map((row) => [row.brandId, row.brandName])).entries(),
+    new Map(displayRows.filter((row) => row.brandName).map((row) => [row.brandId, row.brandName])).entries(),
   );
   const knownBrand = brands.some(([id]) => id === brandFilter);
   const activeFilter = brandFilter !== 'all' && knownBrand ? brandFilter : 'all';
-  const scoped = activeFilter === 'all' ? rows : rows.filter((row) => row.brandId === activeFilter);
+  const scoped = activeFilter === 'all' ? displayRows : displayRows.filter((row) => row.brandId === activeFilter);
   const { current: currentRows, expired: expiredRows } = splitUsageRights(scoped, today);
 
   const loadDetail = useCallback(async (row: UsageRow) => {
@@ -490,6 +657,34 @@ export default function PartnershipsPage() {
     }
     setDetails((current) => ({ ...current, [row.id]: 'loading' }));
     const client = createClient();
+    if (row.synthetic) {
+      const ids = (row.partnerAdIds || []).map((id) => id.trim()).filter(Boolean);
+      const loaded = ids.length === 0 ? { rows: [], error: null } : await collectPagedRows<{ ad_id: string; ad_name: string | null; thumbnail_url: string | null }>(
+        (from, to) => client
+          .from('live_creatives')
+          .select('ad_id, ad_name, thumbnail_url')
+          .eq('brand_id', row.brandId)
+          .eq('platform', 'meta')
+          .in('ad_id', ids)
+          .order('ad_id', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to),
+      );
+      if (loaded.error) {
+        setDetails((current) => ({ ...current, [row.id]: { error: 'Could not load ads.' } }));
+        return;
+      }
+      setDetails((current) => ({
+        ...current,
+        [row.id]: partnershipDetailModel({
+          metaAdIds: ids,
+          files: [],
+          liveAds: loaded.rows,
+          storageBaseUrl: STORAGE_BASE,
+        }),
+      }));
+      return;
+    }
     const { data, error: loadError } = await client
       .from('submissions')
       .select(`
@@ -503,7 +698,8 @@ export default function PartnershipsPage() {
       return;
     }
     const record = data as unknown as Record<string, unknown>;
-    const metaAdIds = Array.isArray(record.meta_ad_ids) ? record.meta_ad_ids as string[] : [];
+    const storedIds = Array.isArray(record.meta_ad_ids) ? record.meta_ad_ids as string[] : [];
+    const metaAdIds = Array.from(new Set([...storedIds, ...(row.partnerAdIds || [])].map((id) => id.trim()).filter(Boolean)));
     const files = (record.submission_files as Array<{
       id?: string;
       file_name?: string | null;
@@ -551,9 +747,13 @@ export default function PartnershipsPage() {
   };
 
   const applyEnd = (id: string, usageEndDate: string | null, usagePerpetual: boolean) => {
-    setRows((current) => current.map((row) => (
-      row.id === id ? { ...row, usage_end_date: usageEndDate, usage_perpetual: usagePerpetual } : row
-    )));
+    setRows((current) => {
+      const promoted = promotedRows.current.get(id);
+      const base = current.some((row) => row.id === id) || !promoted ? current : [...current, promoted];
+      return base.map((row) => (
+        row.id === id ? { ...row, usage_end_date: usageEndDate, usage_perpetual: usagePerpetual } : row
+      ));
+    });
   };
 
   const selectBrand = (id: string) => {
@@ -618,6 +818,7 @@ export default function PartnershipsPage() {
                           preview={previewMode}
                           onApply={applyEnd}
                           onRevert={applyEnd}
+                          ensureSubmission={row.synthetic && !previewMode ? () => ensurePartnerSubmission(row) : undefined}
                         />
                       </div>
                     ) : usageRightsEndText(row)}
@@ -667,7 +868,7 @@ export default function PartnershipsPage() {
               brands={brands.map(([id, name]) => ({ id, name }))}
               value={activeFilter}
               onChange={selectBrand}
-              allLabel={`All brands (${rows.length})`}
+              allLabel={`All brands (${displayRows.length})`}
             />
           ) : null}
         </div>

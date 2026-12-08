@@ -61,6 +61,10 @@ export interface LiveCreativeDraft {
   thumbnail_url: string | null;
   card_products: MappedProduct[] | null;
   product_source: 'url';
+  is_partnership_ad?: boolean;
+  creator_ig_user_id?: string | null;
+  creator_handle?: string | null;
+  creator_handle_source?: 'instagram' | 'ad_name' | null;
 }
 
 type Creative = Record<string, any> | null | undefined;
