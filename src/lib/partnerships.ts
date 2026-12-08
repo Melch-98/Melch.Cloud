@@ -325,6 +325,50 @@ export function usageRightsEndText(row: {
 }
 
 /**
+ * Same rule as POST /api/submissions/usage-task: an admin, the uploader,
+ * or someone whose brand matches the submission.
+ */
+export function canEditPartnershipUsageEnd(
+  viewer: { role?: string | null; userId?: string | null; brandId?: string | null },
+  row: { userId?: string | null; brandId?: string | null },
+): boolean {
+  if (viewer.role === 'admin') return true;
+  if (viewer.userId && row.userId && viewer.userId === row.userId) return true;
+  if (viewer.brandId && row.brandId && viewer.brandId === row.brandId) return true;
+  return false;
+}
+
+export type RightsEndSave =
+  | { ok: true; usage_end_date: string | null; clearPerpetual: boolean }
+  | { ok: false; error: string };
+
+/**
+ * Map the rights-end date input onto the usage-task write.
+ * A past date is allowed. Empty clears the date and leaves perpetual alone.
+ * A date on a perpetual row turns perpetual off. Agreement length is not changed.
+ * An end before the start is rejected.
+ */
+export function rightsEndSave(input: {
+  value: string;
+  usageStartDate?: string | null;
+  usagePerpetual?: boolean | null;
+}): RightsEndSave {
+  const trimmed = input.value.trim();
+  if (!trimmed) return { ok: true, usage_end_date: null, clearPerpetual: false };
+  const day = trimmed.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return { ok: false, error: 'Rights end must be a date' };
+  const start = (input.usageStartDate || '').slice(0, 10);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(start) && day < start) {
+    return { ok: false, error: 'Rights end is before the start date' };
+  }
+  return {
+    ok: true,
+    usage_end_date: day,
+    clearPerpetual: !!input.usagePerpetual,
+  };
+}
+
+/**
  * Expiring soon first (fewest days left), then Active by days left,
  * then Perpetual and No end date, then Expired.
  */

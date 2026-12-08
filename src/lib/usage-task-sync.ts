@@ -68,14 +68,22 @@ export async function loadUsageSubmission(
 export async function saveUsageEndDate(
   supabase: ServiceClient,
   submissionId: string,
-  usageEndDate: string | null
+  usageEndDate: string | null,
+  options?: { allowPast?: boolean; clearPerpetual?: boolean },
 ): Promise<void> {
-  if (usageEndDate && !isUsageEndDateAllowed(usageEndDate)) {
+  if (usageEndDate && !/^\d{4}-\d{2}-\d{2}$/.test(usageEndDate)) {
+    throw new UsageDateError('Usage end date must be a date');
+  }
+  if (usageEndDate && !options?.allowPast && !isUsageEndDateAllowed(usageEndDate)) {
     throw new UsageDateError('Usage end date must be today or later');
   }
+  const update: { usage_end_date: string | null; usage_perpetual?: false } = {
+    usage_end_date: usageEndDate,
+  };
+  if (options?.clearPerpetual && usageEndDate) update.usage_perpetual = false;
   const { error } = await supabase
     .from('submissions')
-    .update({ usage_end_date: usageEndDate })
+    .update(update)
     .eq('id', submissionId);
   if (error) throw new Error(error.message);
 }
