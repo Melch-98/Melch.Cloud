@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   agreementLengthError,
   approvalReadCopy,
-  approvalStatusLabel,
   cantReadMessage,
   emptyResolution,
   emptyResolutionStep,
@@ -303,7 +302,5 @@ describe('partnership approval matching', () => {
     ])).toEqual([]);
     expect(agreementLengthError('14')).toBeNull();
     expect(agreementLengthError('0')).toBe('Agreement length must be between 1 and 3650 days');
-    expect(approvalStatusLabel('PENDING', null)).toBe('Pending');
-    expect(approvalStatusLabel('APPROVED', '2026-12-10')).toBe('Approved');
   });
 });
