@@ -19,7 +19,7 @@ import {
   type PartnershipDetailModel,
   rightsEndSave,
   usageEndSaveDecision,
-  sortUsageRights,
+  splitUsageRights,
   usageRightsDaysLeft,
   usageRightsEndText,
   usageRightsStartText,
@@ -389,6 +389,7 @@ export default function PartnershipsPage() {
   const [viewer, setViewer] = useState<UsageViewer | null>(null);
   const [rows, setRows] = useState<UsageRow[]>([]);
   const [openIds, setOpenIds] = useState<string[]>([]);
+  const [expiredOpen, setExpiredOpen] = useState(false);
   const [details, setDetails] = useState<Record<string, PartnershipDetailModel | 'loading' | { error: string }>>({});
   const detailsRef = useRef(details);
   detailsRef.current = details;
@@ -479,7 +480,7 @@ export default function PartnershipsPage() {
   const knownBrand = brands.some(([id]) => id === brandFilter);
   const activeFilter = brandFilter !== 'all' && knownBrand ? brandFilter : 'all';
   const scoped = activeFilter === 'all' ? rows : rows.filter((row) => row.brandId === activeFilter);
-  const tableRows = sortUsageRights(scoped, today);
+  const { current: currentRows, expired: expiredRows } = splitUsageRights(scoped, today);
 
   const loadDetail = useCallback(async (row: UsageRow) => {
     if (detailsRef.current[row.id]) return;
@@ -564,6 +565,81 @@ export default function PartnershipsPage() {
     router.replace(query ? `/partnerships?${query}` : '/partnerships', { scroll: false });
   };
 
+  const rightsTable = (sectionRows: UsageRow[], emptyText: string) => (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[56rem] border-collapse text-left text-base">
+        <thead>
+          <tr className="border-b border-line font-mono text-sm uppercase tracking-[0.16em] text-brand-text-secondary">
+            <th className="min-w-[11rem] px-4 py-4 font-medium">Creator</th>
+            <th className="min-w-[9rem] px-4 py-4 font-medium">Brand</th>
+            <th className="min-w-[9rem] px-4 py-4 font-medium">Rights start</th>
+            <th className="min-w-[14rem] px-4 py-4 font-medium">Rights end</th>
+            <th className="min-w-[7rem] px-4 py-4 font-medium">Days left</th>
+            <th className="min-w-[10rem] px-4 py-4 font-medium">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {sectionRows.length === 0 ? (
+            <tr>
+              <td colSpan={6} className="px-4 py-10 text-base text-brand-text-secondary">
+                {emptyText}
+              </td>
+            </tr>
+          ) : sectionRows.map((row) => {
+            const days = usageRightsDaysLeft(today, row);
+            const status = usageRightsStatus(today, row);
+            const open = openIds.includes(row.id);
+            const label = partnershipCreatorLabel(row.creatorHandle, row.creatorName);
+            const detailId = `partnership-detail-${row.id}`;
+            return (
+              <Fragment key={row.id}>
+                <tr className="cursor-pointer border-b border-line" onClick={() => toggleRow(row)}>
+                  <td className="px-4 py-4 text-base text-brand-text-primary">
+                    <button
+                      type="button"
+                      aria-expanded={open}
+                      aria-controls={detailId}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        toggleRow(row);
+                      }}
+                      className="text-left text-base text-brand-text-primary"
+                    >
+                      {label}
+                    </button>
+                  </td>
+                  <td className="px-4 py-4 text-base text-brand-text-secondary">{row.brandName || '—'}</td>
+                  <td className="px-4 py-4 text-base text-brand-text-secondary">{usageRightsStartText(row.usage_start_date)}</td>
+                  <td className="px-4 py-4 text-base text-brand-text-secondary">
+                    {viewer && canEditPartnershipUsageEnd(viewer, row) ? (
+                      <div onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
+                        <RightsEndCell
+                          row={row}
+                          preview={previewMode}
+                          onApply={applyEnd}
+                          onRevert={applyEnd}
+                        />
+                      </div>
+                    ) : usageRightsEndText(row)}
+                  </td>
+                  <td className="px-4 py-4 text-base tabular-nums text-brand-text-primary">{days === null ? '' : days}</td>
+                  <td className={`px-4 py-4 text-base ${statusClass(status)}`}>{status}</td>
+                </tr>
+                {open ? (
+                  <tr id={detailId} className="border-b border-line">
+                    <td colSpan={6} className="bg-white/[0.02] px-4 py-5">
+                      <DetailBody detail={details[row.id] || 'loading'} />
+                    </td>
+                  </tr>
+                ) : null}
+              </Fragment>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+
   if (loading) {
     return (
       <Navbar>
@@ -598,79 +674,27 @@ export default function PartnershipsPage() {
 
         {error ? <p className="mb-6 text-sm text-chart-coral">{error}</p> : null}
 
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[56rem] border-collapse text-left text-base">
-            <thead>
-              <tr className="border-b border-line font-mono text-sm uppercase tracking-[0.16em] text-brand-text-secondary">
-                <th className="min-w-[11rem] px-4 py-4 font-medium">Creator</th>
-                <th className="min-w-[9rem] px-4 py-4 font-medium">Brand</th>
-                <th className="min-w-[9rem] px-4 py-4 font-medium">Rights start</th>
-                <th className="min-w-[14rem] px-4 py-4 font-medium">Rights end</th>
-                <th className="min-w-[7rem] px-4 py-4 font-medium">Days left</th>
-                <th className="min-w-[10rem] px-4 py-4 font-medium">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {tableRows.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-4 py-10 text-base text-brand-text-secondary">
-                    No partnerships.
-                  </td>
-                </tr>
-              ) : tableRows.map((row) => {
-                const days = usageRightsDaysLeft(today, row);
-                const status = usageRightsStatus(today, row);
-                const open = openIds.includes(row.id);
-                const label = partnershipCreatorLabel(row.creatorHandle, row.creatorName);
-                const detailId = `partnership-detail-${row.id}`;
-                return (
-                  <Fragment key={row.id}>
-                    <tr className="cursor-pointer border-b border-line" onClick={() => toggleRow(row)}>
-                      <td className="px-4 py-4 text-base text-brand-text-primary">
-                        <button
-                          type="button"
-                          aria-expanded={open}
-                          aria-controls={detailId}
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            toggleRow(row);
-                          }}
-                          className="text-left text-base text-brand-text-primary"
-                        >
-                          {label}
-                        </button>
-                      </td>
-                      <td className="px-4 py-4 text-base text-brand-text-secondary">{row.brandName || '—'}</td>
-                      <td className="px-4 py-4 text-base text-brand-text-secondary">{usageRightsStartText(row.usage_start_date)}</td>
-                      <td className="px-4 py-4 text-base text-brand-text-secondary">
-                        {viewer && canEditPartnershipUsageEnd(viewer, row) ? (
-                          <div onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
-                            <RightsEndCell
-                              row={row}
-                              preview={previewMode}
-                              onApply={applyEnd}
-                              onRevert={applyEnd}
-                            />
-                          </div>
-                        ) : usageRightsEndText(row)}
-                      </td>
-                      <td className="px-4 py-4 text-base tabular-nums text-brand-text-primary">{days === null ? '' : days}</td>
-                      <td className={`px-4 py-4 text-base ${statusClass(status)}`}>{status}</td>
-                    </tr>
-                    {open ? (
-                      <tr id={detailId} className="border-b border-line">
-                        <td colSpan={6} className="bg-white/[0.02] px-4 py-5">
-                          <DetailBody detail={details[row.id] || 'loading'} />
-                        </td>
-                      </tr>
-                    ) : null}
-                  </Fragment>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        {rightsTable(currentRows, 'No current partnerships.')}
+        {expiredRows.length > 0 ? (
+          <section className="mt-10">
+            <button
+              type="button"
+              aria-expanded={expiredOpen}
+              aria-controls="expired-partnerships"
+              onClick={() => setExpiredOpen((open) => !open)}
+              className="font-mono text-sm uppercase tracking-[0.16em] text-brand-gold"
+            >
+              Expired ({expiredRows.length})
+            </button>
+            {expiredOpen ? (
+              <div id="expired-partnerships" className="mt-4">
+                {rightsTable(expiredRows, 'No expired partnerships.')}
+              </div>
+            ) : null}
+          </section>
+        ) : null}
       </div>
     </Navbar>
   );
 }
+

@@ -487,6 +487,29 @@ export function rightsEndSave(input: {
 }
 
 /**
+ * Main table vs the Expired section. Status is the existing usage-rights rule.
+ * Each side keeps the same sort.
+ */
+export function splitUsageRights<T extends {
+  creatorHandle?: string | null;
+  creatorName?: string | null;
+  brandName?: string | null;
+  usage_end_date?: string | null;
+  usage_perpetual?: boolean | null;
+}>(rows: readonly T[], today: string): { current: T[]; expired: T[] } {
+  const current: T[] = [];
+  const expired: T[] = [];
+  for (const row of rows) {
+    if (usageRightsStatus(today, row) === 'Expired') expired.push(row);
+    else current.push(row);
+  }
+  return {
+    current: sortUsageRights(current, today),
+    expired: sortUsageRights(expired, today),
+  };
+}
+
+/**
  * Expiring soon first (fewest days left), then Active by days left,
  * then Perpetual and No end date, then Expired.
  */
