@@ -248,16 +248,6 @@ export function observeApproval(input: {
   };
 }
 
-export function approvalStatusLabel(
-  status: string | null | undefined,
-  acceptedOn: string | null | undefined,
-): 'Approved' | 'Pending' | string | null {
-  if (isoDay(acceptedOn) || isApprovedStatus(status)) return 'Approved';
-  if (!status) return null;
-  if (status.trim().toUpperCase() === 'PENDING') return 'Pending';
-  return status.trim();
-}
-
 export interface IgAccount {
   id?: string | null;
 }
