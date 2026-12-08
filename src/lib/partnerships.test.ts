@@ -24,6 +24,7 @@ import {
   removeMetaAdId,
   rowsForPartnershipTab,
   trackerCardContent,
+  toPgTextArray,
   suggestPartnershipAds,
   usageEndLabel,
 } from '@/lib/partnerships';
@@ -246,6 +247,15 @@ describe('partnership end dates', () => {
     expect(again).toEqual(linked);
     expect(removeMetaAdId(linked, 'ad-0')).toHaveLength(5);
     expect(removeMetaAdId(linked, 'ad-0')).not.toContain('ad-0');
+  });
+
+  it('builds a braced text array literal with quotes, commas, and backslashes escaped', () => {
+    expect(toPgTextArray([])).toBe('{}');
+    expect(toPgTextArray(['120250715583460762'])).toBe('{"120250715583460762"}');
+    expect(toPgTextArray(['a,b', 'c"d', 'e\\f'])).toBe('{"a,b","c\\"d","e\\\\f"}');
+    const params = new URLSearchParams();
+    params.append('meta_ad_ids', `eq.${toPgTextArray(['120250715583460762'])}`);
+    expect(params.get('meta_ad_ids')).toBe('eq.{"120250715583460762"}');
   });
 
   it('leaves archived brands out of the launched link list, the same way the tracker does', () => {

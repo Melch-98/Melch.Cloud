@@ -392,6 +392,21 @@ export function appendMetaAdIds(existing: readonly string[], add: readonly strin
   return next;
 }
 
+/**
+ * Postgres text[] literal. postgrest-js 2.101.1 turns a JS array into `eq.a,b`
+ * with no braces, which Postgres rejects. Callers pass this string to
+ * `.filter(column, 'eq', literal)` instead of `.eq(column, array)`.
+ * An empty list is `{}`. Quotes and backslashes inside a value are escaped.
+ */
+export function toPgTextArray(values: readonly string[]): string {
+  if (values.length === 0) return '{}';
+  const quoted = values.map((value) => {
+    const escaped = value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+    return `"${escaped}"`;
+  });
+  return `{${quoted.join(',')}}`;
+}
+
 /** Remove one id. The others stay. */
 export function removeMetaAdId(existing: readonly string[], removeId: string): string[] {
   const target = removeId.trim();

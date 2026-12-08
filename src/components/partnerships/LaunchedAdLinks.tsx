@@ -10,6 +10,7 @@ import {
   partnershipCreatorLabel,
   removeMetaAdId,
   suggestPartnershipAds,
+  toPgTextArray,
   type PartnershipLiveAd,
 } from '@/lib/partnerships';
 import { createClient } from '@/lib/supabase';
@@ -146,7 +147,9 @@ export default function LaunchedAdLinks({ isAdmin }: { isAdmin: boolean }) {
         },
         writeIfUnchanged: async (seen, next) => {
           let query = supabase.from('submissions').update({ meta_ad_ids: next }).eq('id', id);
-          query = seen === null ? query.is('meta_ad_ids', null) : query.eq('meta_ad_ids', seen);
+          query = seen === null
+            ? query.is('meta_ad_ids', null)
+            : query.filter('meta_ad_ids', 'eq', toPgTextArray(seen));
           const { data, error } = await query.select('id');
           if (error) return { wrote: false, error: error.message };
           return { wrote: (data || []).length > 0, error: null };
