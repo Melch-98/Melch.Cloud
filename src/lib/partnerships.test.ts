@@ -14,6 +14,8 @@ import {
   partnershipBrandIsListed,
   removeMetaAdId,
   toPgTextArray,
+  canEditPartnershipUsageEnd,
+  rightsEndSave,
   sortUsageRights,
   suggestPartnershipAds,
   usageRightsDaysLeft,
@@ -228,5 +230,42 @@ describe('usage rights table', () => {
   it('uses the America/Chicago calendar day', () => {
     expect(chicagoToday(new Date('2026-12-08T05:30:00Z'))).toBe('2026-12-07');
     expect(chicagoToday(new Date('2026-12-08T06:30:00Z'))).toBe('2026-12-08');
+  });
+
+  it('lets an admin, the uploader, or the same brand edit the end date', () => {
+    const row = { userId: 'uploader', brandId: 'mintier' };
+    expect(canEditPartnershipUsageEnd({ role: 'admin', userId: 'other', brandId: null }, row)).toBe(true);
+    expect(canEditPartnershipUsageEnd({ role: 'founder', userId: 'uploader', brandId: null }, row)).toBe(true);
+    expect(canEditPartnershipUsageEnd({ role: 'strategist', userId: 'other', brandId: 'mintier' }, row)).toBe(true);
+    expect(canEditPartnershipUsageEnd({ role: 'founder', userId: 'other', brandId: 'sample' }, row)).toBe(false);
+    expect(canEditPartnershipUsageEnd({ role: 'strategist', userId: 'other', brandId: null }, row)).toBe(false);
+  });
+
+  it('allows a past end date, rejects an end before the start, and turns perpetual off', () => {
+    expect(rightsEndSave({
+      value: '2026-11-01',
+      usageStartDate: '2026-10-01',
+      usagePerpetual: false,
+    })).toEqual({ ok: true, usage_end_date: '2026-11-01', clearPerpetual: false });
+
+    expect(rightsEndSave({
+      value: '2026-12-20',
+      usageStartDate: '2026-10-01',
+      usagePerpetual: true,
+    })).toEqual({ ok: true, usage_end_date: '2026-12-20', clearPerpetual: true });
+
+    expect(rightsEndSave({
+      value: '2026-09-01',
+      usageStartDate: '2026-10-01',
+      usagePerpetual: true,
+    })).toEqual({ ok: false, error: 'Rights end is before the start date' });
+
+    expect(rightsEndSave({
+      value: '',
+      usageStartDate: '2026-10-01',
+      usagePerpetual: true,
+    })).toEqual({ ok: true, usage_end_date: null, clearPerpetual: false });
+
+    expect(rightsEndSave({ value: 'tomorrow', usageStartDate: null, usagePerpetual: false }).ok).toBe(false);
   });
 });

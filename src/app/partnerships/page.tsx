@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Loader } from 'lucide-react';
 import Navbar from '@/components/Navbar';
@@ -9,9 +9,11 @@ import PreviewNote from '@/components/ui/PreviewNote';
 import SectionHeading from '@/components/ui/SectionHeading';
 import { createClient } from '@/lib/supabase';
 import {
+  canEditPartnershipUsageEnd,
   chicagoToday,
   partnershipBrandIsListed,
   partnershipCreatorLabel,
+  rightsEndSave,
   sortUsageRights,
   usageRightsDaysLeft,
   usageRightsEndText,
@@ -21,9 +23,16 @@ import {
 } from '@/lib/partnerships';
 import { shiftIsoDate } from '@/lib/usage-end-date';
 
+interface UsageViewer {
+  role: string;
+  userId: string;
+  brandId: string | null;
+}
+
 interface UsageRow {
   id: string;
   brandId: string;
+  userId: string;
   brandName: string;
   creatorHandle: string | null;
   creatorName: string | null;
@@ -33,7 +42,7 @@ interface UsageRow {
 }
 
 const SELECT = `
-  id, brand_id, creator_name, creator_social_handle,
+  id, brand_id, user_id, creator_name, creator_social_handle,
   usage_start_date, usage_end_date, usage_perpetual,
   brands:brand_id (name, archived_at)
 `;
@@ -43,6 +52,7 @@ function previewRows(today: string): UsageRow[] {
     {
       id: 'soon',
       brandId: 'brand-mintier',
+      userId: 'preview',
       brandName: 'Mintier',
       creatorHandle: '@alyssalynch',
       creatorName: 'Alyssa',
@@ -53,6 +63,7 @@ function previewRows(today: string): UsageRow[] {
     {
       id: 'thirty',
       brandId: 'brand-mintier',
+      userId: 'preview',
       brandName: 'Mintier',
       creatorHandle: '@lee',
       creatorName: 'Lee',
@@ -63,6 +74,7 @@ function previewRows(today: string): UsageRow[] {
     {
       id: 'active',
       brandId: 'brand-other',
+      userId: 'preview',
       brandName: 'Sample',
       creatorHandle: '@noor',
       creatorName: 'Noor',
@@ -73,6 +85,7 @@ function previewRows(today: string): UsageRow[] {
     {
       id: 'forever',
       brandId: 'brand-mintier',
+      userId: 'preview',
       brandName: 'Mintier',
       creatorHandle: '@sam',
       creatorName: 'Sam',
@@ -83,6 +96,7 @@ function previewRows(today: string): UsageRow[] {
     {
       id: 'open',
       brandId: 'brand-other',
+      userId: 'preview',
       brandName: 'Sample',
       creatorHandle: null,
       creatorName: 'Jules',
@@ -93,6 +107,7 @@ function previewRows(today: string): UsageRow[] {
     {
       id: 'over',
       brandId: 'brand-mintier',
+      userId: 'preview',
       brandName: 'Mintier',
       creatorHandle: '@ari',
       creatorName: 'Ari',
@@ -110,6 +125,128 @@ function statusClass(status: UsageRightsStatus): string {
   return 'text-brand-text-secondary';
 }
 
+function storedEnd(value: string | null): string {
+  const day = (value || '').slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : '';
+}
+
+function RightsEndCell({
+  row,
+  preview,
+  onApply,
+  onRevert,
+}: {
+  row: UsageRow;
+  preview: boolean;
+  onApply: (id: string, usageEndDate: string | null, usagePerpetual: boolean) => void;
+  onRevert: (id: string, usageEndDate: string | null, usagePerpetual: boolean) => void;
+}) {
+  const saved = storedEnd(row.usage_end_date);
+  const [draft, setDraft] = useState(saved);
+  const [cellError, setCellError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const committed = useRef(saved);
+
+  useEffect(() => {
+    const next = storedEnd(row.usage_end_date);
+    setDraft(next);
+    committed.current = next;
+  }, [row.id, row.usage_end_date]);
+
+  const commit = async (value: string) => {
+    if (busy || value === committed.current) return;
+    const mapped = rightsEndSave({
+      value,
+      usageStartDate: row.usage_start_date,
+      usagePerpetual: row.usage_perpetual,
+    });
+    if (!mapped.ok) {
+      setDraft(committed.current);
+      setCellError(mapped.error);
+      return;
+    }
+    const previousEnd = row.usage_end_date;
+    const previousPerpetual = row.usage_perpetual;
+    const nextPerpetual = mapped.clearPerpetual ? false : row.usage_perpetual;
+    setCellError(null);
+    setDraft(mapped.usage_end_date || '');
+    committed.current = mapped.usage_end_date || '';
+    onApply(row.id, mapped.usage_end_date, nextPerpetual);
+    if (preview) return;
+    setBusy(true);
+    try {
+      const supabase = createClient();
+      const { data: { session } } = await supabase.auth.getSession();
+      const res = await fetch('/api/submissions/usage-task', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
+        },
+        body: JSON.stringify({
+          submission_id: row.id,
+          usage_end_date: mapped.usage_end_date,
+          allow_past: true,
+          ...(mapped.clearPerpetual ? { usage_perpetual: false } : {}),
+        }),
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        committed.current = storedEnd(previousEnd);
+        setDraft(committed.current);
+        onRevert(row.id, previousEnd, previousPerpetual);
+        setCellError(typeof payload.error === 'string' ? payload.error : 'Could not save');
+      }
+    } catch {
+      committed.current = storedEnd(previousEnd);
+      setDraft(committed.current);
+      onRevert(row.id, previousEnd, previousPerpetual);
+      setCellError('Could not save');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <input
+        type="date"
+        aria-label={`Rights end for ${partnershipCreatorLabel(row.creatorHandle, row.creatorName)}`}
+        value={draft}
+        disabled={busy}
+        onChange={(event) => {
+          setDraft(event.target.value);
+          void commit(event.target.value);
+        }}
+        onBlur={(event) => {
+          void commit(event.currentTarget.value);
+        }}
+        className="h-8 max-w-[11rem] rounded-md px-2 text-sm text-brand-text-primary disabled:opacity-50"
+        style={{
+          colorScheme: 'dark',
+          backgroundColor: 'rgba(255,255,255,0.04)',
+          border: '1px solid rgba(255,255,255,0.08)',
+        }}
+      />
+      {draft ? (
+        <button
+          type="button"
+          aria-label={`Clear rights end for ${partnershipCreatorLabel(row.creatorHandle, row.creatorName)}`}
+          disabled={busy}
+          onClick={() => {
+            setDraft('');
+            void commit('');
+          }}
+          className="text-sm text-brand-text-secondary disabled:opacity-50"
+        >
+          ×
+        </button>
+      ) : null}
+      {cellError ? <span className="text-xs text-chart-coral">{cellError}</span> : null}
+    </div>
+  );
+}
+
 export default function PartnershipsPage() {
   const router = useRouter();
   const supabase = createClient();
@@ -117,6 +254,7 @@ export default function PartnershipsPage() {
   const [previewMode, setPreviewMode] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [viewer, setViewer] = useState<UsageViewer | null>(null);
   const [rows, setRows] = useState<UsageRow[]>([]);
   const [brandFilter, setBrandFilter] = useState('all');
 
@@ -129,6 +267,7 @@ export default function PartnershipsPage() {
     ) {
       setPreviewMode(true);
       setIsAdmin(true);
+      setViewer({ role: 'admin', userId: 'preview', brandId: null });
       setRows(previewRows(today));
       setLoading(false);
       return;
@@ -149,6 +288,11 @@ export default function PartnershipsPage() {
     }
     const admin = profile.role === 'admin';
     setIsAdmin(admin);
+    setViewer({
+      role: profile.role,
+      userId: session.user.id,
+      brandId: profile.brand_id,
+    });
 
     let query = supabase
       .from('submissions')
@@ -169,6 +313,7 @@ export default function PartnershipsPage() {
         return {
           id: String(row.id),
           brandId: String(row.brand_id || ''),
+          userId: String(row.user_id || ''),
           brandName: brand?.name || '',
           creatorHandle: (row.creator_social_handle as string | null) || null,
           creatorName: (row.creator_name as string | null) || null,
@@ -199,6 +344,12 @@ export default function PartnershipsPage() {
   const activeFilter = brandFilter !== 'all' && knownBrand ? brandFilter : 'all';
   const scoped = activeFilter === 'all' ? rows : rows.filter((row) => row.brandId === activeFilter);
   const tableRows = sortUsageRights(scoped, today);
+
+  const applyEnd = (id: string, usageEndDate: string | null, usagePerpetual: boolean) => {
+    setRows((current) => current.map((row) => (
+      row.id === id ? { ...row, usage_end_date: usageEndDate, usage_perpetual: usagePerpetual } : row
+    )));
+  };
 
   const selectBrand = (id: string) => {
     setBrandFilter(id);
@@ -272,7 +423,16 @@ export default function PartnershipsPage() {
                     </td>
                     <td className="px-3 py-3 text-sm text-brand-text-secondary">{row.brandName || '—'}</td>
                     <td className="px-3 py-3 text-sm text-brand-text-secondary">{usageRightsStartText(row.usage_start_date)}</td>
-                    <td className="px-3 py-3 text-sm text-brand-text-secondary">{usageRightsEndText(row)}</td>
+                    <td className="px-3 py-3 text-sm text-brand-text-secondary">
+                      {viewer && canEditPartnershipUsageEnd(viewer, row) ? (
+                        <RightsEndCell
+                          row={row}
+                          preview={previewMode}
+                          onApply={applyEnd}
+                          onRevert={applyEnd}
+                        />
+                      ) : usageRightsEndText(row)}
+                    </td>
                     <td className="px-3 py-3 text-sm tabular-nums text-brand-text-primary">{days === null ? '' : days}</td>
                     <td className={`px-3 py-3 text-sm ${statusClass(status)}`}>{status}</td>
                   </tr>

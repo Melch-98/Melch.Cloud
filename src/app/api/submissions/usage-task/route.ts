@@ -25,7 +25,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Server config error' }, { status: 500 });
   }
 
-  let body: { submission_id?: string; usage_end_date?: string | null } = {};
+  let body: {
+    submission_id?: string;
+    usage_end_date?: string | null;
+    usage_perpetual?: boolean | null;
+    allow_past?: boolean;
+  } = {};
   try {
     body = await request.json();
   } catch {
@@ -47,7 +52,25 @@ export async function POST(request: NextRequest) {
 
     if ('usage_end_date' in body) {
       const next = body.usage_end_date ? String(body.usage_end_date).slice(0, 10) : null;
-      await saveUsageEndDate(supabase, submissionId, next);
+      const allowPast = body.allow_past === true;
+      if (next && allowPast) {
+        const { data: bounds, error: boundsError } = await supabase
+          .from('submissions')
+          .select('usage_start_date')
+          .eq('id', submissionId)
+          .maybeSingle();
+        if (boundsError) {
+          return NextResponse.json({ error: 'Could not save the usage end date' }, { status: 500 });
+        }
+        const start = String(bounds?.usage_start_date || '').slice(0, 10);
+        if (/^\d{4}-\d{2}-\d{2}$/.test(start) && next < start) {
+          return NextResponse.json({ error: 'Rights end is before the start date' }, { status: 400 });
+        }
+      }
+      await saveUsageEndDate(supabase, submissionId, next, {
+        allowPast,
+        clearPerpetual: body.usage_perpetual === false,
+      });
       if (!next) {
         return NextResponse.json({ ok: true, action: 'skipped', usage_end_date: null });
       }
