@@ -49,8 +49,8 @@ Design: warm near-black `#110f0d`, text `#f5f5f8`, gold `#c8b89a` (`brand.*` in 
 | `/auth/set-password` | public (one-time link) | Set a password from an invite or recovery link, then enter the app |
 | `/admin/onboard` | admin / founder | Onboarding wizard (create brand, integrations, invite users, archive) |
 | `/admin/dropbox` | admin | Dropbox connect page. `GET /api/auth/dropbox/start` and `GET /api/auth/dropbox/callback` require a signed-in admin (session cookie or bearer). The callback verifies an HMAC-signed `state` bound to that admin (10 minutes, `DROPBOX_APP_SECRET`) before exchanging the code. Upload sync still uses the stored `integrations` refresh token. |
-| `/analytics/campaigns` | admin / founder / strategist | Campaign performance from Meta and Google. The header links to New reach vs spend. |
-| `/analytics/reach` | admin / strategist / founder | New reach vs spend. 7-day average of daily Meta account reach and total spend, plus reach per $1. Nav item **New Reach**, under Campaigns. Non-admins are locked to `users_profile.brand_id`. Archived brands are omitted. |
+| `/analytics/campaigns` | admin / founder / strategist | Campaign performance from Meta and Google. The header links to New reach vs spend. Nav: Performance → **Campaigns**. |
+| `/analytics/reach` | admin / strategist / founder | New reach vs spend. 7-day average of daily Meta account reach and total spend, plus reach per $1. Nav: Performance → **New Reach**. Non-admins are locked to `users_profile.brand_id`. Archived brands are omitted. |
 | `/analytics/efficiency`, `/analytics/ltv-cohorts`, `/analytics/forecast`, `/analytics/creative-matrix`, `/analytics/ad-perspective`, `/analytics/daily-pnl`, `/analytics/geo-performance`, `/analytics/landing-pages` | — | Retired. Permanent redirects to `/dashboard` (`next.config.mjs`). |
 | `/analytics/trybe-program` | admin / strategist / founder | Trybe Program Overview (read-only). Nav: Creative Analytics → **Trybe Program**. Excludes FOND. |
 | `/analytics` (+ copy) | role-gated | Creative analytics. Top Creatives filters and groups by the landing-page product (`live_creatives`). |
