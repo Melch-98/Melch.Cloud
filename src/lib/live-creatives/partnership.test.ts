@@ -4,6 +4,7 @@ import {
   creatorHandleFromAdName,
   partnershipColumns,
   partnershipFromCreative,
+  surfacePartnerCreator,
 } from '@/lib/live-creatives/partnership';
 import { groupPartnerAds, partnerSubmissionInsert } from '@/lib/partnerships';
 
@@ -71,6 +72,60 @@ describe('partnership detection', () => {
     expect(grouped.unmatched).toEqual([
       { brandId: 'mintier', handle: 'aubreygavellowood', adIds: ['ad-aubrey'] },
       { brandId: 'jaguar', handle: 'luke_coppen', adIds: ['ad-luke'] },
+    ]);
+  });
+
+  it('drops Trybe, the brand account, and ad-name junk, and matches jessclarke_', () => {
+    const mintier = { brandName: 'Mintier', brandSlug: 'mintier' };
+    const jaguar = { brandName: 'Organic Jaguar', brandSlug: 'organic-jaguar', brandIgUserId: 'brand-ig' };
+    const keep = (adName: string, handle: string, source: 'ad_name' | 'instagram', brand: typeof mintier | typeof jaguar, creatorIgUserId?: string) => (
+      surfacePartnerCreator({ adName, creatorHandle: handle, creatorHandleSource: source, creatorIgUserId, ...brand })
+    );
+
+    expect(keep('some_creator_trybe=abc123', 'some_creator', 'instagram', mintier)).toBeNull();
+    expect(keep('SOME_CREATOR_TRYBE=abc', 'some_creator', 'ad_name', mintier)).toBeNull();
+    expect(keep('OJ_261120_0001-01_Deodorant', 'organicjaguar', 'instagram', jaguar, 'brand-ig')).toBeNull();
+    expect(keep('OJ_261120_0001-01_Deodorant', 'someoneelse', 'instagram', jaguar, 'brand-ig')).toBeNull();
+    expect(keep('OrganicJaguar_Shampoo_UGC', 'organicjaguar', 'ad_name', jaguar)).toBeNull();
+    expect(keep('OJ|Short 9 - CTA 2|121125', 'oj|short 9 - cta 2|121125', 'ad_name', jaguar)).toBeNull();
+    expect(keep('max Edits_OJ_4_FITS_20260814', 'max edits', 'ad_name', jaguar)).toBeNull();
+    expect(keep('Forehead Halo | Product Aware | Reel | Jess', 'forehead halo | product aware | reel | jess', 'ad_name', mintier)).toBeNull();
+    expect(keep('FTF_Testimony_Ste_060726', 'ftf_testimony_ste_060726', 'ad_name', { brandName: 'Tallow Twins', brandSlug: 'tallow-twins' })).toBeNull();
+
+    expect(keep('jessclarke_whitelist-2_11-12-2026', 'jessclarke', 'ad_name', mintier)).toBe('jessclarke');
+    expect(keep('NITSAN_RAITER_VID_SO_ABOUT_LAST_NIGHT_MEET_PIN_POINT_WHITELISTING_11-04-2026', 'nitsan_raiter', 'ad_name', mintier)).toBe('nitsan_raiter');
+    expect(keep('alyssalynch_whitelist_collagen-peptide-face-lift-set_12-02-2026', 'alyssalynch', 'ad_name', mintier)).toBe('alyssalynch');
+    expect(keep('a real creator post', 'wellthybelly', 'instagram', mintier, 'creator-ig')).toBe('wellthybelly');
+
+    const grouped = groupPartnerAds({
+      submissions: [
+        { id: 'sub-jess', brandId: 'mintier', creatorHandle: 'jessclarke_', creatorName: 'jessclarke_' },
+        { id: 'sub-alyssa', brandId: 'mintier', creatorHandle: '@alyssalynch', creatorName: 'alyssalynch' },
+        { id: 'sub-mindful', brandId: 'mintier', creatorHandle: 'themindfulblonde', creatorName: 'themindfulblonde' },
+      ],
+      ads: [
+        { brandId: 'mintier', adId: 'jess-1', handle: 'jessclarke' },
+        { brandId: 'mintier', adId: 'jess-2', handle: 'jessclarke_' },
+        { brandId: 'mintier', adId: 'alyssa-1', handle: 'alyssalynch' },
+        { brandId: 'mintier', adId: 'mindful-1', handle: '.themindfulblonde' },
+        { brandId: 'mintier', adId: 'aubrey-1', handle: 'aubreygavellowood' },
+        { brandId: 'mintier', adId: 'well-1', handle: 'wellthybelly' },
+        { brandId: 'mintier', adId: 'blondie-1', handle: 'thebalancedblondie' },
+        { brandId: 'mintier', adId: 'nitsan-1', handle: 'nitsan_raiter' },
+        { brandId: 'jaguar', adId: 'luke-1', handle: 'luke_coppen' },
+      ],
+    });
+    expect(grouped.attachments).toEqual([
+      { submissionId: 'sub-jess', adIds: ['jess-1', 'jess-2'] },
+      { submissionId: 'sub-alyssa', adIds: ['alyssa-1'] },
+      { submissionId: 'sub-mindful', adIds: ['mindful-1'] },
+    ]);
+    expect(grouped.unmatched.map((row) => `${row.brandId}:${row.handle}`)).toEqual([
+      'mintier:aubreygavellowood',
+      'mintier:wellthybelly',
+      'mintier:thebalancedblondie',
+      'mintier:nitsan_raiter',
+      'jaguar:luke_coppen',
     ]);
   });
 
