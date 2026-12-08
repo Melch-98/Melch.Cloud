@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
   adNameMatchesFileStem,
+  appendMetaAdIds,
   batchKindBadges,
   collectPagedRows,
   expiryGroup,
   fileStem,
   hidesPartnershipDownload,
   includedInExpiry,
+  PARTNERSHIP_NAV_CHILDREN,
+  PARTNERSHIP_NAV_ROLES,
   linkedPartnershipAdNames,
   partnershipCreatorLabel,
   runningStatus,
@@ -16,7 +19,9 @@ import {
   needsActionLabel,
   needsActionPartnerships,
   partnershipTrackerTab,
+  removeMetaAdId,
   rowsForPartnershipTab,
+  trackerCardContent,
   suggestPartnershipAds,
   usageEndLabel,
 } from '@/lib/partnerships';
@@ -161,6 +166,84 @@ describe('partnership end dates', () => {
       'amandapandapaige_whitelist_serum_12-08-2026 - (1)',
       'missing',
     ]);
+  });
+
+  it('lists the two partnership nav children for the same roles', () => {
+    expect(PARTNERSHIP_NAV_ROLES).toEqual(['admin', 'founder', 'strategist']);
+    expect(PARTNERSHIP_NAV_CHILDREN.map((item) => item.label)).toEqual([
+      'Partner Ad Uploader',
+      'Creator Usage Rights Tracker',
+    ]);
+    expect(PARTNERSHIP_NAV_CHILDREN.map((item) => item.href)).toEqual([
+      '/partnerships/new',
+      '/partnerships',
+    ]);
+  });
+
+  it('prints handle, ad name, dates, days left, and permission on a tracker card', () => {
+    const linked = trackerCardContent({
+      creatorHandle: '@AlyssaLynch ',
+      creatorName: 'https://www.instagram.com/alyssalynch/?hl=en',
+      fileNames: ['pin-point.mov'],
+      brandId: 'mintier',
+      metaAdIds: ['ad-1'],
+      liveAds: [{ brand_id: 'mintier', ad_id: 'ad-1', ad_name: 'pin-point_12-01-2026', last_active: '2026-12-08' }],
+      usageStartDate: '2026-11-05',
+      usageEndDate: '2026-12-20',
+      usagePerpetual: false,
+      permissionStatus: 'APPROVED',
+      permissionAcceptedOn: '2026-11-05',
+      today: '2026-12-08',
+    });
+    expect(linked).toEqual({
+      handle: '@alyssalynch',
+      adName: 'pin-point_12-01-2026',
+      usage: '2026-11-05 – 2026-12-20',
+      daysLeft: '12 days left',
+      permission: 'Approved',
+    });
+    const unlinked = trackerCardContent({
+      creatorHandle: '@alyssalynch',
+      creatorName: 'Alyssa',
+      fileNames: ['pin-point.mov'],
+      brandId: 'mintier',
+      metaAdIds: [],
+      liveAds: [],
+      usageStartDate: null,
+      usageEndDate: null,
+      usagePerpetual: true,
+      permissionStatus: 'PENDING',
+      permissionAcceptedOn: null,
+      today: '2026-12-08',
+    });
+    expect(unlinked.adName).toBe('pin-point');
+    expect(unlinked.usage).toBe('Perpetual');
+    expect(unlinked.daysLeft).toBe('Perpetual');
+    expect(unlinked.permission).toBe('Pending');
+  });
+
+  it('keeps five suggestions after one of six is linked, and link all stores six ids', () => {
+    const ads = [0, 1, 2, 3, 4, 5].map((index) => ({
+      brand_id: 'mintier',
+      ad_id: `ad-${index}`,
+      ad_name: index % 2 === 0
+        ? `pin-point_12-0${index + 1}-2026`
+        : `pin-point_12-0${index + 1}-2026 - (1)`,
+      last_active: '2026-12-08',
+    }));
+    const files = ['pin-point.mov'];
+    const all = suggestPartnershipAds('mintier', files, ads);
+    expect(all).toHaveLength(6);
+    const afterOne = suggestPartnershipAds('mintier', files, ads, ['ad-0']);
+    expect(afterOne).toHaveLength(5);
+    expect(afterOne.map((ad) => ad.ad_id)).not.toContain('ad-0');
+    const linked = appendMetaAdIds(['ad-0'], afterOne.map((ad) => ad.ad_id));
+    expect(linked).toHaveLength(6);
+    expect(new Set(linked).size).toBe(6);
+    const again = appendMetaAdIds(linked, all.map((ad) => ad.ad_id));
+    expect(again).toEqual(linked);
+    expect(removeMetaAdId(linked, 'ad-0')).toHaveLength(5);
+    expect(removeMetaAdId(linked, 'ad-0')).not.toContain('ad-0');
   });
 
   it('pages past 1000 live rows and suggests a match from row 1200', async () => {

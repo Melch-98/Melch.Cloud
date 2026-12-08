@@ -38,17 +38,13 @@ import {
 import {
   EXPIRY_GROUP_LABEL,
   expiryGroup,
-  fileStem,
   groupPartnershipsByBrand,
   hidesPartnershipDownload,
-  linkedMetaAdIds,
-  linkedPartnershipAdNames,
-  partnershipCreatorLabel,
   partnershipTrackerTab,
   rowsForPartnershipTab,
   runningStatus,
   collectPagedRows,
-  suggestPartnershipAds,
+  trackerCardContent,
   uniqueLiveAds,
   usageEndLabel,
   type PartnershipLiveAd,
@@ -288,55 +284,6 @@ function productOf(batch: PartnershipBatch): string | null {
   return fromFile || null;
 }
 
-function LiveAdPicker({
-  batchId,
-  ads,
-  onLink,
-}: {
-  batchId: string;
-  ads: PartnershipLiveAd[];
-  onLink: (adId: string) => void;
-}) {
-  const [query, setQuery] = useState('');
-  const q = query.trim().toLowerCase();
-  const matches = ads.filter((ad) => {
-    if (!q) return true;
-    const name = (ad.ad_name || '').toLowerCase();
-    return name.includes(q) || ad.ad_id.toLowerCase().includes(q);
-  }).slice(0, 6);
-  return (
-    <div>
-      <label className="font-mono text-xs uppercase tracking-[0.16em] text-brand-text-secondary" htmlFor={`pick-${batchId}`}>
-        Search live ads
-      </label>
-      <input
-        id={`pick-${batchId}`}
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-        placeholder="Search this brand's ads"
-        className={`${trackerFieldClass} mt-1.5 w-full`}
-        style={trackerFieldStyle}
-      />
-      <ul className="mt-2 space-y-2">
-        {matches.map((ad) => (
-          <li key={ad.ad_id} className="flex items-center justify-between gap-2">
-            <span className="min-w-0 truncate text-sm text-gray-300">{ad.ad_name || ad.ad_id}</span>
-            <button
-              type="button"
-              className={actionClass}
-              style={{ color: '#C8B89A', backgroundColor: 'rgba(200,184,154,0.12)' }}
-              onClick={() => onLink(ad.ad_id)}
-            >
-              Link
-            </button>
-          </li>
-        ))}
-        {matches.length === 0 ? <li className="text-sm text-gray-500">No live ads match</li> : null}
-      </ul>
-    </div>
-  );
-}
-
 function PartnershipCard({
   batch,
   isAdmin,
@@ -346,12 +293,9 @@ function PartnershipCard({
   unread,
   running,
   onMarkRead,
-  onSaveAds,
   onTermsSaved,
   brandUnreadable,
   liveAds,
-  launchPrompt,
-  onSkipLaunch,
   startOpen = false,
 }: {
   batch: PartnershipBatch;
@@ -362,7 +306,6 @@ function PartnershipCard({
   unread: boolean;
   running: string | null;
   onMarkRead: (id: string) => void;
-  onSaveAds: (id: string, ids: string[]) => void;
   onTermsSaved: (id: string, patch: {
     agreement_length_days: number | null;
     permission_accepted_on: string | null;
@@ -372,8 +315,6 @@ function PartnershipCard({
   }) => void;
   brandUnreadable: string | null;
   liveAds: PartnershipLiveAd[];
-  launchPrompt: boolean;
-  onSkipLaunch: () => void;
   startOpen?: boolean;
 }) {
   const [open, setOpen] = useState(startOpen);
@@ -385,13 +326,6 @@ function PartnershipCard({
   const [termsMessage, setTermsMessage] = useState('');
   const [termsBusy, setTermsBusy] = useState(false);
   const [copied, setCopied] = useState(false);
-  const adIdKey = (batch.meta_ad_ids || []).join(', ');
-  const [adIds, setAdIds] = useState(adIdKey);
-  const [adsMessage, setAdsMessage] = useState('');
-  const [pickerOpen, setPickerOpen] = useState(false);
-  useEffect(() => {
-    setAdIds(adIdKey);
-  }, [adIdKey]);
   const config = statusConfig[batch.batch_status];
   const endLabel = usageEndLabel(batch);
   const product = productOf(batch);
@@ -504,23 +438,20 @@ function PartnershipCard({
   };
 
   const stop = stopChip(batch, localToday());
-  const creatorLabel = partnershipCreatorLabel(batch.creator_social_handle, batch.creator_name);
-  const stems = Array.from(new Set(batch.files.map((file) => fileStem(file.file_name)).filter(Boolean)));
-  const linkedIds = linkedMetaAdIds(batch);
-  const linkedNames = linkedPartnershipAdNames(batch.brand_id, linkedIds, liveAds);
-  const suggestions = linkedIds.length === 0
-    ? suggestPartnershipAds(batch.brand_id, batch.files.map((file) => file.file_name), liveAds)
-    : [];
-  const canPick = isAdmin && linkedIds.length === 0 && suggestions.length === 0;
-  const linkAd = (adId: string) => {
-    const next = Array.from(new Set([...linkedIds, adId]));
-    onSaveAds(batch.id, next);
-    setAdsMessage('');
-  };
-  const unlinkAd = (adId: string) => {
-    onSaveAds(batch.id, linkedIds.filter((id) => id !== adId));
-    setAdsMessage('');
-  };
+  const card = trackerCardContent({
+    creatorHandle: batch.creator_social_handle,
+    creatorName: batch.creator_name,
+    fileNames: batch.files.map((file) => file.file_name),
+    brandId: batch.brand_id,
+    metaAdIds: batch.meta_ad_ids,
+    liveAds,
+    usageStartDate: batch.usage_start_date,
+    usageEndDate: batch.usage_end_date,
+    usagePerpetual: batch.usage_perpetual,
+    permissionStatus: batch.permission_status,
+    permissionAcceptedOn: batch.permission_accepted_on,
+    today: localToday(),
+  });
   const approvalText = brandUnreadable && polled && !batch.permission_accepted_on
     ? 'Can\'t read Meta approvals'
     : statusLabel
@@ -538,24 +469,11 @@ function PartnershipCard({
     >
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-3 px-4 py-3">
         <div className="min-w-[min(100%,18rem)] flex-1">
-          <p className="text-sm font-semibold text-[#F5F5F8]">{creatorLabel}</p>
-          <div className="mt-1 flex flex-col items-start gap-2">
-            {linkedIds.length > 0 ? (
-              linkedNames.map((name, index) => (
-                <p key={linkedIds[index]} className="text-sm text-gray-300">{name}</p>
-              ))
-            ) : (
-              <div className="flex flex-wrap items-center gap-2">
-                {stems.length > 0 ? <span className="text-sm text-gray-400">{stems.join(' · ')}</span> : null}
-                <span
-                  className="rounded-full px-2.5 py-1 text-xs font-semibold uppercase tracking-wider"
-                  style={{ color: '#6B6560', background: 'rgba(107,101,96,0.14)' }}
-                >
-                  Not linked to Meta
-                </span>
-              </div>
-            )}
-          </div>
+          <p className="text-sm font-semibold text-[#F5F5F8]">{card.handle}</p>
+          <p className="mt-1 text-sm text-gray-300">{card.adName}</p>
+          <p className="mt-1 text-sm text-gray-400">{card.usage}</p>
+          <p className="mt-1 text-xs text-gray-500">{card.daysLeft}</p>
+          {running ? <p className="mt-1 text-sm" style={{ color: '#9AADCC' }}>{running}</p> : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {approvalText ? (
@@ -628,50 +546,6 @@ function PartnershipCard({
           </button>
         </div>
       </div>
-      {suggestions.length > 0 || canPick || (launchPrompt && isAdmin) ? (
-        <div className="space-y-2 border-t px-4 py-2" style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
-          {launchPrompt && isAdmin ? (
-            <p className="text-sm text-gray-400">Link a live ad now, or skip. Nothing is linked until you choose.</p>
-          ) : null}
-          {suggestions.map((ad) => (
-            <div key={ad.ad_id} className="flex items-center gap-2">
-              <span className="shrink-0 font-mono text-xs uppercase tracking-[0.16em] text-brand-gold">Suggested</span>
-              <span className="min-w-0 flex-1 truncate text-sm text-gray-300">{ad.ad_name || ad.ad_id}</span>
-              {isAdmin ? (
-                <button
-                  type="button"
-                  className={buttonClass}
-                  onClick={() => linkAd(ad.ad_id)}
-                  aria-label={`Link ${ad.ad_name || ad.ad_id}`}
-                >
-                  Link
-                </button>
-              ) : null}
-            </div>
-          ))}
-          {canPick && !pickerOpen ? (
-            <button
-              type="button"
-              className={buttonClass}
-              onClick={() => setPickerOpen(true)}
-            >
-              Link Meta ad
-            </button>
-          ) : null}
-          {canPick && pickerOpen ? (
-            <LiveAdPicker batchId={batch.id} ads={uniqueLiveAds(batch.brand_id, liveAds)} onLink={linkAd} />
-          ) : null}
-          {launchPrompt && isAdmin ? (
-            <button
-              type="button"
-              className={buttonClass}
-              onClick={onSkipLaunch}
-            >
-              Skip
-            </button>
-          ) : null}
-        </div>
-      ) : null}
       {open ? (
         <div className="space-y-4 border-t px-4 py-4" style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
           {running ? <p className="text-sm" style={{ color: '#9AADCC' }}>{running}</p> : null}
@@ -805,49 +679,6 @@ function PartnershipCard({
           {batch.rights_terms ? (
             <p className="whitespace-pre-wrap text-sm leading-6 text-gray-300">{batch.rights_terms}</p>
           ) : null}
-          {isAdmin ? (
-          <div>
-            <label className="text-sm text-gray-400" htmlFor={`ads-${batch.id}`}>Meta ad ids</label>
-            <div className="mt-1.5 flex flex-col gap-2 sm:flex-row sm:items-center">
-              <input
-                id={`ads-${batch.id}`}
-                value={adIds}
-                onChange={(event) => setAdIds(event.target.value)}
-                placeholder="Optional, comma separated"
-                className={`${trackerFieldClass} w-full flex-1`}
-                style={trackerFieldStyle}
-              />
-              <button
-                type="button"
-                className="rounded-lg px-3 py-2 text-sm font-semibold"
-                style={{ color: '#C8B89A', backgroundColor: 'rgba(200,184,154,0.12)' }}
-                onClick={() => {
-                  const ids = adIds.split(/[\s,]+/).map((id) => id.trim()).filter(Boolean);
-                  onSaveAds(batch.id, ids);
-                  setAdsMessage('Saved');
-                }}
-              >
-                Save
-              </button>
-            </div>
-            {linkedIds.length > 0 ? (
-              <div className="mt-2 flex flex-wrap gap-2">
-                {linkedIds.map((id, index) => (
-                  <button
-                    key={id}
-                    type="button"
-                    className={buttonClass}
-                    onClick={() => unlinkAd(id)}
-                    aria-label={`Unlink ${linkedNames[index] || id}`}
-                  >
-                    Unlink
-                  </button>
-                ))}
-              </div>
-            ) : null}
-            {adsMessage ? <p className="mt-2 text-sm text-gray-500">{adsMessage}</p> : null}
-          </div>
-          ) : null}
           {batch.files.length > 0 ? (
             <ul className="space-y-2">
               {batch.files.map((file) => (
@@ -932,7 +763,6 @@ export default function PartnershipsPage() {
   const [tab, setTab] = useState<PartnershipTrackerTab>('active');
   const [unreadIds, setUnreadIds] = useState<Set<string>>(new Set());
   const [liveRows, setLiveRows] = useState<PartnershipLiveAd[]>([]);
-  const [launchPromptId, setLaunchPromptId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (
@@ -1128,18 +958,6 @@ export default function PartnershipsPage() {
     approval: rowsForPartnershipTab('approval', scoped, today, unreadIds).length,
   };
 
-  const saveAds = async (id: string, ids: string[]) => {
-    if (!previewMode) {
-      const { error: saveError } = await supabase.from('submissions').update({ meta_ad_ids: ids }).eq('id', id);
-      if (saveError) {
-        setError(saveError.message);
-        return;
-      }
-    }
-    setBatches((prev) => prev.map((batch) => (batch.id === id ? { ...batch, meta_ad_ids: ids } : batch)));
-    if (ids.length > 0) setLaunchPromptId((current) => (current === id ? null : current));
-  };
-
   const markRead = async (id: string) => {
     if (previewMode) {
       setUnreadIds((prev) => {
@@ -1175,7 +993,6 @@ export default function PartnershipsPage() {
     unread: unreadIds.has(batch.id),
     running: runningStatus(batch.brand_id, batch.meta_ad_ids, liveRows),
     onMarkRead: markRead,
-    onSaveAds: saveAds,
     onTermsSaved: (id: string, patch: {
       agreement_length_days: number | null;
       permission_accepted_on: string | null;
@@ -1187,8 +1004,6 @@ export default function PartnershipsPage() {
     },
     brandUnreadable: approvalErrors[batch.brand_id] || null,
     liveAds: liveRows,
-    launchPrompt: launchPromptId === batch.id,
-    onSkipLaunch: () => setLaunchPromptId((current) => (current === batch.id ? null : current)),
   });
   const expandFirst = process.env.NODE_ENV !== 'production'
     && typeof window !== 'undefined'
@@ -1233,7 +1048,6 @@ export default function PartnershipsPage() {
         return;
       }
     }
-    const current = batches.find((batch) => batch.id === id);
     setBatches((prev) =>
       prev.map((batch) =>
         batch.id === id
@@ -1241,9 +1055,6 @@ export default function PartnershipsPage() {
           : batch
       )
     );
-    if (status === 'launched' && current && linkedMetaAdIds(current).length === 0) {
-      setLaunchPromptId(id);
-    }
   };
 
   const download = async (id: string) => {
@@ -1291,9 +1102,9 @@ export default function PartnershipsPage() {
           <SectionHeading
             as="h1"
             eyebrow="Partnerships"
-            title="The tracker"
+            title="Usage rights"
             accent="on the clock."
-            lede="Whitelist batches, separate from the creative queue."
+            lede="Handle, ad name, dates, and permission."
           />
           {previewMode ? <PreviewNote /> : null}
           <div className="flex flex-wrap items-center gap-2">
