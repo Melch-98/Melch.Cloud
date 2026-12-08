@@ -79,7 +79,7 @@ export default function LoginPage() {
     <div
       className="relative min-h-screen flex items-center justify-center overflow-hidden"
       style={{
-        backgroundColor: "#0a0a0a",
+        backgroundColor: "#000000",
         backgroundImage:
           "radial-gradient(circle at 20% 50%, rgba(200,184,154,0.05) 0%, transparent 50%)",
       }}

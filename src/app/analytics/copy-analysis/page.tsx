@@ -341,7 +341,7 @@ export default function CopyAnalysisPage() {
 
   return (
     <Navbar>
-      <div className="min-h-screen" style={{ backgroundColor: '#0A0A0A' }}>
+      <div className="min-h-screen">
         {/* Header */}
         <div
           className="sticky top-0 z-30"

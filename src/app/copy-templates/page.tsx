@@ -283,7 +283,7 @@ export default function CopyTemplatesPage() {
   if (loading) {
     return (
       <Navbar>
-        <div className="flex items-center justify-center h-screen bg-[#0a0a0a]">
+        <div className="flex items-center justify-center h-screen">
           <Loader className="animate-spin" size={28} style={{ color: GOLD }} />
         </div>
       </Navbar>
@@ -292,7 +292,7 @@ export default function CopyTemplatesPage() {
 
   return (
     <Navbar>
-      <div className="min-h-screen bg-[#0a0a0a] px-4 md:px-8 py-6 max-w-[1400px] mx-auto">
+      <div className="min-h-screen px-4 md:px-8 py-6 max-w-[1400px] mx-auto">
         {/* ── Header ──────────────────────────────────────────────── */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
           <div className="flex items-center gap-3">

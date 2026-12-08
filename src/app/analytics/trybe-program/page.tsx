@@ -30,7 +30,7 @@ const BROWN = '#8c735c';
 const CORAL = '#e07a68';
 const Rd = CORAL;
 const Am = G;
-const Gy = '#b7aea4';
+const Gy = '#b0b0b0';
 const W = '#F5F5F8';
 
 interface Brand {
@@ -507,7 +507,7 @@ export default function TrybeProgramPage() {
                               {count} · {p.toFixed(0)}%
                             </span>
                           </div>
-                          <div className="h-2 overflow-hidden rounded-full" style={{ background: 'rgba(243,236,224,0.06)' }}>
+                          <div className="h-2 overflow-hidden rounded-full" style={{ background: 'rgba(255,255,255,0.06)' }}>
                             <div className="h-full rounded-full" style={{ width: `${p}%`, background: c }} />
                           </div>
                         </div>
@@ -535,7 +535,7 @@ export default function TrybeProgramPage() {
                               {count} · {p.toFixed(0)}%
                             </span>
                           </div>
-                          <div className="h-2 overflow-hidden rounded-full" style={{ background: 'rgba(243,236,224,0.06)' }}>
+                          <div className="h-2 overflow-hidden rounded-full" style={{ background: 'rgba(255,255,255,0.06)' }}>
                             <div
                               className="h-full rounded-full"
                               style={{ width: `${p}%`, background: index === 0 ? CREAM : BROWN }}
@@ -620,7 +620,7 @@ export default function TrybeProgramPage() {
                         <div
                           className="flex h-[160px] items-end gap-1"
                           style={{
-                            backgroundImage: 'linear-gradient(to top, rgba(243,236,224,0.08) 1px, transparent 1px)',
+                            backgroundImage: 'linear-gradient(to top, rgba(255,255,255,0.08) 1px, transparent 1px)',
                             backgroundSize: '100% 32px',
                           }}
                         >
@@ -741,7 +741,7 @@ export default function TrybeProgramPage() {
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead>
-                    <tr className="font-mono text-xs uppercase tracking-[0.14em]" style={{ color: Gy, borderBottom: '1px solid rgba(243,236,224,0.10)' }}>
+                    <tr className="font-mono text-xs uppercase tracking-[0.14em]" style={{ color: Gy, borderBottom: '1px solid rgba(255,255,255,0.10)' }}>
                       {['#', 'Creator', 'Spend', 'Earnings', 'GMV', 'Conv.', 'Ads', 'Subs', 'ROAS', 'Last ad'].map(
                         (h) => (
                           <th key={h} className="px-3 py-2 font-medium whitespace-nowrap">

@@ -382,7 +382,7 @@ export default function Navbar({ children }: { children?: React.ReactNode }) {
                     backgroundColor: isHighlighted
                       ? 'rgba(200,184,154,0.10)'
                       : 'transparent',
-                    color: isHighlighted ? '#C8B89A' : '#b7aea4',
+                    color: isHighlighted ? '#C8B89A' : '#b0b0b0',
                   }}
                   title={collapsed && !isMobile ? link.label : undefined}
                 >
