@@ -4,6 +4,7 @@ import { deriveBatchCreativeType } from '@/lib/batch-creative-type';
 import { detectFormat } from '@/lib/media-info';
 import { agreementLengthError, normalizeCreatorHandle, parseAgreementLength } from '@/lib/partnership-approval';
 import { usageEndDateError } from '@/lib/usage-end-date';
+import { bindWindowFetch } from '@/lib/window-fetch';
 
 export const PARTNERSHIP_MAX_FILES = 20;
 
@@ -207,12 +208,13 @@ export async function submitPartnership(
   const blocker = partnershipSubmitError({ ...input, fileNames: input.files.map((file) => file.name) });
   if (blocker) return { ok: false, error: blocker };
 
+  const request = bindWindowFetch(deps.fetch);
   const { data: { session } } = await deps.supabase.auth.getSession();
   if (!session?.access_token) return { ok: false, error: 'You need to be signed in' };
 
   let batchName: string;
   try {
-    const res = await deps.fetch('/api/batch-name', {
+    const res = await request('/api/batch-name', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -282,13 +284,13 @@ export async function submitPartnership(
   };
   // Code-only batches hit the sync route so the email and Slack notice still
   // send. That route leaves Dropbox alone when the batch has no files.
-  void deps.fetch('/api/submissions/sync-drive', {
+  void request('/api/submissions/sync-drive', {
     method: 'POST',
     headers,
     body: JSON.stringify({ submission_id: submission.id, notify: true }),
   }).catch(() => undefined);
   if (submission.usage_end_date) {
-    void deps.fetch('/api/submissions/usage-task', {
+    void request('/api/submissions/usage-task', {
       method: 'POST',
       headers,
       body: JSON.stringify({ submission_id: submission.id }),

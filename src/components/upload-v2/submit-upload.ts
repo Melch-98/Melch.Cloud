@@ -1,6 +1,7 @@
 import { mapV2Submission, v2SubmitBlocker } from '@/components/upload-v2/map-submission';
 import { weekFolderInsert } from '@/components/upload-v2/submit-flags';
 import type { Creative, UploadModes } from '@/components/upload-v2/model';
+import { bindWindowFetch } from '@/lib/window-fetch';
 
 type InsertResult = {
   data: { id?: string; usage_end_date?: string | null } | null;
@@ -66,13 +67,14 @@ export async function submitUploadV2(
   });
   if (blocker) return { ok: false, error: blocker };
 
+  const request = bindWindowFetch(deps.fetch);
   const { data: { session } } = await deps.supabase.auth.getSession();
   if (!session?.access_token) return { ok: false, error: 'You need to be signed in' };
 
   deps.onProgress?.('Assigning a batch name…');
   let batchName: string;
   try {
-    const res = await deps.fetch('/api/batch-name', {
+    const res = await request('/api/batch-name', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -177,7 +179,7 @@ export async function submitUploadV2(
   const { data: { session: syncSession } } = await deps.supabase.auth.getSession();
   const syncHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
   if (syncSession?.access_token) syncHeaders.Authorization = `Bearer ${syncSession.access_token}`;
-  const syncOnce = (notify: boolean) => deps.fetch('/api/submissions/sync-drive', {
+  const syncOnce = (notify: boolean) => request('/api/submissions/sync-drive', {
     method: 'POST',
     headers: syncHeaders,
     body: JSON.stringify({ submission_id: submission.id, notify }),
@@ -192,7 +194,7 @@ export async function submitUploadV2(
       console.warn('Dropbox sync trigger failed (non-fatal):', error);
     });
   if (submission.usage_end_date) {
-    void deps.fetch('/api/submissions/usage-task', {
+    void request('/api/submissions/usage-task', {
       method: 'POST',
       headers: syncHeaders,
       body: JSON.stringify({ submission_id: submission.id }),
