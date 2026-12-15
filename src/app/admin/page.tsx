@@ -25,6 +25,7 @@ import {
   Play,
 } from 'lucide-react';
 import Navbar from '@/components/Navbar';
+import BatchKindBadges from '@/components/BatchKindBadges';
 import { BatchNotes, FileContext, LandingPageLink } from '@/components/queue-context';
 import { landingPageHref } from '@/lib/landing-page-url';
 import { createClient } from '@/lib/supabase';
@@ -254,11 +255,7 @@ function BatchCard({
                   FLEXIBLE
                 </span>
               )}
-              {batch.is_whitelist && (
-                <span className="text-[10px] font-bold text-amber-400 bg-amber-400/10 px-1.5 py-0.5 rounded">
-                  WHITELIST
-                </span>
-              )}
+              {batch.is_whitelist && <BatchKindBadges isPartnership />}
             </div>
             <div className="flex items-center gap-3 mt-1 text-xs text-gray-500">
               <span>{batch.creative_type}</span>
@@ -284,7 +281,10 @@ function BatchCard({
           {/* Actions */}
           <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
             {/* Dropbox sync status */}
-            {batch.drive_sync_status && batch.drive_sync_status !== 'synced' && (
+            {(batch.drive_sync_status === 'pending'
+              || batch.drive_sync_status === 'syncing'
+              || batch.drive_sync_status === 'partial'
+              || batch.drive_sync_status === 'failed') && (
               <button
                 onClick={async (e) => {
                   e.stopPropagation();
@@ -968,7 +968,7 @@ export default function AdminPage() {
     }
   }, [getAuthHeaders]);
 
-  // Partnership batches stay on /partnerships. Queue columns count the rest.
+  // Partnership batches stay in these columns. The count still links to /partnerships.
   const brandScoped = brandFilter === 'all' ? batches : batches.filter((b) => b.brand_id === brandFilter);
   const { queue: filtered, partnerships: partnershipBatches } = splitCreativeQueue(brandScoped);
   const queueAll = splitCreativeQueue(batches).queue;
