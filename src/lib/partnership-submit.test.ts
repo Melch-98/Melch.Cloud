@@ -7,6 +7,7 @@ import {
   type PartnershipDraft,
   type PartnershipSubmitClient,
 } from '@/lib/partnership-submit';
+import { bindWindowFetch } from '@/lib/window-fetch';
 
 const today = '2026-12-04';
 
@@ -193,6 +194,101 @@ describe('code-only submit', () => {
       body: JSON.stringify({ submission_id: 'sub-1', notify: true }),
     }));
     expect(fetchMock).toHaveBeenCalledWith('/api/submissions/usage-task', expect.anything());
+  });
+});
+
+describe('browser fetch this-binding', () => {
+  function codeOnlyClient(): PartnershipSubmitClient {
+    return {
+      auth: {
+        getSession: async () => ({ data: { session: { access_token: 'token-1' } } }),
+        getUser: async () => ({ data: { user: { id: 'user-1' } } }),
+      },
+      storage: {
+        from: () => ({
+          upload: async () => ({ data: { path: 'nope' }, error: null }),
+        }),
+      },
+      from: (table: string) => ({
+        insert: (row: Record<string, unknown>) => {
+          const result = {
+            data: table === 'submissions'
+              ? { id: 'sub-9', usage_end_date: row.usage_end_date as string | null }
+              : null,
+            error: null,
+          };
+          return {
+            select: () => ({ single: async () => result }),
+            then: (resolve: (value: { error: null }) => void) => resolve({ error: null }),
+          };
+        },
+      }),
+    } as unknown as PartnershipSubmitClient;
+  }
+
+  /**
+   * Chrome throws this exact TypeError when window.fetch is invoked as a
+   * method. A bare call, and a call with the window as `this`, succeed.
+   */
+  function windowFetch(this: unknown, input: RequestInfo | URL): Promise<Response> {
+    if (this != null && this !== globalThis) {
+      throw new TypeError("Failed to execute 'fetch' on 'Window': Illegal invocation");
+    }
+    const url = String(input);
+    if (url === '/api/batch-name') {
+      return Promise.resolve(new Response(JSON.stringify({ batch_name: 'MNT_261204_0009' }), { status: 200 }));
+    }
+    return Promise.resolve(new Response(JSON.stringify({ ok: true }), { status: 200 }));
+  }
+
+  const adCodeInput = {
+    ...draft({ fileNames: [], adCode: 'CODE-9' }),
+    files: [] as File[],
+  };
+
+  it('throws Illegal invocation when fetch is called as a method', () => {
+    const detached = { fetch: windowFetch };
+    expect(() => detached.fetch('/api/batch-name')).toThrow(
+      /Failed to execute 'fetch' on 'Window': Illegal invocation/,
+    );
+  });
+
+  it('submits an ad code when fetch is the browser window fetch', async () => {
+    const seen: unknown[] = [];
+    const urls: string[] = [];
+    function trackingFetch(this: unknown, input: RequestInfo | URL): Promise<Response> {
+      seen.push(this);
+      urls.push(String(input));
+      return windowFetch.call(this, input);
+    }
+
+    const raw = await submitPartnership({
+      supabase: codeOnlyClient(),
+      fetch: trackingFetch,
+    }, adCodeInput);
+    expect(raw).toMatchObject({
+      ok: true,
+      submissionId: 'sub-9',
+      fileCount: 0,
+      batchName: 'MNT_261204_0009',
+      delivery: 'ad_code',
+    });
+
+    const wrapped = await submitPartnership({
+      supabase: codeOnlyClient(),
+      fetch: bindWindowFetch(trackingFetch),
+    }, adCodeInput);
+    expect(wrapped.ok).toBe(true);
+
+    expect(urls).toEqual([
+      '/api/batch-name',
+      '/api/submissions/sync-drive',
+      '/api/submissions/usage-task',
+      '/api/batch-name',
+      '/api/submissions/sync-drive',
+      '/api/submissions/usage-task',
+    ]);
+    expect(seen.every((value) => value === globalThis)).toBe(true);
   });
 });
 

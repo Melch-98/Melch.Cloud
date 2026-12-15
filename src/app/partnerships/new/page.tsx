@@ -9,6 +9,7 @@ import { createClient } from '@/lib/supabase';
 import LaunchedAdLinks from '@/components/partnerships/LaunchedAdLinks';
 import { partnershipSubmitError, submitPartnership, type PartnershipSubmitClient } from '@/lib/partnership-submit';
 import { localToday } from '@/lib/usage-end-date';
+import { bindWindowFetch } from '@/lib/window-fetch';
 
 const inputClass =
   'h-10 w-full rounded-lg border border-white/[0.08] bg-surface-control px-3 text-sm text-[#F5F5F8] placeholder:text-gray-600 focus:outline-none';
@@ -131,7 +132,7 @@ export default function NewPartnershipPage() {
     const supabase = createClient();
     const result = await submitPartnership({
       supabase: supabase as PartnershipSubmitClient,
-      fetch,
+      fetch: bindWindowFetch(fetch),
     }, {
       brandId,
       creatorName,

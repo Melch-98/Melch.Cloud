@@ -40,6 +40,7 @@ import { submitUploadV2, type V2SubmitClient } from '@/components/upload-v2/subm
 import { measuredFileMedia } from '@/lib/media-info';
 import { createClient } from '@/lib/supabase';
 import { localToday } from '@/lib/usage-end-date';
+import { bindWindowFetch } from '@/lib/window-fetch';
 
 type CreativeDetails = Pick<Creative, 'caption' | 'productKey' | 'productLabel' | 'angle' | 'handle' | 'usageEndDate' | 'perpetual'>;
 
@@ -575,7 +576,7 @@ export default function UploadV2Studio({
     try {
       const result = await submitUploadV2({
         supabase: supabase as V2SubmitClient,
-        fetch: globalThis.fetch.bind(globalThis),
+        fetch: bindWindowFetch(globalThis.fetch),
         now: new Date(),
         onProgress: setSubmitPhase,
       }, {

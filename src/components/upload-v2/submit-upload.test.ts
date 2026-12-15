@@ -466,6 +466,34 @@ describe('submitUploadV2 sequence', () => {
     ]);
   });
 
+  it('submits when fetch throws unless the window is its this', async () => {
+    const harness = client();
+    const urls: string[] = [];
+    function windowFetch(this: unknown, input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+      if (this != null && this !== globalThis) {
+        throw new TypeError("Failed to execute 'fetch' on 'Window': Illegal invocation");
+      }
+      urls.push(String(input));
+      return harness.fetchMock(input, init);
+    }
+    const detached = { fetch: windowFetch };
+    expect(() => detached.fetch('/api/batch-name')).toThrow(/Illegal invocation/);
+
+    const result = await submitUploadV2({
+      supabase: harness.supabase,
+      fetch: windowFetch,
+    }, {
+      brandId: 'brand-1',
+      creatorName: '',
+      modes: modes(),
+      today: '2026-10-25',
+      plainCreatives: [creative({ media: local(sourceFile('a.jpg', 'image/jpeg'), 1080, 1080, '1x1') })],
+      creative: creative(),
+    });
+    expect(result).toMatchObject({ ok: true, batchName: 'MNT_261025_0007', fileCount: 1 });
+    expect(urls[0]).toBe('/api/batch-name');
+  });
+
   it('still succeeds when the sync trigger throws', async () => {
     const harness = client({ sync: 'throw' });
     const warn = console.warn;
