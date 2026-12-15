@@ -2,8 +2,8 @@ import { normalizeCreatorHandle } from '@/lib/partnership-approval';
 
 /**
  * Partnership batches are submissions with is_whitelist set.
- * They keep the same new / building / ready / launched lifecycle and are
- * listed on /partnerships instead of the Creative Queue columns.
+ * They keep the same new / building / ready / launched lifecycle on the
+ * Creative Queue. The rights tracker still lists them on /partnerships.
  */
 
 export type PartnershipDelivery = 'files' | 'ad_code';
@@ -24,18 +24,20 @@ export function isPartnershipBatch(row: { is_whitelist?: boolean | null }): bool
   return row.is_whitelist === true;
 }
 
-/** Creative Queue columns omit partnership batches. The count stays beside them. */
+/**
+ * Creative Queue columns include partnership batches (files, ad code, and
+ * older whitelist rows whose partnership_delivery is null).
+ * `partnerships` is that subset, counted beside the columns.
+ */
 export function splitCreativeQueue<T extends { is_whitelist?: boolean | null }>(rows: readonly T[]): {
   queue: T[];
   partnerships: T[];
 } {
-  const queue: T[] = [];
   const partnerships: T[] = [];
   for (const row of rows) {
     if (isPartnershipBatch(row)) partnerships.push(row);
-    else queue.push(row);
   }
-  return { queue, partnerships };
+  return { queue: [...rows], partnerships };
 }
 
 /**

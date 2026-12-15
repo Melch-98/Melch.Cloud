@@ -38,6 +38,7 @@ export default defineConfig({
       'src/lib/dropbox-oauth-state.test.ts',
       'src/app/api/auth/dropbox/**/*.test.ts',
       'src/app/api/submissions/sync-drive/**/*.test.ts',
+      'src/app/api/batch-status/**/*.test.ts',
       'src/lib/security-headers.test.ts',
       'src/lib/security-lockdown-sql.test.ts',
       'src/lib/optimization-batch1-sql.test.ts',

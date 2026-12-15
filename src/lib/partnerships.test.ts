@@ -33,16 +33,38 @@ import {
 
 describe('partnership queue split', () => {
   const rows = [
-    { id: 'a', is_whitelist: false, batch_status: 'new' },
-    { id: 'b', is_whitelist: true, batch_status: 'new' },
-    { id: 'c', is_whitelist: true, is_carousel: true, batch_status: 'building' },
-    { id: 'd', is_whitelist: null, batch_status: 'ready' },
+    { id: 'a', is_whitelist: false, partnership_delivery: null, batch_status: 'new' },
+    {
+      id: 'eb36edaa-609a-4b7a-beb5-82dc754a5728',
+      is_whitelist: true,
+      partnership_delivery: 'files',
+      batch_status: 'new',
+    },
+    { id: 'code', is_whitelist: true, partnership_delivery: 'ad_code', batch_status: 'building' },
+    { id: 'legacy', is_whitelist: true, partnership_delivery: null, batch_status: 'ready' },
+    { id: 'plain', is_whitelist: null, partnership_delivery: null, batch_status: 'ready' },
   ];
 
-  it('keeps partnership batches out of the creative queue columns', () => {
+  it('keeps partnership batches in the creative queue columns', () => {
     const split = splitCreativeQueue(rows);
-    expect(split.queue.map((row) => row.id)).toEqual(['a', 'd']);
-    expect(split.partnerships.map((row) => row.id)).toEqual(['b', 'c']);
+    expect(split.queue.map((row) => row.id)).toEqual([
+      'a',
+      'eb36edaa-609a-4b7a-beb5-82dc754a5728',
+      'code',
+      'legacy',
+      'plain',
+    ]);
+    expect(split.partnerships.map((row) => row.id)).toEqual([
+      'eb36edaa-609a-4b7a-beb5-82dc754a5728',
+      'code',
+      'legacy',
+    ]);
+
+    const column = (status: string) =>
+      split.queue.filter((row) => row.batch_status === status).map((row) => row.id);
+    expect(column('new')).toEqual(['a', 'eb36edaa-609a-4b7a-beb5-82dc754a5728']);
+    expect(column('building')).toEqual(['code']);
+    expect(column('ready')).toEqual(['legacy', 'plain']);
   });
 
   it('shows a partnership badge beside carousel or flexible, not instead of it', () => {
