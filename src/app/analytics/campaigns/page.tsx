@@ -28,6 +28,7 @@ import {
 import Navbar from '@/components/Navbar';
 import { createClient } from '@/lib/supabase';
 import { makeFmt, type Fmt } from '@/lib/format';
+import { formatAverageOrderValue } from '@/lib/campaign-aov';
 
 // ─── Brand Palette ──────────────────────────────────────────────
 const GOLD = '#C8B89A';
@@ -890,8 +891,38 @@ export default function CampaignPerformancePage() {
                     ]}
                   />
                 </div>
-                {/* Row 2 — CPA, CTR, CPC, CPM (4 cards) */}
+                {/* Row 2 — AOV, CPA, CPM, CTR */}
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                  <MetricCard
+                    label="AOV"
+                    value={formatAverageOrderValue(totals.purchaseValue, totals.purchases, fmtCurrency)}
+                    sub="Average Order Value"
+                    sections={[
+                      {
+                        title: 'AOV Calculation',
+                        lines: [
+                          { label: 'Total Purchase Revenue', value: fmtCurrency(totals.purchaseValue), icon: '💰', accent: '#10B981' },
+                          { label: 'Total Purchases', value: fmtNum(Math.round(totals.purchases)), icon: '🛒' },
+                          { label: 'Blended AOV', value: formatAverageOrderValue(totals.purchaseValue, totals.purchases, fmtCurrency), divider: true, bold: true },
+                        ],
+                      },
+                      {
+                        title: 'Per-Platform AOV',
+                        lines: [
+                          { label: 'Meta AOV', value: formatAverageOrderValue(platformTotals.meta.purchaseValue, platformTotals.meta.purchases, fmtCurrency), icon: '🔵', accent: META_BLUE },
+                          { label: `${fmtCurrency(platformTotals.meta.purchaseValue)} rev ÷ ${Math.round(platformTotals.meta.purchases)} purchases`, value: '', indent: true },
+                          { label: 'Google AOV', value: formatAverageOrderValue(platformTotals.google.purchaseValue, platformTotals.google.purchases, fmtCurrency), icon: '🟢', accent: GOOGLE_GREEN },
+                          { label: `${fmtCurrency(platformTotals.google.purchaseValue)} rev ÷ ${Math.round(platformTotals.google.purchases)} purchases`, value: '', indent: true },
+                        ],
+                      },
+                      {
+                        title: 'Formula',
+                        lines: [
+                          { label: 'Total Purchase Revenue ÷ Total Purchases', value: '', formula: true },
+                        ],
+                      },
+                    ]}
+                  />
                   <MetricCard
                     label="CPA"
                     value={fmtCurrency(totals.cpa)}
@@ -923,66 +954,6 @@ export default function CampaignPerformancePage() {
                     ]}
                   />
                   <MetricCard
-                    label="CTR"
-                    value={fmtPct(totals.ctr)}
-                    sub="Click-Through Rate"
-                    sections={[
-                      {
-                        title: 'CTR Calculation',
-                        lines: [
-                          { label: 'Total Clicks', value: fmtNum(totals.clicks), icon: '👆' },
-                          { label: 'Total Impressions', value: fmtNum(totals.impressions), icon: '👁' },
-                          { label: 'Blended CTR', value: fmtPct(totals.ctr), divider: true, bold: true },
-                        ],
-                      },
-                      {
-                        title: 'Per-Platform CTR',
-                        lines: [
-                          { label: 'Meta CTR', value: fmtPct(platformTotals.meta.ctr), icon: '🔵', accent: META_BLUE },
-                          { label: `${fmtNum(platformTotals.meta.clicks)} clicks ÷ ${fmtNum(platformTotals.meta.impressions)} impr.`, value: '', indent: true },
-                          { label: 'Google CTR', value: fmtPct(platformTotals.google.ctr), icon: '🟢', accent: GOOGLE_GREEN },
-                          { label: `${fmtNum(platformTotals.google.clicks)} clicks ÷ ${fmtNum(platformTotals.google.impressions)} impr.`, value: '', indent: true },
-                        ],
-                      },
-                      {
-                        title: 'Formula',
-                        lines: [
-                          { label: '(Clicks ÷ Impressions) × 100', value: '', formula: true },
-                        ],
-                      },
-                    ]}
-                  />
-                  <MetricCard
-                    label="CPC"
-                    value={fmtCurrency(totals.cpc)}
-                    sub="Cost per Click"
-                    sections={[
-                      {
-                        title: 'CPC Calculation',
-                        lines: [
-                          { label: 'Total Ad Spend', value: fmtCurrency(totals.spend), icon: '📣' },
-                          { label: 'Total Clicks', value: fmtNum(totals.clicks), icon: '👆' },
-                          { label: 'Blended CPC', value: fmtCurrency(totals.cpc), divider: true, bold: true },
-                        ],
-                      },
-                      {
-                        title: 'Per-Platform CPC',
-                        lines: [
-                          { label: 'Meta CPC', value: fmtCurrency(platformTotals.meta.cpc), icon: '🔵', accent: META_BLUE },
-                          { label: `${fmtCurrency(platformTotals.meta.spend)} ÷ ${fmtNum(platformTotals.meta.clicks)} clicks`, value: '', indent: true },
-                          { label: 'Google CPC', value: fmtCurrency(platformTotals.google.cpc), icon: '🟢', accent: GOOGLE_GREEN },
-                          { label: `${fmtCurrency(platformTotals.google.spend)} ÷ ${fmtNum(platformTotals.google.clicks)} clicks`, value: '', indent: true },
-                        ],
-                      },
-                      {
-                        title: 'Formula',
-                        lines: [
-                          { label: 'Total Ad Spend ÷ Total Clicks', value: '', formula: true },
-                        ],
-                      },
-                    ]}
-                  />
-                  <MetricCard
                     label="CPM"
                     value={fmtCurrency(totals.cpm)}
                     sub="Cost per 1,000 Impressions"
@@ -1008,6 +979,36 @@ export default function CampaignPerformancePage() {
                         title: 'Formula',
                         lines: [
                           { label: '(Total Ad Spend ÷ Total Impressions) × 1,000', value: '', formula: true },
+                        ],
+                      },
+                    ]}
+                  />
+                  <MetricCard
+                    label="CTR"
+                    value={fmtPct(totals.ctr)}
+                    sub="Click-Through Rate"
+                    sections={[
+                      {
+                        title: 'CTR Calculation',
+                        lines: [
+                          { label: 'Total Clicks', value: fmtNum(totals.clicks), icon: '👆' },
+                          { label: 'Total Impressions', value: fmtNum(totals.impressions), icon: '👁' },
+                          { label: 'Blended CTR', value: fmtPct(totals.ctr), divider: true, bold: true },
+                        ],
+                      },
+                      {
+                        title: 'Per-Platform CTR',
+                        lines: [
+                          { label: 'Meta CTR', value: fmtPct(platformTotals.meta.ctr), icon: '🔵', accent: META_BLUE },
+                          { label: `${fmtNum(platformTotals.meta.clicks)} clicks ÷ ${fmtNum(platformTotals.meta.impressions)} impr.`, value: '', indent: true },
+                          { label: 'Google CTR', value: fmtPct(platformTotals.google.ctr), icon: '🟢', accent: GOOGLE_GREEN },
+                          { label: `${fmtNum(platformTotals.google.clicks)} clicks ÷ ${fmtNum(platformTotals.google.impressions)} impr.`, value: '', indent: true },
+                        ],
+                      },
+                      {
+                        title: 'Formula',
+                        lines: [
+                          { label: '(Clicks ÷ Impressions) × 100', value: '', formula: true },
                         ],
                       },
                     ]}
