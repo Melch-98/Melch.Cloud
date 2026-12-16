@@ -29,6 +29,11 @@ import Navbar from '@/components/Navbar';
 import { createClient } from '@/lib/supabase';
 import { makeFmt, type Fmt } from '@/lib/format';
 import { formatAverageOrderValue } from '@/lib/campaign-aov';
+import {
+  DEFAULT_CAMPAIGN_STATUS_FILTER,
+  filterCampaignsByStatus,
+  type CampaignStatusFilter,
+} from '@/lib/campaign-status';
 
 // ─── Brand Palette ──────────────────────────────────────────────
 const GOLD = '#C8B89A';
@@ -79,7 +84,7 @@ interface Campaign {
   daily: DailyMetric[];
 }
 
-type StatusFilter = 'all' | 'active' | 'paused';
+type StatusFilter = CampaignStatusFilter;
 
 type DateRange = 'last_7d' | 'last_14d' | 'last_30d' | 'last_90d' | 'last_180d' | 'last_365d' | 'this_month' | 'last_month';
 type SortKey = 'spend' | 'roas' | 'purchases' | 'purchaseValue' | 'ctr' | 'cpc' | 'cpm' | 'impressions' | 'clicks' | 'cpa';
@@ -365,7 +370,7 @@ export default function CampaignPerformancePage() {
   const [sortDir, setSortDir] = useState<SortDir>('desc');
   const [selectedCampaign, setSelectedCampaign] = useState<string | null>(null);
   const [chartMetric, setChartMetric] = useState<'spend' | 'roas' | 'purchases' | 'cpm'>('spend');
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('active');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(DEFAULT_CAMPAIGN_STATUS_FILTER);
 
   // ── Auth & brands ──
   useEffect(() => {
@@ -470,14 +475,7 @@ export default function CampaignPerformancePage() {
     if (platformFilter !== 'all') {
       filtered = filtered.filter(c => c.platform === platformFilter);
     }
-    if (statusFilter !== 'all') {
-      filtered = filtered.filter(c => {
-        const s = c.status?.toUpperCase() || '';
-        if (statusFilter === 'active') return s === 'ACTIVE' || s === 'ENABLED';
-        if (statusFilter === 'paused') return s === 'PAUSED';
-        return true;
-      });
-    }
+    filtered = filterCampaignsByStatus(filtered, statusFilter);
     return filtered.sort((a, b) => {
       const av = a[sortKey] as number;
       const bv = b[sortKey] as number;
