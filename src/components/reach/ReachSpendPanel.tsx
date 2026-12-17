@@ -30,8 +30,8 @@ import {
   type StoredReachDay,
 } from '@/lib/meta-reach/series';
 
-const CREAM = '#f3ead7';
-const BROWN = '#8c735c';
+const CREAM = '#C8B89A';
+const BROWN = '#8B7550';
 const GOLD = '#c8b89a';
 
 const PRESETS = [30, 90, 180, 365] as const;

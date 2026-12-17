@@ -1,21 +1,21 @@
 /* Funnel Viewer chrome. Lane colours stay in the ported engine. */
 .funnel-viewer,
 .ody-portal {
-  --color-text-primary: #f5f5f8;
-  --color-text-secondary: #c4c4c8;
+  --color-text-primary: #ffffff;
+  --color-text-secondary: #c4bfb6;
   --color-text-muted: #888888;
-  --color-surface: #000000;
-  --color-surface-raised: #111111;
-  --color-surface-overlay: #161616;
+  --color-surface: #0d0d0d;
+  --color-surface-raised: #222222;
+  --color-surface-overlay: #222222;
   --color-surface-recessed: #0d0d0d;
-  --color-surface-control: #1a1a1a;
+  --color-surface-control: #333333;
   --color-hover: rgba(255, 255, 255, 0.06);
   --color-line: rgba(255, 255, 255, 0.08);
   --color-line-strong: rgba(255, 255, 255, 0.14);
   --color-select: rgba(200, 184, 154, 0.16);
   --color-select-line: rgba(200, 184, 154, 0.45);
   --color-accent-ink: #c8b89a;
-  --color-on-accent: #0a0a0a;
+  --color-on-accent: #0d0d0d;
   --color-success: #22c55e;
   --color-warning: #f59e0b;
   --color-error: #ef4444;
@@ -23,9 +23,9 @@
   --color-warning-solid: #f59e0b;
   --color-error-solid: #ef4444;
   --ody-date-edge: #c8b89a;
-  --ody-date-edge-ink: #0a0a0a;
-  color: #f5f5f8;
-  background: #000000;
+  --ody-date-edge-ink: #0d0d0d;
+  color: #ffffff;
+  background: #0d0d0d;
 }
 
 .funnel-viewer .glass {

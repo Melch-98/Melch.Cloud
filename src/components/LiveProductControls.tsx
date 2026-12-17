@@ -14,7 +14,7 @@ export interface ProductChoice {
 const selectStyle: CSSProperties = {
   backgroundColor: 'rgba(255,255,255,0.04)',
   border: '1px solid rgba(255,255,255,0.08)',
-  color: '#F5F5F8',
+  color: '#FFFFFF',
 };
 
 export function ProductChip({ label, title }: { label: string; title?: string }) {
@@ -78,7 +78,7 @@ export function ProductFilter({
         <div
           className="absolute top-full left-0 mt-1 w-72 rounded-lg py-1 z-50 max-h-80 overflow-auto"
           style={{
-            backgroundColor: '#1A1A1A',
+            backgroundColor: '#333333',
             border: '1px solid rgba(255,255,255,0.1)',
             boxShadow: '0 8px 32px rgba(0,0,0,0.5)',
           }}
@@ -154,9 +154,9 @@ export function ProductOverride({
       className="w-full text-[11px] rounded-lg pl-2 pr-6 py-1.5 cursor-pointer"
       style={{ ...selectStyle, color: '#C8B89A' }}
     >
-      <option value="" style={{ backgroundColor: '#1a1a1a' }}>Use landing page</option>
+      <option value="" style={{ backgroundColor: '#333333' }}>Use landing page</option>
       {options.map((choice) => (
-        <option key={choice.product_key} value={choice.product_key} style={{ backgroundColor: '#1a1a1a' }}>
+        <option key={choice.product_key} value={choice.product_key} style={{ backgroundColor: '#333333' }}>
           {choice.product_label}
         </option>
       ))}
@@ -198,10 +198,10 @@ export function ByProductView({ groups, fmt }: { groups: ProductGroup[]; fmt: Fm
                 <td className="px-4 py-3">
                   <ProductChip label={group.product_label} />
                 </td>
-                <td className="px-4 py-3 text-right text-sm tabular-nums" style={{ color: '#F5F5F8' }}>{group.creatives}</td>
+                <td className="px-4 py-3 text-right text-sm tabular-nums" style={{ color: '#FFFFFF' }}>{group.creatives}</td>
                 <td className="px-4 py-3 text-right text-sm tabular-nums" style={{ color: '#C8B89A' }}>{fmt.currencyFull(group.spend)}</td>
-                <td className="px-4 py-3 text-right text-sm tabular-nums" style={{ color: '#F5F5F8' }}>{fmt.x(group.roas)}</td>
-                <td className="px-4 py-3 text-right text-sm tabular-nums" style={{ color: '#F5F5F8' }}>
+                <td className="px-4 py-3 text-right text-sm tabular-nums" style={{ color: '#FFFFFF' }}>{fmt.x(group.roas)}</td>
+                <td className="px-4 py-3 text-right text-sm tabular-nums" style={{ color: '#FFFFFF' }}>
                   {group.purchases > 0 ? fmt.currencyFull(group.cpa) : '—'}
                 </td>
               </tr>

@@ -334,7 +334,7 @@ function CreativeDetailPanel({
                 ref={videoRef}
                 src={ad.video_url!}
                 className="w-full"
-                style={{ maxHeight: '520px', objectFit: 'contain', backgroundColor: '#000' }}
+                style={{ maxHeight: '520px', objectFit: 'contain', backgroundColor: '#0D0D0D' }}
                 playsInline
                 preload="auto"
                 muted={isMuted}
@@ -356,7 +356,7 @@ function CreativeDetailPanel({
                     className="w-16 h-16 rounded-2xl flex items-center justify-center transition-transform hover:scale-110"
                     style={{ backgroundColor: 'rgba(200,184,154,0.9)', backdropFilter: 'blur(16px)' }}
                   >
-                    <Play size={28} fill="#0a0a0a" style={{ color: '#0a0a0a', marginLeft: '3px' }} />
+                    <Play size={28} fill="#0D0D0D" style={{ color: '#0D0D0D', marginLeft: '3px' }} />
                   </div>
                 </div>
               )}
@@ -414,12 +414,12 @@ function CreativeDetailPanel({
                 src={ad.thumbnail_url}
                 alt={ad.ad_name}
                 className="w-full"
-                style={{ maxHeight: '520px', objectFit: 'contain', backgroundColor: '#000' }}
+                style={{ maxHeight: '520px', objectFit: 'contain', backgroundColor: '#0D0D0D' }}
               />
             </>
           ) : (
             <div className="w-full flex items-center justify-center" style={{ height: '360px' }}>
-              <ImageIcon size={48} style={{ color: '#1a1a1a' }} />
+              <ImageIcon size={48} style={{ color: '#333333' }} />
             </div>
           )}
         </div>
@@ -560,10 +560,10 @@ function TokenModal({
       />
       <div
         className="relative z-10 w-full max-w-lg mx-4 rounded-xl p-6"
-        style={{ backgroundColor: '#1A1A1A', border: '1px solid rgba(255,255,255,0.08)' }}
+        style={{ backgroundColor: '#333333', border: '1px solid rgba(255,255,255,0.08)' }}
       >
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-lg font-bold text-[#F5F5F8]">Meta API Setup</h3>
+          <h3 className="text-lg font-bold text-[#FFFFFF]">Meta API Setup</h3>
           <button onClick={onClose} className="p-1 rounded-lg" style={{ color: '#666' }}>
             <X size={18} />
           </button>
@@ -582,7 +582,7 @@ function TokenModal({
           style={{
             backgroundColor: 'rgba(255,255,255,0.04)',
             border: '1px solid rgba(255,255,255,0.1)',
-            color: '#F5F5F8',
+            color: '#FFFFFF',
           }}
         />
         <div className="flex justify-end gap-3">
@@ -604,7 +604,7 @@ function TokenModal({
             className="px-5 py-2 rounded-lg text-sm font-bold transition-opacity"
             style={{
               backgroundColor: '#C8B89A',
-              color: '#0A0A0A',
+              color: '#0D0D0D',
               opacity: !value.trim() || saving ? 0.5 : 1,
             }}
           >
@@ -1084,7 +1084,7 @@ export default function AnalyticsPage() {
           <div>
             <div className="flex items-center gap-3">
               <TrendingUp size={24} style={{ color: '#C8B89A' }} />
-              <h1 className="text-2xl font-bold text-[#F5F5F8]">Top Creatives</h1>
+              <h1 className="text-2xl font-bold text-[#FFFFFF]">Top Creatives</h1>
             </div>
             <p className="text-sm mt-1" style={{ color: '#666' }}>
               Performance analytics pulled directly from Meta Ads. Sorted by spend.
@@ -1203,7 +1203,7 @@ export default function AnalyticsPage() {
                 style={{
                   backgroundColor: 'rgba(255,255,255,0.04)',
                   border: '1px solid rgba(255,255,255,0.08)',
-                  color: '#F5F5F8',
+                  color: '#FFFFFF',
                 }}
               >
                 <DollarSign size={14} style={{ color: '#C8B89A' }} />
@@ -1214,7 +1214,7 @@ export default function AnalyticsPage() {
                 <div
                   className="absolute top-full left-0 mt-1 w-72 rounded-lg py-1 z-50 max-h-64 overflow-auto"
                   style={{
-                    backgroundColor: '#1A1A1A',
+                    backgroundColor: '#333333',
                     border: '1px solid rgba(255,255,255,0.1)',
                     boxShadow: '0 8px 32px rgba(0,0,0,0.5)',
                   }}
@@ -1255,7 +1255,7 @@ export default function AnalyticsPage() {
               style={{
                 backgroundColor: 'rgba(255,255,255,0.04)',
                 border: '1px solid rgba(255,255,255,0.08)',
-                color: '#F5F5F8',
+                color: '#FFFFFF',
               }}
             >
               {dateRange.label}
@@ -1268,7 +1268,7 @@ export default function AnalyticsPage() {
               <div
                 className="absolute top-full left-0 mt-1 w-48 rounded-lg py-1 z-50"
                 style={{
-                  backgroundColor: '#1A1A1A',
+                  backgroundColor: '#333333',
                   border: '1px solid rgba(255,255,255,0.1)',
                   boxShadow: '0 8px 32px rgba(0,0,0,0.5)',
                 }}
@@ -1323,7 +1323,7 @@ export default function AnalyticsPage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="bg-transparent outline-none text-sm flex-1"
-              style={{ color: '#F5F5F8' }}
+              style={{ color: '#FFFFFF' }}
             />
             {searchQuery && (
               <button onClick={() => setSearchQuery('')}>
@@ -1370,7 +1370,7 @@ export default function AnalyticsPage() {
               <div
                 className="absolute top-full left-0 mt-1 w-56 rounded-lg py-2 z-50 max-h-72 overflow-auto"
                 style={{
-                  backgroundColor: '#1A1A1A',
+                  backgroundColor: '#333333',
                   border: '1px solid rgba(255,255,255,0.1)',
                   boxShadow: '0 8px 32px rgba(0,0,0,0.5)',
                 }}
@@ -1428,7 +1428,7 @@ export default function AnalyticsPage() {
                 <p className="text-[10px] font-bold uppercase tracking-widest mb-1" style={{ color: '#666' }}>
                   {s.label}
                 </p>
-                <p className="text-lg font-bold" style={{ color: '#F5F5F8' }}>
+                <p className="text-lg font-bold" style={{ color: '#FFFFFF' }}>
                   {s.value}
                 </p>
               </div>
@@ -1457,7 +1457,7 @@ export default function AnalyticsPage() {
               <button
                 onClick={() => setShowTokenModal(true)}
                 className="ml-auto px-3 py-1 rounded-lg text-xs font-bold"
-                style={{ backgroundColor: '#C8B89A', color: '#0A0A0A' }}
+                style={{ backgroundColor: '#C8B89A', color: '#0D0D0D' }}
               >
                 Add Token
               </button>
@@ -1535,7 +1535,7 @@ export default function AnalyticsPage() {
                 }}
               >
                 {/* Thumbnail / Video */}
-                <div className="relative aspect-[4/5] bg-[#0a0a0a] overflow-hidden">
+                <div className="relative aspect-[4/5] bg-[#0D0D0D] overflow-hidden">
                   {ad.creative_type === 'VIDEO' && ad.video_url ? (
                     <div className="relative w-full h-full">
                       <video
@@ -1550,7 +1550,7 @@ export default function AnalyticsPage() {
                       {/* Play button */}
                       <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300">
                         <div className="w-12 h-12 rounded-full flex items-center justify-center" style={{ backgroundColor: 'rgba(200,184,154,0.9)', backdropFilter: 'blur(12px)' }}>
-                          <div className="w-0 h-0 ml-1 border-t-[8px] border-t-transparent border-l-[14px] border-l-[#0a0a0a] border-b-[8px] border-b-transparent" />
+                          <div className="w-0 h-0 ml-1 border-t-[8px] border-t-transparent border-l-[14px] border-l-[#0D0D0D] border-b-[8px] border-b-transparent" />
                         </div>
                       </div>
                     </div>
@@ -1589,7 +1589,7 @@ export default function AnalyticsPage() {
                     {isFatigued && (
                       <span
                         className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wider"
-                        style={{ backgroundColor: 'rgba(234,179,8,0.85)', color: '#0A0A0A', backdropFilter: 'blur(8px)' }}
+                        style={{ backgroundColor: 'rgba(234,179,8,0.85)', color: '#0D0D0D', backdropFilter: 'blur(8px)' }}
                         title={`Frequency ${ad.frequency.toFixed(1)} — creative fatigue risk`}
                       >
                         Freq {ad.frequency.toFixed(1)}

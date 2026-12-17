@@ -40,7 +40,7 @@ import {
 import { normalizeLandingPageUrl } from '@/lib/landing-page-url';
 
 const inputClass =
-  'h-10 w-full rounded-lg px-3 text-sm text-[#F5F5F8] placeholder:text-gray-600 focus:outline-none focus:border-[#C8B89A]/40';
+  'h-10 w-full rounded-lg px-3 text-sm text-[#FFFFFF] placeholder:text-gray-600 focus:outline-none focus:border-[#C8B89A]/40';
 
 const inputStyle: React.CSSProperties = {
   backgroundColor: 'rgba(255,255,255,0.04)',
@@ -189,7 +189,7 @@ function Segmented<T extends string>({
               style={{
                 backgroundColor: selected ? 'rgba(200,184,154,0.15)' : 'transparent',
                 border: selected ? '1px solid rgba(200,184,154,0.35)' : '1px solid rgba(255,255,255,0.08)',
-                color: selected ? '#C8B89A' : '#ABABAB',
+                color: selected ? '#C8B89A' : '#C4BFB6',
               }}
             >
               {Icon ? <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden /> : null}
@@ -365,7 +365,7 @@ function ProductField({
           role="listbox"
           aria-label="Products"
           className="absolute left-0 right-0 top-0 z-30 mt-1 max-h-52 overflow-auto rounded-lg py-1 shadow-popover"
-          style={{ backgroundColor: '#1A1A1A', border: '1px solid rgba(255,255,255,0.1)' }}
+          style={{ backgroundColor: '#333333', border: '1px solid rgba(255,255,255,0.1)' }}
         >
           {options.length === 0 ? (
             <li className="px-3 py-2 text-sm text-gray-500">
@@ -383,7 +383,7 @@ function ProductField({
                     className="block w-full px-3 py-2 text-left text-sm"
                     style={{
                       backgroundColor: highlighted ? 'rgba(200,184,154,0.15)' : 'transparent',
-                      color: highlighted || selected ? '#C8B89A' : '#F5F5F8',
+                      color: highlighted || selected ? '#C8B89A' : '#FFFFFF',
                     }}
                     onMouseEnter={() => setActive(index)}
                     onMouseDown={(event) => event.preventDefault()}
@@ -402,7 +402,7 @@ function ProductField({
         <button
           type="button"
           onClick={onClear}
-          className="mt-1 text-[11px] text-gray-500 underline decoration-gray-700 underline-offset-2 hover:text-[#F5F5F8]"
+          className="mt-1 text-[11px] text-gray-500 underline decoration-gray-700 underline-offset-2 hover:text-[#FFFFFF]"
         >
           Clear product
         </button>
@@ -666,7 +666,7 @@ export default function ControlCard(props: ControlCardProps) {
       data-mode={structure}
       data-whitelist={modes.whitelist ? 'true' : 'false'}
       className="min-w-0 rounded-xl"
-      style={{ backgroundColor: '#111111', border: '1px solid rgba(255,255,255,0.06)' }}
+      style={{ backgroundColor: '#222222', border: '1px solid rgba(255,255,255,0.06)' }}
     >
       {!brandLocked && brands.length > 1 ? (
         <div className="border-b border-white/[0.06] px-4 py-3 sm:px-5">
@@ -753,7 +753,7 @@ export default function ControlCard(props: ControlCardProps) {
                           moveRow(row.index, rows[visibleIndex + 1].index);
                         }
                       }}
-                      className="flex h-8 w-6 shrink-0 cursor-grab items-center justify-center rounded text-gray-500 hover:text-[#F5F5F8] active:cursor-grabbing"
+                      className="flex h-8 w-6 shrink-0 cursor-grab items-center justify-center rounded text-gray-500 hover:text-[#FFFFFF] active:cursor-grabbing"
                     >
                       <GripVertical className="h-3.5 w-3.5" aria-hidden />
                     </button>
@@ -766,7 +766,7 @@ export default function ControlCard(props: ControlCardProps) {
                   >
                     <Thumb media={row.media} from={row.from} to={row.to} />
                     <span className="w-4 shrink-0 text-[11px] tabular-nums text-gray-500">{visibleIndex + 1}</span>
-                    <span className="min-w-0 flex-1 truncate text-[13px] text-[#F5F5F8]">
+                    <span className="min-w-0 flex-1 truncate text-[13px] text-[#FFFFFF]">
                       {row.name}
                       {row.overflow ? <span className="ml-2 text-[10px] font-semibold uppercase tracking-wide text-[#C8B89A]">Over limit</span> : null}
                     </span>
@@ -782,7 +782,7 @@ export default function ControlCard(props: ControlCardProps) {
                         aria-label={`Move ${row.name} up`}
                         disabled={visibleIndex === 0}
                         onClick={() => moveRow(row.index, rows[visibleIndex - 1].index)}
-                        className="flex h-7 w-6 items-center justify-center rounded text-gray-500 hover:text-[#F5F5F8] disabled:opacity-30"
+                        className="flex h-7 w-6 items-center justify-center rounded text-gray-500 hover:text-[#FFFFFF] disabled:opacity-30"
                       >
                         <ChevronUp className="h-3.5 w-3.5" aria-hidden />
                       </button>
@@ -791,7 +791,7 @@ export default function ControlCard(props: ControlCardProps) {
                         aria-label={`Move ${row.name} down`}
                         disabled={visibleIndex === rows.length - 1}
                         onClick={() => moveRow(row.index, rows[visibleIndex + 1].index)}
-                        className="flex h-7 w-6 items-center justify-center rounded text-gray-500 hover:text-[#F5F5F8] disabled:opacity-30"
+                        className="flex h-7 w-6 items-center justify-center rounded text-gray-500 hover:text-[#FFFFFF] disabled:opacity-30"
                       >
                         <ChevronDown className="h-3.5 w-3.5" aria-hidden />
                       </button>
@@ -801,7 +801,7 @@ export default function ControlCard(props: ControlCardProps) {
                     <button
                       type="button"
                       onClick={() => replaceRow(row)}
-                      className="shrink-0 rounded px-1.5 py-1 text-[11px] font-medium text-[#C8B89A] hover:text-[#F5F5F8]"
+                      className="shrink-0 rounded px-1.5 py-1 text-[11px] font-medium text-[#C8B89A] hover:text-[#FFFFFF]"
                     >
                       Replace
                     </button>
@@ -812,7 +812,7 @@ export default function ControlCard(props: ControlCardProps) {
                     disabled={!row.canRemove}
                     aria-label={row.removeLabel}
                     title={row.canRemove ? undefined : 'A carousel needs at least 2 cards.'}
-                    className="shrink-0 rounded px-1.5 py-1 text-[11px] font-medium text-gray-400 hover:text-[#F5F5F8] disabled:cursor-not-allowed disabled:opacity-30"
+                    className="shrink-0 rounded px-1.5 py-1 text-[11px] font-medium text-gray-400 hover:text-[#FFFFFF] disabled:cursor-not-allowed disabled:opacity-30"
                   >
                     Remove
                   </button>
@@ -848,7 +848,7 @@ export default function ControlCard(props: ControlCardProps) {
             }}
           >
             <Upload className="mb-1 h-4 w-4 text-[#C8B89A]" aria-hidden />
-            <span className="text-sm font-medium text-[#F5F5F8]">Drop files here or browse</span>
+            <span className="text-sm font-medium text-[#FFFFFF]">Drop files here or browse</span>
             <span className="text-[11px] text-gray-500">{dropHint(structure)}</span>
           </button>
         )}
@@ -874,7 +874,7 @@ export default function ControlCard(props: ControlCardProps) {
                 style={{
                   backgroundColor: selected ? 'rgba(200,184,154,0.15)' : 'transparent',
                   border: selected ? '1px solid rgba(200,184,154,0.35)' : '1px solid rgba(255,255,255,0.08)',
-                  color: selected ? '#C8B89A' : '#ABABAB',
+                  color: selected ? '#C8B89A' : '#C4BFB6',
                 }}
               >
                 <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
@@ -1024,7 +1024,7 @@ export default function ControlCard(props: ControlCardProps) {
 
       <section data-section="saves" className="border-t border-white/[0.06] px-4 py-4 sm:px-5" style={{ backgroundColor: 'rgba(255,255,255,0.02)' }}>
         <SectionHeading index={showDetails ? 4 : 3} title="Saves to" />
-        <p className="break-all text-sm leading-5 text-[#F5F5F8]">
+        <p className="break-all text-sm leading-5 text-[#FFFFFF]">
           {brandName ? (
             <>
               <span className="font-medium text-[#C8B89A]">{brandName}</span>
@@ -1053,7 +1053,7 @@ export default function ControlCard(props: ControlCardProps) {
           type="button"
           disabled={!canSubmit || submitting}
           onClick={onSubmit}
-          className={`mt-3 flex h-10 w-full items-center justify-center rounded-lg text-sm font-semibold text-[#0A0A0A] ${!canSubmit || submitting ? 'cursor-not-allowed opacity-50' : ''}`}
+          className={`mt-3 flex h-10 w-full items-center justify-center rounded-lg text-sm font-semibold text-[#0D0D0D] ${!canSubmit || submitting ? 'cursor-not-allowed opacity-50' : ''}`}
           style={{ backgroundColor: '#C8B89A' }}
         >
           {submitting ? 'Submitting…' : 'Submit'}

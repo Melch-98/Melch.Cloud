@@ -25,13 +25,13 @@ import { createClient } from '@/lib/supabase';
 
 // Brand gold stays. Chart marks follow cream / brown / coral.
 const G = '#C8B89A';
-const CREAM = '#f3ead7';
-const BROWN = '#8c735c';
+const CREAM = '#C8B89A';
+const BROWN = '#8B7550';
 const CORAL = '#e07a68';
 const Rd = CORAL;
 const Am = G;
 const Gy = '#b0b0b0';
-const W = '#F5F5F8';
+const W = '#FFFFFF';
 
 interface Brand {
   id: string;
@@ -674,7 +674,7 @@ export default function TrybeProgramPage() {
                                   <div
                                     className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-10 px-2 py-1.5 rounded-md text-xs whitespace-nowrap pointer-events-none"
                                     style={{
-                                      background: '#1A1A1A',
+                                      background: '#333333',
                                       border: '1px solid rgba(255,255,255,0.12)',
                                       color: W,
                                     }}
@@ -870,7 +870,7 @@ export default function TrybeProgramPage() {
                         {ad.live && (
                           <span
                             className="px-1.5 py-0.5 rounded text-xs font-bold uppercase tracking-wider"
-                            style={{ background: Am, color: '#111' }}
+                            style={{ background: Am, color: '#0D0D0D' }}
                           >
                             Live
                           </span>

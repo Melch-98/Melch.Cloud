@@ -59,14 +59,14 @@ const STEPS: { key: Step; label: string; icon: React.ElementType }[] = [
 /*  Styles                                                             */
 /* ------------------------------------------------------------------ */
 const card: React.CSSProperties = {
-  background: '#111',
-  border: '1px solid #222',
+  background: '#222222',
+  border: '1px solid rgba(255,255,255,0.10)',
   borderRadius: 12,
   padding: 24,
 };
 const inputStyle: React.CSSProperties = {
-  background: '#1a1a1a',
-  border: '1px solid #333',
+  background: '#333333',
+  border: '1px solid rgba(255,255,255,0.10)',
   borderRadius: 8,
   color: '#fff',
   padding: '10px 14px',
@@ -468,7 +468,7 @@ export default function OnboardPage() {
 
   if (loading) {
     return (
-      <div style={{ minHeight: '100vh', background: '#000000', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <div style={{ minHeight: '100vh', background: '#0D0D0D', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <Loader className="animate-spin" size={24} color="#C8B89A" />
       </div>
     );
@@ -502,7 +502,7 @@ export default function OnboardPage() {
                   alignItems: 'center',
                   justifyContent: 'space-between',
                   padding: '12px 0',
-                  borderBottom: '1px solid #1a1a1a',
+                  borderBottom: '1px solid rgba(255,255,255,0.10)',
                 }}
               >
                 <div style={{ flex: 1, minWidth: 0 }}>
@@ -578,7 +578,7 @@ export default function OnboardPage() {
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     padding: '12px 0',
-                    borderBottom: '1px solid #1a1a1a',
+                    borderBottom: '1px solid rgba(255,255,255,0.10)',
                     opacity: 0.6,
                   }}
                 >
@@ -649,7 +649,7 @@ export default function OnboardPage() {
                   padding: '10px 8px',
                   borderRadius: 8,
                   border: isActive ? '1px solid #C8B89A' : '1px solid #222',
-                  background: isActive ? 'rgba(200,184,154,0.08)' : isDone ? 'rgba(34,197,94,0.06)' : '#111',
+                  background: isActive ? 'rgba(200,184,154,0.08)' : isDone ? 'rgba(34,197,94,0.06)' : '#222222',
                   color: isActive ? '#C8B89A' : isDone ? '#22C55E' : '#666',
                   fontSize: 12,
                   fontWeight: isActive ? 600 : 500,
@@ -945,7 +945,7 @@ export default function OnboardPage() {
                     ? r.error
                     : r.delivery?.message || (delivered ? `Invite email delivered to ${r.email}` : r.welcomeEmail?.error || r.error || 'Invite email was not sent');
                   return (
-                    <div key={r.email} style={{ marginBottom: 12, paddingBottom: 12, borderBottom: '1px solid #1a1a1a' }}>
+                    <div key={r.email} style={{ marginBottom: 12, paddingBottom: 12, borderBottom: '1px solid rgba(255,255,255,0.10)' }}>
                       <div style={{ fontSize: 13, color: delivered ? '#34A853' : '#EF4444' }}>
                         {message}
                       </div>

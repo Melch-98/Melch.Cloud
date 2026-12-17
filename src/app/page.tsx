@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase";
 import { CheckCircle2, AlertCircle } from "lucide-react";
+import AuthFrame from "@/components/ui/AuthFrame";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -76,33 +77,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div
-      className="relative min-h-screen flex items-center justify-center overflow-hidden"
-      style={{
-        backgroundColor: "#000000",
-        backgroundImage:
-          "radial-gradient(circle at 20% 50%, rgba(200,184,154,0.05) 0%, transparent 50%)",
-      }}
-    >
-      {/* Glass Card Container */}
-      <div
-        className="w-full max-w-md mx-4 p-10 rounded-xl backdrop-blur border"
-        style={{
-          backgroundColor: "rgba(13,13,13,0.5)",
-          borderColor: "rgba(255,255,255,0.1)",
-        }}
-      >
-        {/* Wordmark */}
-        <div className="mb-6 text-center">
-          <h1 className="text-4xl font-bold mb-2">
-            <span style={{ color: "#F5F5F8" }}>melch</span>
-            <span style={{ color: "#C8B89A" }}>.cloud</span>
-          </h1>
-          <p className="text-xs" style={{ color: "#ABABAB" }}>
-            Creative Upload Portal
-          </p>
-        </div>
-
+    <AuthFrame eyebrow="Command center">
         {/* Error Message */}
         {error && (
           <div
@@ -139,7 +114,7 @@ export default function LoginPage() {
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* Email Input */}
           <div>
-            <label className="block text-sm mb-2" style={{ color: "#ABABAB" }}>
+            <label className="mb-2 block text-sm text-brand-text-secondary">
               Email
             </label>
             <input
@@ -149,26 +124,13 @@ export default function LoginPage() {
               placeholder="you@example.com"
               disabled={loading}
               required
-              className="w-full px-4 py-3 rounded-xl border transition-colors focus:outline-none focus:ring-2"
-              style={{
-                backgroundColor: "#222",
-                borderColor: "rgba(255,255,255,0.1)",
-                color: "#F5F5F8",
-              }}
-              onFocus={(e) => {
-                e.currentTarget.style.borderColor = "#C8B89A";
-                e.currentTarget.style.boxShadow = "0 0 0 2px rgba(200,184,154,0.2)";
-              }}
-              onBlur={(e) => {
-                e.currentTarget.style.borderColor = "rgba(255,255,255,0.1)";
-                e.currentTarget.style.boxShadow = "none";
-              }}
+              className="input-base rounded-xl px-4 py-3"
             />
           </div>
 
           {/* Password Input */}
           <div>
-            <label className="block text-sm mb-2" style={{ color: "#ABABAB" }}>
+            <label className="mb-2 block text-sm text-brand-text-secondary">
               Password
             </label>
             <input
@@ -178,20 +140,7 @@ export default function LoginPage() {
               placeholder="••••••••"
               disabled={loading}
               required
-              className="w-full px-4 py-3 rounded-xl border transition-colors focus:outline-none focus:ring-2"
-              style={{
-                backgroundColor: "#222",
-                borderColor: "rgba(255,255,255,0.1)",
-                color: "#F5F5F8",
-              }}
-              onFocus={(e) => {
-                e.currentTarget.style.borderColor = "#C8B89A";
-                e.currentTarget.style.boxShadow = "0 0 0 2px rgba(200,184,154,0.2)";
-              }}
-              onBlur={(e) => {
-                e.currentTarget.style.borderColor = "rgba(255,255,255,0.1)";
-                e.currentTarget.style.boxShadow = "none";
-              }}
+              className="input-base rounded-xl px-4 py-3"
             />
           </div>
 
@@ -199,21 +148,16 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-3 rounded-xl font-semibold transition-opacity disabled:opacity-50"
-            style={{
-              backgroundColor: "#C8B89A",
-              color: "#0A0A0A",
-            }}
+            className="w-full rounded-xl bg-brand-gold py-3 font-semibold text-brand-bg transition-opacity disabled:opacity-50"
           >
             {loading ? "Signing in..." : "Sign In"}
           </button>
         </form>
 
         {/* Footer */}
-        <p className="text-xs mt-8 text-center" style={{ color: "#ABABAB" }}>
+        <p className="mt-8 text-center text-xs text-brand-text-secondary">
           Contact support for demo credentials
         </p>
-      </div>
-    </div>
+    </AuthFrame>
   );
 }

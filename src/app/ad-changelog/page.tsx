@@ -8,9 +8,9 @@ import { createClient } from '@/lib/supabase';
 
 const GOLD = '#C8B89A';
 const GOLD_DIM = 'rgba(200,184,154,0.18)';
-const BG_CARD = '#111111';
+const BG_CARD = '#222222';
 const BORDER = 'rgba(200,184,154,0.10)';
-const TEXT_PRIMARY = '#F5F5F8';
+const TEXT_PRIMARY = '#FFFFFF';
 const TEXT_MUTED = '#999';
 const TEXT_DIM = '#666';
 const CHICAGO = 'America/Chicago';
@@ -372,7 +372,7 @@ export default function AdChangelogPage() {
               onClick={handleRefresh}
               disabled={refreshing || !selectedBrandId}
               className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all hover:brightness-110 disabled:opacity-50"
-              style={{ background: GOLD, color: '#0a0a0a' }}
+              style={{ background: GOLD, color: '#0D0D0D' }}
             >
               <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
               {refreshing ? 'Refreshing…' : 'Refresh'}
@@ -405,7 +405,7 @@ export default function AdChangelogPage() {
             value={filterType}
             onChange={(event) => setFilterType(event.target.value)}
             className="text-xs px-2 py-1 rounded-md"
-            style={{ background: '#0a0a0a', color: TEXT_PRIMARY, border: `1px solid ${BORDER}` }}
+            style={{ background: '#0D0D0D', color: TEXT_PRIMARY, border: `1px solid ${BORDER}` }}
           >
             <option value="all">All change types</option>
             {(Object.keys(CHANGE_LABELS) as ChangeType[]).map((type) => (
@@ -420,7 +420,7 @@ export default function AdChangelogPage() {
             value={filterActor}
             onChange={(event) => setFilterActor(event.target.value)}
             className="text-xs px-2 py-1 rounded-md max-w-[180px]"
-            style={{ background: '#0a0a0a', color: TEXT_PRIMARY, border: `1px solid ${BORDER}` }}
+            style={{ background: '#0D0D0D', color: TEXT_PRIMARY, border: `1px solid ${BORDER}` }}
           >
             <option value="all">Everyone</option>
             {actors.map((actor) => (
@@ -438,7 +438,7 @@ export default function AdChangelogPage() {
               value={fromDate}
               onChange={(event) => setFromDate(event.target.value)}
               className="px-2 py-1 rounded-md"
-              style={{ background: '#0a0a0a', color: TEXT_PRIMARY, border: `1px solid ${BORDER}` }}
+              style={{ background: '#0D0D0D', color: TEXT_PRIMARY, border: `1px solid ${BORDER}` }}
             />
           </label>
           <label className="flex items-center gap-1.5 text-xs" style={{ color: TEXT_MUTED }}>
@@ -449,7 +449,7 @@ export default function AdChangelogPage() {
               value={toDate}
               onChange={(event) => setToDate(event.target.value)}
               className="px-2 py-1 rounded-md"
-              style={{ background: '#0a0a0a', color: TEXT_PRIMARY, border: `1px solid ${BORDER}` }}
+              style={{ background: '#0D0D0D', color: TEXT_PRIMARY, border: `1px solid ${BORDER}` }}
             />
           </label>
 
@@ -633,7 +633,7 @@ function EmptyState({
           onClick={onRefresh}
           disabled={refreshing}
           className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50"
-          style={{ background: GOLD, color: '#0a0a0a' }}
+          style={{ background: GOLD, color: '#0D0D0D' }}
         >
           <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
           {refreshing ? 'Refreshing…' : 'Refresh'}

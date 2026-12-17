@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 
 /**
- * Numbered mono eyebrow plus a tight sans title with an italic serif accent.
- * `accent` is the gold phrase, rendered as "Title, *accent*".
+ * Mono eyebrow plus a Poppins title.
+ * `accent` is the cream phrase, rendered as "Title, accent".
  */
 export default function SectionHeading({
   index,
@@ -23,13 +23,13 @@ export default function SectionHeading({
   const label = index ? `${index}  ·  ${eyebrow}` : eyebrow;
   return (
     <header className="max-w-3xl">
-      <p className="font-mono text-xs uppercase tracking-[0.18em] text-brand-text-secondary">{label}</p>
-      <Title className="mt-3 text-4xl font-semibold tracking-tight text-brand-text-primary md:text-5xl">
+      <p className="font-mono text-xs uppercase tracking-[0.14em] text-brand-text-secondary">{label}</p>
+      <Title className="mt-3 font-display text-4xl font-bold tracking-[-0.01em] text-brand-text-primary md:text-5xl">
         {title}
         {accent ? (
           <>
             {', '}
-            <span className="font-serif text-[1.02em] font-normal italic text-brand-gold">{accent}</span>
+            <span className="text-brand-gold">{accent}</span>
           </>
         ) : null}
       </Title>

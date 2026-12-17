@@ -208,23 +208,23 @@ export default function FunnelViewerPage() {
         <header className="flex items-center gap-2 px-3 sm:px-5 py-2.5 border-b border-white/[0.08] shrink-0">
           <div className="min-w-0">
             <div className="text-[10px] uppercase tracking-[0.08em] text-[#888]">Creative Analytics</div>
-            <h1 className="text-sm font-medium text-[#f5f5f8] leading-tight">Funnel Viewer</h1>
+            <h1 className="text-sm font-medium text-[#FFFFFF] leading-tight">Funnel Viewer</h1>
           </div>
           <div className="flex-1" />
           {locked ? (
-            <span className="text-[12px] text-[#f5f5f8] truncate max-w-[40vw]">{brand?.name || 'Your brand'}</span>
+            <span className="text-[12px] text-[#FFFFFF] truncate max-w-[40vw]">{brand?.name || 'Your brand'}</span>
           ) : (
             <div className="relative">
               <button type="button" onClick={() => setBrandOpen((v) => !v)}
-                className="h-8 px-3 rounded-full text-[12px] flex items-center gap-1.5 bg-white/[0.04] border border-white/[0.08] text-[#f5f5f8]">
+                className="h-8 px-3 rounded-full text-[12px] flex items-center gap-1.5 bg-white/[0.04] border border-white/[0.08] text-[#FFFFFF]">
                 <span className="truncate max-w-[180px]">{brand?.name || 'Select brand'}</span>
                 <ChevronDown size={14} />
               </button>
               {brandOpen && (
-                <div className="absolute right-0 top-10 z-30 w-64 max-h-80 overflow-y-auto rounded-xl border border-white/[0.08] bg-[#161616] py-1 shadow-popover">
+                <div className="absolute right-0 top-10 z-30 w-64 max-h-80 overflow-y-auto rounded-xl border border-white/[0.08] bg-[#222222] py-1 shadow-popover">
                   {brands.map((b) => (
                     <button key={b.id} type="button" onClick={() => chooseBrand(b.id)}
-                      className={`w-full text-left px-3 py-1.5 text-[12px] hover:bg-white/[0.06] ${b.id === brandId ? 'text-[#c8b89a]' : 'text-[#f5f5f8]'}`}>
+                      className={`w-full text-left px-3 py-1.5 text-[12px] hover:bg-white/[0.06] ${b.id === brandId ? 'text-[#c8b89a]' : 'text-[#FFFFFF]'}`}>
                       {b.name}{b.meta_ad_account_id ? '' : ' · no Meta account'}
                     </button>
                   ))}
@@ -234,7 +234,7 @@ export default function FunnelViewerPage() {
           )}
           <div className="relative">
             <button type="button" onClick={() => setPickerOpen((v) => !v)}
-              className="h-8 px-3 rounded-full text-[12px] bg-white/[0.04] border border-white/[0.08] text-[#f5f5f8]">
+              className="h-8 px-3 rounded-full text-[12px] bg-white/[0.04] border border-white/[0.08] text-[#FFFFFF]">
               {range.preset || `${range.since} – ${range.until}`}
             </button>
             {pickerOpen && (
@@ -305,7 +305,7 @@ function Empty({ title, body }: { title: string; body: string }) {
   return (
     <div className="flex-1 flex items-center justify-center p-6">
       <div className="max-w-md w-full rounded-2xl border border-white/[0.08] bg-[#111] p-6">
-        <h2 className="text-[18px] text-[#f5f5f8] mb-2">{title}</h2>
+        <h2 className="text-[18px] text-[#FFFFFF] mb-2">{title}</h2>
         <p className="text-[13px] text-[#888] leading-relaxed">{body}</p>
       </div>
     </div>

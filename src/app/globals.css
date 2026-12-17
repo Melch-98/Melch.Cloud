@@ -2,19 +2,19 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Brand colors. Page and surfaces are neutral black. Gold stays #c8b89a. */
+/* Melch Media v2. Primary Dark ground, Graphite raised surfaces, Cream accent. */
 :root {
-  --color-bg-primary: #000000;
-  --color-bg-secondary: #111111;
-  --color-bg-card: rgba(17, 17, 17, 0.72);
+  --color-bg-primary: #0d0d0d;
+  --color-bg-secondary: #222222;
+  --color-bg-card: rgba(34, 34, 34, 0.72);
   --color-accent-gold: #c8b89a;
-  --color-text-primary: #f5f5f8;
-  --color-text-secondary: #b0b0b0;
+  --color-text-primary: #ffffff;
+  --color-text-secondary: #c4bfb6;
   --color-border-white: rgba(255, 255, 255, 0.10);
-  --color-overlay-dark: rgba(0, 0, 0, 0.86);
-  --color-surface: #1c1c1c;
-  --chart-cream: #f3ead7;
-  --chart-brown: #8c735c;
+  --color-overlay-dark: rgba(13, 13, 13, 0.86);
+  --color-surface: #333333;
+  --chart-cream: #c8b89a;
+  --chart-brown: #8b7550;
   --chart-coral: #e07a68;
   --chart-sage: #8faf86;
 }
@@ -138,7 +138,12 @@ select:focus-visible {
   @apply glass-card p-6;
 }
 
-/* Faint top glow and square grid, fading down the hero. */
+/* Mono labels and table figures stay tabular. */
+.font-mono {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Faint cream glow plus the brand diagonal tile. It fades before body copy. */
 .page-canvas {
   position: relative;
 }
@@ -150,11 +155,25 @@ select:focus-visible {
   inset: 0;
   z-index: 0;
   background-image:
-    radial-gradient(ellipse 70% 42% at 50% -8%, rgba(200, 184, 154, 0.18), transparent 62%),
-    linear-gradient(to right, rgba(255, 255, 255, 0.06) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
-  background-size: auto, 72px 72px, 72px 72px;
-  background-repeat: no-repeat, repeat, repeat;
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 22%, transparent 68%);
-  mask-image: linear-gradient(to bottom, #000 0%, #000 22%, transparent 68%);
+    radial-gradient(ellipse 70% 42% at 50% -8%, rgba(200, 184, 154, 0.14), transparent 62%),
+    url("/melch-diagonal-tile-dark.svg");
+  background-size: auto, 48px 48px;
+  background-repeat: no-repeat, repeat;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 16%, transparent 48%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 16%, transparent 48%);
+}
+
+/* Auth ground. The tile is background only; the card holds the type. */
+.auth-canvas {
+  background-color: #0d0d0d;
+  background-image: url("/melch-diagonal-tile-dark.svg");
+  background-size: 48px 48px;
+}
+
+.auth-canvas::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 60% 50% at 50% 42%, rgba(200, 184, 154, 0.10), transparent 68%);
 }

@@ -161,7 +161,7 @@ function ChartTooltip({ active, payload, label }: any) {
     <div
       className="rounded-lg px-3 py-2"
       style={{
-        backgroundColor: '#1a1a1a',
+        backgroundColor: '#333333',
         border: '1px solid rgba(255,255,255,0.08)',
         boxShadow: '0 8px 24px rgba(0,0,0,0.5)',
       }}
@@ -173,7 +173,7 @@ function ChartTooltip({ active, payload, label }: any) {
         <div key={i} className="flex items-center gap-2 text-xs">
           <div className="w-2 h-2 rounded-full" style={{ backgroundColor: p.color }} />
           <span style={{ color: '#999' }}>{p.name}:</span>
-          <span className="font-semibold" style={{ color: '#F5F5F8' }}>
+          <span className="font-semibold" style={{ color: '#FFFFFF' }}>
             {p.name.includes('Spend') || p.name.includes('Revenue') || p.name.includes('CPM') ? fmtCurrency(p.value) : fmtNum(p.value)}
           </span>
         </div>
@@ -221,14 +221,14 @@ function MetricBreakdown({ label, value, accent, sections, onClose }: {
         style={{
           top: '50%', left: '50%', transform: 'translate(-50%, -50%)',
           width: '420px', maxWidth: 'calc(100vw - 32px)', maxHeight: 'calc(100vh - 64px)',
-          backgroundColor: '#111', border: '1px solid rgba(255,255,255,0.08)',
+          backgroundColor: '#222222', border: '1px solid rgba(255,255,255,0.08)',
           boxShadow: '0 32px 80px rgba(0,0,0,0.7), 0 0 1px rgba(255,255,255,0.1)',
         }}
       >
         <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
           <div className="flex items-center gap-3">
             <div className="w-2 h-2 rounded-full" style={{ backgroundColor: accent }} />
-            <span className="text-sm font-bold" style={{ color: '#F5F5F8' }}>{label}</span>
+            <span className="text-sm font-bold" style={{ color: '#FFFFFF' }}>{label}</span>
           </div>
           <button
             onClick={onClose}
@@ -266,7 +266,7 @@ function MetricBreakdown({ label, value, accent, sections, onClose }: {
                   <div className="flex items-center gap-2">
                     {line.icon && <span className="text-xs" style={{ opacity: 0.7 }}>{line.icon}</span>}
                     <span className="text-xs" style={{
-                      color: line.formula ? '#555' : line.bold ? '#F5F5F8' : '#888',
+                      color: line.formula ? '#555' : line.bold ? '#FFFFFF' : '#888',
                       fontWeight: line.bold ? 700 : 500,
                       fontStyle: line.formula ? 'italic' : 'normal',
                     }}>
@@ -274,7 +274,7 @@ function MetricBreakdown({ label, value, accent, sections, onClose }: {
                     </span>
                   </div>
                   <span className="text-xs font-semibold tabular-nums" style={{
-                    color: line.accent || (line.bold ? '#F5F5F8' : '#999'),
+                    color: line.accent || (line.bold ? '#FFFFFF' : '#999'),
                     fontWeight: line.bold ? 800 : 600,
                   }}>
                     {line.value}
@@ -303,7 +303,7 @@ function MetricCard({ label, value, sub, accent, sections }: {
     : accent === 'green' ? '#10B981'
     : accent === 'red' ? '#ef4444'
     : accent === 'blue' ? META_BLUE
-    : '#F5F5F8';
+    : '#FFFFFF';
   const glowOpacity = accent === 'gold' ? 0.06 : accent === 'green' ? 0.04 : 0;
   const hasBreakdown = sections && sections.length > 0;
   return (
@@ -311,7 +311,7 @@ function MetricCard({ label, value, sub, accent, sections }: {
       <div
         className="relative overflow-hidden rounded-lg p-4 transition-all"
         style={{
-          backgroundColor: '#0e0e0e',
+          backgroundColor: '#222222',
           border: `1px solid ${open ? accentColor + '30' : 'rgba(255,255,255,0.04)'}`,
           cursor: hasBreakdown ? 'pointer' : 'default',
         }}
@@ -632,7 +632,7 @@ export default function CampaignPerformancePage() {
           style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}
         >
           <div>
-            <h1 className="text-lg md:text-xl font-extrabold tracking-tight flex items-center gap-2.5" style={{ color: '#F5F5F8' }}>
+            <h1 className="text-lg md:text-xl font-extrabold tracking-tight flex items-center gap-2.5" style={{ color: '#FFFFFF' }}>
               <span
                 className="w-7 h-7 rounded-lg flex items-center justify-center text-sm"
                 style={{ backgroundColor: GOLD_DIM, border: '1px solid rgba(200,184,154,0.12)', color: GOLD }}
@@ -741,7 +741,7 @@ export default function CampaignPerformancePage() {
               {showBrandDropdown && (
                 <div
                   className="absolute right-0 top-full mt-1 w-64 rounded-lg py-1 z-50 max-h-64 overflow-y-auto"
-                  style={{ backgroundColor: '#111', border: '1px solid rgba(255,255,255,0.08)', boxShadow: '0 12px 40px rgba(0,0,0,0.6)' }}
+                  style={{ backgroundColor: '#222222', border: '1px solid rgba(255,255,255,0.08)', boxShadow: '0 12px 40px rgba(0,0,0,0.6)' }}
                 >
                   {brands.map((brand) => (
                     <button
@@ -1017,10 +1017,10 @@ export default function CampaignPerformancePage() {
               {/* ── Daily Spend / Revenue Chart ── */}
               <div
                 className="mx-5 md:mx-7 mb-5 rounded-xl p-5"
-                style={{ backgroundColor: '#0e0e0e', border: '1px solid rgba(255,255,255,0.04)' }}
+                style={{ backgroundColor: '#222222', border: '1px solid rgba(255,255,255,0.04)' }}
               >
                 <div className="flex items-center justify-between mb-4">
-                  <h2 className="text-sm font-bold" style={{ color: '#F5F5F8' }}>
+                  <h2 className="text-sm font-bold" style={{ color: '#FFFFFF' }}>
                     {isMonthlyView ? 'Monthly Performance' : 'Daily Performance'}
                   </h2>
                   <div className="flex rounded-md overflow-hidden" style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.04)' }}>
@@ -1154,14 +1154,14 @@ export default function CampaignPerformancePage() {
               {/* ── Campaign Table ── */}
               <div
                 className="mx-5 md:mx-7 mb-7 rounded-xl overflow-hidden"
-                style={{ backgroundColor: '#0e0e0e', border: '1px solid rgba(255,255,255,0.04)' }}
+                style={{ backgroundColor: '#222222', border: '1px solid rgba(255,255,255,0.04)' }}
               >
                 <div className="overflow-x-auto">
                   <table className="w-full">
                     <thead>
-                      <tr style={{ backgroundColor: '#0a0a0a', borderBottom: '2px solid rgba(200,184,154,0.12)' }}>
+                      <tr style={{ backgroundColor: '#0D0D0D', borderBottom: '2px solid rgba(200,184,154,0.12)' }}>
                         <th className="sticky left-0 z-10 px-4 py-3 text-left text-[10px] font-bold uppercase tracking-wider whitespace-nowrap"
-                          style={{ backgroundColor: '#0a0a0a', color: '#555', minWidth: '280px' }}>
+                          style={{ backgroundColor: '#0D0D0D', color: '#555', minWidth: '280px' }}>
                           Campaign
                         </th>
                         {([
@@ -1207,12 +1207,12 @@ export default function CampaignPerformancePage() {
                           >
                             <td
                               className="sticky left-0 z-10 px-4 py-3"
-                              style={{ backgroundColor: isSelected ? '#161616' : '#0e0e0e' }}
+                              style={{ backgroundColor: isSelected ? '#333333' : '#222222' }}
                             >
                               <div className="flex items-center gap-2">
                                 <PlatformBadge platform={c.platform} />
                                 <div>
-                                  <div className="text-xs font-semibold truncate max-w-[200px]" style={{ color: '#F5F5F8' }}>
+                                  <div className="text-xs font-semibold truncate max-w-[200px]" style={{ color: '#FFFFFF' }}>
                                     {c.campaignName}
                                   </div>
                                   <div className="text-[10px]" style={{ color: '#555' }}>
@@ -1269,7 +1269,7 @@ export default function CampaignPerformancePage() {
                     <div className="flex items-center justify-between mb-3">
                       <div className="flex items-center gap-2">
                         <PlatformBadge platform={campaigns.find(c => c.campaignId === selectedCampaign)?.platform || 'meta'} />
-                        <span className="text-xs font-bold" style={{ color: '#F5F5F8' }}>
+                        <span className="text-xs font-bold" style={{ color: '#FFFFFF' }}>
                           {campaigns.find(c => c.campaignId === selectedCampaign)?.campaignName}
                         </span>
                       </div>

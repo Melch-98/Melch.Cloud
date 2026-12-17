@@ -35,7 +35,7 @@ export function renderSyncFailure(data: SyncFailureData): {
       <div style="color:#EF4444;font-weight:600;font-size:14px;margin-bottom:6px;">
         ⚠ Sync Failure
       </div>
-      <div style="color:#F5F5F8;font-size:13px;line-height:1.5;">
+      <div style="color:#FFFFFF;font-size:13px;line-height:1.5;">
         A scheduled data sync failed for <strong>${escapeHtml(data.brandName)}</strong>.
       </div>
     </div>
@@ -43,7 +43,7 @@ export function renderSyncFailure(data: SyncFailureData): {
     ${card(kv(contextRows), { title: 'Details' })}
 
     ${card(
-      `<pre style="color:#F5F5F8;font-family:ui-monospace,Menlo,monospace;font-size:12px;white-space:pre-wrap;word-break:break-word;margin:0;line-height:1.5;">${escapeHtml(data.errorMessage).slice(0, 2000)}</pre>`,
+      `<pre style="color:#FFFFFF;font-family:ui-monospace,Menlo,monospace;font-size:12px;white-space:pre-wrap;word-break:break-word;margin:0;line-height:1.5;">${escapeHtml(data.errorMessage).slice(0, 2000)}</pre>`,
       { title: 'Error' }
     )}
 

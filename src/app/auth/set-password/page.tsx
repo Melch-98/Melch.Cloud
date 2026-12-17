@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase';
 import { parseSetPasswordLocation, type SetPasswordToken } from '@/lib/set-password-token';
 import { AlertCircle, CheckCircle2 } from 'lucide-react';
+import AuthFrame from '@/components/ui/AuthFrame';
 
 const exchangeInflight = new Map<string, Promise<{ ok: true } | { ok: false; message: string }>>();
 
@@ -109,33 +110,9 @@ export default function SetPasswordPage() {
   };
 
   return (
-    <div
-      className="relative min-h-screen flex items-center justify-center overflow-hidden px-4"
-      style={{
-        backgroundColor: '#000000',
-        backgroundImage:
-          'radial-gradient(circle at 20% 50%, rgba(200,184,154,0.05) 0%, transparent 50%)',
-      }}
-    >
-      <div
-        className="w-full max-w-md p-10 rounded-xl backdrop-blur border"
-        style={{
-          backgroundColor: 'rgba(13,13,13,0.5)',
-          borderColor: 'rgba(255,255,255,0.1)',
-        }}
-      >
-        <div className="mb-6 text-center">
-          <h1 className="text-4xl font-bold mb-2">
-            <span style={{ color: '#F5F5F8' }}>melch</span>
-            <span style={{ color: '#C8B89A' }}>.cloud</span>
-          </h1>
-          <p className="text-xs" style={{ color: '#ABABAB' }}>
-            Set your password
-          </p>
-        </div>
-
+    <AuthFrame eyebrow="Set your password">
         {phase === 'working' && (
-          <p className="text-sm text-center" style={{ color: '#ABABAB' }}>
+          <p className="text-sm text-center" style={{ color: '#C4BFB6' }}>
             {message}
           </p>
         )}
@@ -152,7 +129,7 @@ export default function SetPasswordPage() {
               </p>
             </div>
             <form onSubmit={requestNewLink} className="space-y-3">
-              <label className="block text-sm" style={{ color: '#ABABAB' }}>
+              <label className="block text-sm" style={{ color: '#C4BFB6' }}>
                 Email for a new link
               </label>
               <input
@@ -165,19 +142,19 @@ export default function SetPasswordPage() {
                 style={{
                   backgroundColor: 'rgba(255,255,255,0.04)',
                   border: '1px solid rgba(255,255,255,0.08)',
-                  color: '#F5F5F8',
+                  color: '#FFFFFF',
                 }}
               />
               <button
                 type="submit"
                 disabled={requesting}
                 className="w-full px-4 py-3 rounded-lg text-sm font-bold"
-                style={{ backgroundColor: '#C8B89A', color: '#0A0A0A', opacity: requesting ? 0.6 : 1 }}
+                style={{ backgroundColor: '#C8B89A', color: '#0D0D0D', opacity: requesting ? 0.6 : 1 }}
               >
                 {requesting ? 'Sending…' : 'Email me a new link'}
               </button>
               {requestNote && (
-                <p className="text-xs" style={{ color: '#ABABAB' }}>
+                <p className="text-xs" style={{ color: '#C4BFB6' }}>
                   {requestNote}
                 </p>
               )}
@@ -205,7 +182,7 @@ export default function SetPasswordPage() {
               )
             )}
             <div>
-              <label className="block text-sm mb-2" style={{ color: '#ABABAB' }}>
+              <label className="block text-sm mb-2" style={{ color: '#C4BFB6' }}>
                 New password
               </label>
               <input
@@ -218,12 +195,12 @@ export default function SetPasswordPage() {
                 style={{
                   backgroundColor: 'rgba(255,255,255,0.04)',
                   border: '1px solid rgba(255,255,255,0.08)',
-                  color: '#F5F5F8',
+                  color: '#FFFFFF',
                 }}
               />
             </div>
             <div>
-              <label className="block text-sm mb-2" style={{ color: '#ABABAB' }}>
+              <label className="block text-sm mb-2" style={{ color: '#C4BFB6' }}>
                 Confirm password
               </label>
               <input
@@ -236,7 +213,7 @@ export default function SetPasswordPage() {
                 style={{
                   backgroundColor: 'rgba(255,255,255,0.04)',
                   border: '1px solid rgba(255,255,255,0.08)',
-                  color: '#F5F5F8',
+                  color: '#FFFFFF',
                 }}
               />
             </div>
@@ -244,14 +221,13 @@ export default function SetPasswordPage() {
               type="submit"
               disabled={saving || phase === 'done'}
               className="w-full px-4 py-3 rounded-lg text-sm font-bold"
-              style={{ backgroundColor: '#C8B89A', color: '#0A0A0A', opacity: saving ? 0.6 : 1 }}
+              style={{ backgroundColor: '#C8B89A', color: '#0D0D0D', opacity: saving ? 0.6 : 1 }}
             >
               {saving ? 'Saving…' : 'Save password and continue'}
             </button>
           </form>
         )}
-      </div>
-    </div>
+    </AuthFrame>
   );
 }
 

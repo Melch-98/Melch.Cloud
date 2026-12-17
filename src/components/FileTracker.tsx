@@ -237,7 +237,7 @@ const FileTracker: React.FC<FileTrackerProps> = ({
     const isSaving = savingCell === cellKey;
 
     if (!isAdmin) {
-      return <span className="text-sm text-#F5F5F8">{displayValue}</span>;
+      return <span className="text-sm text-#FFFFFF">{displayValue}</span>;
     }
 
     return (
@@ -249,7 +249,7 @@ const FileTracker: React.FC<FileTrackerProps> = ({
                 autoFocus
                 value={editValue}
                 onChange={(e) => setEditValue(e.target.value)}
-                className="text-sm bg-#1A1A1A border border-#D4A574 rounded px-2 py-1 text-#F5F5F8 focus:outline-none flex-1"
+                className="text-sm bg-#1A1A1A border border-#D4A574 rounded px-2 py-1 text-#FFFFFF focus:outline-none flex-1"
                 rows={2}
               />
             ) : (
@@ -258,7 +258,7 @@ const FileTracker: React.FC<FileTrackerProps> = ({
                 type={field === 'launch_date' ? 'date' : 'text'}
                 value={editValue}
                 onChange={(e) => setEditValue(e.target.value)}
-                className="text-sm bg-#1A1A1A border border-#D4A574 rounded px-2 py-1 text-#F5F5F8 focus:outline-none flex-1"
+                className="text-sm bg-#1A1A1A border border-#D4A574 rounded px-2 py-1 text-#FFFFFF focus:outline-none flex-1"
               />
             )}
             <button
@@ -270,7 +270,7 @@ const FileTracker: React.FC<FileTrackerProps> = ({
           </div>
         ) : (
           <>
-            <span className="text-sm text-#F5F5F8">{displayValue}</span>
+            <span className="text-sm text-#FFFFFF">{displayValue}</span>
             {!isSaving && (
               <Edit2 className="w-4 h-4 text-#D4A574 opacity-0 group-hover:opacity-100 cursor-pointer transition-opacity" />
             )}
@@ -299,7 +299,7 @@ const FileTracker: React.FC<FileTrackerProps> = ({
             autoFocus
             value={file.status}
             onChange={(e) => handleStatusChange(file.id, e.target.value)}
-            className="text-sm bg-#1A1A1A border border-#D4A574 rounded px-2 py-1 text-#F5F5F8 focus:outline-none"
+            className="text-sm bg-#1A1A1A border border-#D4A574 rounded px-2 py-1 text-#FFFFFF focus:outline-none"
           >
             {STATUSES.map((s) => (
               <option key={s} value={s}>
@@ -334,13 +334,13 @@ const FileTracker: React.FC<FileTrackerProps> = ({
       {/* Search and Filters */}
       <div className="space-y-3">
         <div className="relative">
-          <Search className="absolute left-3 top-3 w-4 h-4 text-#ABABAB" />
+          <Search className="absolute left-3 top-3 w-4 h-4 text-#C4BFB6" />
           <input
             type="text"
             placeholder="Search by file name or batch..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 bg-#1A1A1A border border-#ffffff14 rounded-lg text-#F5F5F8 placeholder-#ABABAB focus:outline-none focus:border-#D4A574"
+            className="w-full pl-10 pr-4 py-2 bg-#1A1A1A border border-#ffffff14 rounded-lg text-#FFFFFF placeholder-#C4BFB6 focus:outline-none focus:border-#D4A574"
           />
         </div>
 
@@ -348,7 +348,7 @@ const FileTracker: React.FC<FileTrackerProps> = ({
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="bg-#1A1A1A text-#F5F5F8 border border-#ffffff14 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-#D4A574"
+            className="bg-#1A1A1A text-#FFFFFF border border-#ffffff14 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-#D4A574"
           >
             <option value="all">All Statuses</option>
             {STATUSES.map((s) => (
@@ -362,7 +362,7 @@ const FileTracker: React.FC<FileTrackerProps> = ({
             <select
               value={brandFilter}
               onChange={(e) => setBrandFilter(e.target.value)}
-              className="bg-#1A1A1A text-#F5F5F8 border border-#ffffff14 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-#D4A574"
+              className="bg-#1A1A1A text-#FFFFFF border border-#ffffff14 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-#D4A574"
             >
               <option value="all">All Brands</option>
               {brands.map((b) => (
@@ -377,14 +377,14 @@ const FileTracker: React.FC<FileTrackerProps> = ({
             type="date"
             value={dateFrom}
             onChange={(e) => setDateFrom(e.target.value)}
-            className="bg-#1A1A1A text-#F5F5F8 border border-#ffffff14 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-#D4A574"
+            className="bg-#1A1A1A text-#FFFFFF border border-#ffffff14 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-#D4A574"
           />
 
           <input
             type="date"
             value={dateTo}
             onChange={(e) => setDateTo(e.target.value)}
-            className="bg-#1A1A1A text-#F5F5F8 border border-#ffffff14 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-#D4A574"
+            className="bg-#1A1A1A text-#FFFFFF border border-#ffffff14 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-#D4A574"
           />
         </div>
 
@@ -396,7 +396,7 @@ const FileTracker: React.FC<FileTrackerProps> = ({
               onChange={(e) => setGroupByBatch(e.target.checked)}
               className="w-4 h-4 rounded bg-#1A1A1A border border-#D4A574 cursor-pointer"
             />
-            <span className="text-sm text-#ABABAB">Group by Batch</span>
+            <span className="text-sm text-#C4BFB6">Group by Batch</span>
           </label>
 
           {hasActiveFilters && (
@@ -411,7 +411,7 @@ const FileTracker: React.FC<FileTrackerProps> = ({
       </div>
 
       {/* Row Count */}
-      <div className="text-xs text-#ABABAB">
+      <div className="text-xs text-#C4BFB6">
         Showing {filteredFiles.length} of {files.length} files
       </div>
 
@@ -437,7 +437,7 @@ const FileTracker: React.FC<FileTrackerProps> = ({
                   <th
                     key={header}
                     onClick={() => handleSort(header.toLowerCase().replace(' ', '_'))}
-                    className="px-4 py-3 text-left text-xs font-semibold text-#ABABAB cursor-pointer hover:text-#D4A574 transition-colors"
+                    className="px-4 py-3 text-left text-xs font-semibold text-#C4BFB6 cursor-pointer hover:text-#D4A574 transition-colors"
                   >
                     {header}
                   </th>
@@ -531,7 +531,7 @@ const FileRow: React.FC<FileRowProps> = ({
       <td className="px-4 py-3">
         <div className="flex items-center gap-2">
           <div className="text-#D4A574">{getFileIcon(file.file_type)}</div>
-          <span className="text-sm text-#F5F5F8 truncate">{file.file_name}</span>
+          <span className="text-sm text-#FFFFFF truncate">{file.file_name}</span>
         </div>
       </td>
       <td className="px-4 py-3">
@@ -540,13 +540,13 @@ const FileRow: React.FC<FileRowProps> = ({
         </span>
       </td>
       <td className="px-4 py-3">
-        <span className="text-sm text-#F5F5F8">{file.brand_name}</span>
+        <span className="text-sm text-#FFFFFF">{file.brand_name}</span>
       </td>
       <td className="px-4 py-3">
-        <span className="text-sm text-#F5F5F8">{file.creator_name}</span>
+        <span className="text-sm text-#FFFFFF">{file.creator_name}</span>
       </td>
       <td className="px-4 py-3">
-        <span className="text-sm text-#F5F5F8 bg-#ffffff08 px-2 py-1 rounded">
+        <span className="text-sm text-#FFFFFF bg-#ffffff08 px-2 py-1 rounded">
           {file.creative_type}
         </span>
       </td>

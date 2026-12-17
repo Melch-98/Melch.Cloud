@@ -143,7 +143,7 @@ export default function UploadV2Gate({ localPreview = false }: { localPreview?: 
             <div className="w-12 h-12 rounded-xl mx-auto mb-4 flex items-center justify-center" style={{ backgroundColor: 'rgba(255,50,50,0.1)' }}>
               <Loader className="w-6 h-6 text-red-400" />
             </div>
-            <h2 className="text-lg font-bold text-[#F5F5F8] mb-2">Upload Access Restricted</h2>
+            <h2 className="text-lg font-bold text-[#FFFFFF] mb-2">Upload Access Restricted</h2>
             <p className="text-sm text-gray-500">
               You don&apos;t have permission to upload creatives. Contact your admin to request access.
             </p>
@@ -163,8 +163,8 @@ export default function UploadV2Gate({ localPreview = false }: { localPreview?: 
       <div className="mx-auto max-w-[1100px] px-4 py-4 sm:px-6 sm:py-5">
         <div className="mb-4">
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#C8B89A]">Post preview</p>
-          <h1 className="mt-1 text-xl font-bold tracking-tight text-[#F5F5F8] sm:text-2xl">Upload Creatives</h1>
-          <p className="mt-1 text-sm text-[#ABABAB]">
+          <h1 className="mt-1 text-xl font-bold tracking-tight text-[#FFFFFF] sm:text-2xl">Upload Creatives</h1>
+          <p className="mt-1 text-sm text-[#C4BFB6]">
             Drop in files and preview the ad.
           </p>
         </div>

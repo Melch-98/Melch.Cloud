@@ -245,7 +245,7 @@ export default function AccountPage() {
         <div className="max-w-2xl mx-auto space-y-8">
           {/* Header */}
           <div>
-            <h1 className="text-3xl font-bold" style={{ color: '#F5F5F8' }}>
+            <h1 className="text-3xl font-bold" style={{ color: '#FFFFFF' }}>
               Account Settings
             </h1>
             <p className="text-sm mt-2" style={{ color: '#888' }}>
@@ -262,7 +262,7 @@ export default function AccountPage() {
             }}
           >
             <div>
-              <h2 className="text-lg font-semibold" style={{ color: '#F5F5F8' }}>
+              <h2 className="text-lg font-semibold" style={{ color: '#FFFFFF' }}>
                 Profile Information
               </h2>
               <p className="text-xs mt-1" style={{ color: '#888' }}>
@@ -285,7 +285,7 @@ export default function AccountPage() {
                   border: '1px solid rgba(255,255,255,0.08)',
                 }}
               >
-                <p style={{ color: '#F5F5F8' }}>{profile.email}</p>
+                <p style={{ color: '#FFFFFF' }}>{profile.email}</p>
               </div>
               <p className="text-xs" style={{ color: '#666' }}>
                 Your email address is used for login and cannot be changed
@@ -310,7 +310,7 @@ export default function AccountPage() {
                     style={{
                       backgroundColor: 'rgba(255,255,255,0.04)',
                       border: '1px solid rgba(200,184,154,0.3)',
-                      color: '#F5F5F8',
+                      color: '#FFFFFF',
                     }}
                     placeholder="Enter your full name"
                   />
@@ -320,7 +320,7 @@ export default function AccountPage() {
                     className="px-4 py-3 rounded-lg font-medium text-sm transition-all disabled:opacity-50"
                     style={{
                       background: 'linear-gradient(135deg, #C8B89A 0%, #A89474 100%)',
-                      color: '#0A0A0A',
+                      color: '#0D0D0D',
                     }}
                   >
                     {isSavingName ? 'Saving...' : 'Save'}
@@ -349,7 +349,7 @@ export default function AccountPage() {
                       border: '1px solid rgba(255,255,255,0.08)',
                     }}
                   >
-                    <p style={{ color: '#F5F5F8' }}>
+                    <p style={{ color: '#FFFFFF' }}>
                       {profile.full_name || 'Not set'}
                     </p>
                   </div>
@@ -409,7 +409,7 @@ export default function AccountPage() {
                     border: '1px solid rgba(255,255,255,0.08)',
                   }}
                 >
-                  <p style={{ color: '#F5F5F8' }}>{brandName}</p>
+                  <p style={{ color: '#FFFFFF' }}>{brandName}</p>
                 </div>
               </div>
             )}
@@ -424,7 +424,7 @@ export default function AccountPage() {
             }}
           >
             <div>
-              <h2 className="text-lg font-semibold" style={{ color: '#F5F5F8' }}>
+              <h2 className="text-lg font-semibold" style={{ color: '#FFFFFF' }}>
                 Update Password
               </h2>
               <p className="text-xs mt-1" style={{ color: '#888' }}>
@@ -455,7 +455,7 @@ export default function AccountPage() {
                   className="w-full px-4 py-3 pr-12 rounded-lg text-sm outline-none transition-all"
                   style={{
                     backgroundColor: 'transparent',
-                    color: '#F5F5F8',
+                    color: '#FFFFFF',
                   }}
                   placeholder="Enter your current password"
                   disabled={isUpdatingPassword}
@@ -498,7 +498,7 @@ export default function AccountPage() {
                   className="w-full px-4 py-3 pr-12 rounded-lg text-sm outline-none transition-all"
                   style={{
                     backgroundColor: 'transparent',
-                    color: '#F5F5F8',
+                    color: '#FFFFFF',
                   }}
                   placeholder="Enter your new password"
                   disabled={isUpdatingPassword}
@@ -540,7 +540,7 @@ export default function AccountPage() {
                   className="w-full px-4 py-3 pr-12 rounded-lg text-sm outline-none transition-all"
                   style={{
                     backgroundColor: 'transparent',
-                    color: '#F5F5F8',
+                    color: '#FFFFFF',
                   }}
                   placeholder="Confirm your new password"
                   disabled={isUpdatingPassword}
@@ -567,7 +567,7 @@ export default function AccountPage() {
               className="w-full px-6 py-3 rounded-lg font-medium text-sm transition-all disabled:opacity-50"
               style={{
                 background: 'linear-gradient(135deg, #C8B89A 0%, #A89474 100%)',
-                color: '#0A0A0A',
+                color: '#0D0D0D',
               }}
             >
               {isUpdatingPassword ? 'Updating Password...' : 'Update Password'}

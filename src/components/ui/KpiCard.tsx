@@ -26,8 +26,8 @@ export default function KpiCard({
 }) {
   return (
     <Panel hover className="p-5">
-      <p className="text-3xl font-semibold tracking-tight text-brand-text-primary tabular-nums">{value}</p>
-      <p className="mt-3 font-mono text-xs uppercase tracking-[0.16em] text-brand-text-secondary">{caption}</p>
+      <p className="font-display text-3xl font-bold tracking-[-0.01em] text-brand-text-primary tabular-nums">{value}</p>
+      <p className="mt-3 font-mono text-xs uppercase tracking-[0.14em] text-brand-text-secondary">{caption}</p>
       {description ? (
         <p className="mt-1 text-sm leading-snug text-brand-text-secondary">{description}</p>
       ) : null}
