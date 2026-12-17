@@ -27,7 +27,7 @@ export function layout({ preheader, body, ctaLabel, ctaUrl }: LayoutOpts): strin
     ctaLabel && ctaUrl
       ? `
         <a href="${escapeHtml(ctaUrl)}"
-           style="display:block;text-align:center;background-color:#C8B89A;color:#0A0A0A;padding:12px 24px;border-radius:12px;text-decoration:none;font-weight:600;font-size:14px;margin-top:24px;">
+           style="display:block;text-align:center;background-color:#C8B89A;color:#0D0D0D;padding:12px 24px;border-radius:12px;text-decoration:none;font-weight:600;font-size:14px;margin-top:24px;">
           ${escapeHtml(ctaLabel)}
         </a>`
       : '';
@@ -38,20 +38,19 @@ export function layout({ preheader, body, ctaLabel, ctaUrl }: LayoutOpts): strin
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 </head>
-<body style="margin:0;padding:0;background-color:#0A0A0A;">
+<body style="margin:0;padding:0;background-color:#0D0D0D;">
 ${hiddenPreheader}
-<div style="font-family:'Helvetica Neue',Arial,sans-serif;background-color:#0A0A0A;color:#F5F5F8;padding:40px 20px;">
+<div style="font-family:Arial,Helvetica,sans-serif;background-color:#0D0D0D;color:#FFFFFF;padding:40px 20px;">
   <div style="max-width:560px;margin:0 auto;">
     <a href="${escapeHtml(appUrl)}" style="text-decoration:none;">
-      <h1 style="font-size:24px;font-weight:700;margin:0 0 24px 0;">
-        <span style="color:#F5F5F8;">melch</span><span style="color:#C8B89A;">.cloud</span>
-      </h1>
+      <img src="${escapeHtml(appUrl)}/brand/melch-cloud-wordmark-dark-512w.png" width="240" alt="melch.cloud" style="display:block;border:0;width:240px;height:auto;margin:0 0 24px 0;">
     </a>
     ${body}
     ${cta}
-    <p style="color:#666;font-size:11px;text-align:center;margin-top:40px;">
+    <div style="height:4px;background-color:#C8B89A;margin-top:32px;"></div>
+    <p style="color:#C4BFB6;font-size:12px;text-align:center;margin-top:24px;">
       melch.cloud · Command Center<br>
-      <a href="${escapeHtml(appUrl)}" style="color:#666;text-decoration:underline;">${escapeHtml(appUrl)}</a>
+      <a href="${escapeHtml(appUrl)}" style="color:#C4BFB6;text-decoration:underline;">${escapeHtml(appUrl)}</a>
     </p>
   </div>
 </div>
@@ -61,7 +60,7 @@ ${hiddenPreheader}
 
 export function card(innerHtml: string, opts: { title?: string } = {}): string {
   return `
-    <div style="background:#1A1A1A;border-radius:12px;padding:20px;border:1px solid rgba(255,255,255,0.08);margin-top:16px;">
+    <div style="background:#222222;border-radius:12px;padding:20px;border:1px solid rgba(255,255,255,0.10);margin-top:16px;">
       ${opts.title ? `<div style="font-size:14px;font-weight:600;color:#C8B89A;margin-bottom:12px;">${escapeHtml(opts.title)}</div>` : ''}
       ${innerHtml}
     </div>
@@ -75,8 +74,8 @@ export function kv(rows: Array<[string, string]>): string {
         .map(
           ([k, v]) => `
         <tr>
-          <td style="color:#ABABAB;padding:5px 0;">${escapeHtml(k)}</td>
-          <td style="color:#F5F5F8;font-weight:600;text-align:right;padding:5px 0;">${v}</td>
+          <td style="color:#C4BFB6;padding:5px 0;">${escapeHtml(k)}</td>
+          <td style="color:#FFFFFF;font-weight:600;text-align:right;padding:5px 0;">${v}</td>
         </tr>`
         )
         .join('')}

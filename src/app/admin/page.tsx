@@ -242,7 +242,7 @@ function BatchCard({
                   {batch.brand_name}
                 </span>
               )}
-              <span className="font-semibold text-[#F5F5F8] text-sm">
+              <span className="font-semibold text-[#FFFFFF] text-sm">
                 {batch.batch_name}
               </span>
               {batch.is_carousel && (
@@ -628,7 +628,7 @@ function BatchCard({
         >
           <div
             className="rounded-xl p-6 max-w-sm mx-4"
-            style={{ backgroundColor: '#1A1A1A', border: '1px solid rgba(255,50,50,0.3)' }}
+            style={{ backgroundColor: '#333333', border: '1px solid rgba(255,50,50,0.3)' }}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center gap-3 mb-4">
@@ -636,12 +636,12 @@ function BatchCard({
                 <Trash2 className="w-5 h-5 text-red-400" />
               </div>
               <div>
-                <h3 className="text-sm font-semibold text-[#F5F5F8]">Delete Batch</h3>
+                <h3 className="text-sm font-semibold text-[#FFFFFF]">Delete Batch</h3>
                 <p className="text-xs text-gray-500">This cannot be undone</p>
               </div>
             </div>
             <p className="text-sm text-gray-400 mb-5">
-              Permanently delete <strong className="text-[#F5F5F8]">{batch.batch_name}</strong> and all its files? No trace will remain.
+              Permanently delete <strong className="text-[#FFFFFF]">{batch.batch_name}</strong> and all its files? No trace will remain.
             </p>
             <div className="flex gap-3">
               <button
@@ -700,7 +700,7 @@ function QueueSection({
           className="w-5 h-5 flex-shrink-0"
           style={{ color: config.color }}
         />
-        <h2 className="text-lg font-semibold text-[#F5F5F8]">{title}</h2>
+        <h2 className="text-lg font-semibold text-[#FFFFFF]">{title}</h2>
         <span
           className="text-xs font-bold px-2 py-0.5 rounded-full"
           style={{ backgroundColor: config.bg, color: config.color }}
@@ -993,10 +993,10 @@ export default function AdminPage() {
         {/* Header */}
         <div className="flex items-center justify-between mb-8">
           <div>
-            <h1 className="text-2xl font-bold text-[#F5F5F8] tracking-tight">
+            <h1 className="text-2xl font-bold text-[#FFFFFF] tracking-tight">
               Creative Queue
             </h1>
-            <p className="text-sm text-[#ABABAB] mt-1">
+            <p className="text-sm text-[#C4BFB6] mt-1">
               Manage batch submissions through your workflow.{' '}
               <Link href="/partnerships" style={{ color: '#C8B89A' }}>
                 {partnershipBatches.length} partnership{partnershipBatches.length === 1 ? '' : 's'}

@@ -12,8 +12,8 @@ import { localToday } from '@/lib/usage-end-date';
 import { bindWindowFetch } from '@/lib/window-fetch';
 
 const inputClass =
-  'h-10 w-full rounded-lg border border-white/[0.08] bg-surface-control px-3 text-sm text-[#F5F5F8] placeholder:text-gray-600 focus:outline-none';
-const labelClass = 'mb-1.5 block text-sm font-medium text-[#ABABAB]';
+  'h-10 w-full rounded-lg border border-white/[0.08] bg-surface-control px-3 text-sm text-[#FFFFFF] placeholder:text-gray-600 focus:outline-none';
+const labelClass = 'mb-1.5 block text-sm font-medium text-[#C4BFB6]';
 
 const PRODUCT_SHORTCUTS = ['Homepage', 'Shop All', 'No landing page'];
 
@@ -183,8 +183,8 @@ export default function NewPartnershipPage() {
           <ChevronLeft className="h-4 w-4" />
           Usage rights tracker
         </Link>
-        <h1 className="mt-2 text-2xl font-bold text-[#F5F5F8]">Partner ad uploader</h1>
-        <p className="mt-1 text-sm text-[#ABABAB]">
+        <h1 className="mt-2 text-2xl font-bold text-[#FFFFFF]">Partner ad uploader</h1>
+        <p className="mt-1 text-sm text-[#C4BFB6]">
           Send files or an ad code. The code stays in Melch.Cloud and is not sent to Meta.
         </p>
 
@@ -233,7 +233,7 @@ export default function NewPartnershipPage() {
                   onClick={() => setProductLabel(label)}
                   className="rounded-lg px-3 py-1.5 text-sm font-semibold"
                   style={{
-                    color: productLabel === label ? '#C8B89A' : '#ABABAB',
+                    color: productLabel === label ? '#C8B89A' : '#C4BFB6',
                     backgroundColor: productLabel === label ? 'rgba(200,184,154,0.15)' : 'transparent',
                     border: '1px solid rgba(255,255,255,0.08)',
                   }}
@@ -283,7 +283,7 @@ export default function NewPartnershipPage() {
               Optional. For files, the stop date is the day they accept plus this many days. A fixed end date still works until then. An ad code keeps the dates you enter.
             </p>
           </div>
-          <label className="flex items-center gap-2.5 text-sm text-[#F5F5F8]">
+          <label className="flex items-center gap-2.5 text-sm text-[#FFFFFF]">
             <input
               type="checkbox"
               checked={perpetual}
@@ -329,7 +329,7 @@ export default function NewPartnershipPage() {
               }}
             >
               <Upload className="mb-1.5 h-5 w-5 text-[#C8B89A]" />
-              <span className="text-sm text-[#F5F5F8]">Drop files here or browse</span>
+              <span className="text-sm text-[#FFFFFF]">Drop files here or browse</span>
               <span className="mt-0.5 text-sm text-gray-500">Up to 20. Leave this empty if you have an ad code.</span>
               <input
                 type="file"

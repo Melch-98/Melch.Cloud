@@ -83,7 +83,7 @@ export default function UploadPage() {
             <div className="w-12 h-12 rounded-xl mx-auto mb-4 flex items-center justify-center" style={{ backgroundColor: 'rgba(255,50,50,0.1)' }}>
               <Loader className="w-6 h-6 text-red-400" />
             </div>
-            <h2 className="text-lg font-bold text-[#F5F5F8] mb-2">Upload Access Restricted</h2>
+            <h2 className="text-lg font-bold text-[#FFFFFF] mb-2">Upload Access Restricted</h2>
             <p className="text-sm text-gray-500">
               You don&apos;t have permission to upload creatives. Contact your admin to request access.
             </p>
@@ -97,8 +97,8 @@ export default function UploadPage() {
     <Navbar>
       <div className="max-w-7xl mx-auto px-6 py-8">
         <div className="mb-6">
-          <h1 className="text-2xl font-bold text-[#F5F5F8] tracking-tight">Upload Creatives</h1>
-          <p className="text-sm text-[#ABABAB] mt-2">
+          <h1 className="text-2xl font-bold text-[#FFFFFF] tracking-tight">Upload Creatives</h1>
+          <p className="text-sm text-[#C4BFB6] mt-2">
             Drop in files. A note or creator is optional.
           </p>
         </div>

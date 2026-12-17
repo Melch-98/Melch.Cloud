@@ -45,6 +45,13 @@ Thumbs.db
 *.xlsx
 *.pdf
 *.png
+# Web brand PNGs the app serves. The rest of the kit stays out of git.
+!public/favicon-*.png
+!public/apple-touch-icon-180.png
+!public/android-chrome-*.png
+!public/maskable-icon-512.png
+!public/og-image-1200x630.png
+!public/brand/*.png
 *.jpg
 *.jpeg
 *.mp4

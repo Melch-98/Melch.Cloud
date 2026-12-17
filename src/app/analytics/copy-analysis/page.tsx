@@ -365,7 +365,7 @@ export default function CopyAnalysisPage() {
                   <Type size={20} style={{ color: '#C8B89A' }} />
                 </div>
                 <div>
-                  <h1 className="text-lg font-semibold" style={{ color: '#F5F5F8' }}>
+                  <h1 className="text-lg font-semibold" style={{ color: '#FFFFFF' }}>
                     Copy Analysis
                   </h1>
                   <p className="text-xs" style={{ color: '#666' }}>
@@ -389,11 +389,11 @@ export default function CopyAnalysisPage() {
                     style={{
                       backgroundColor: 'rgba(255,255,255,0.04)',
                       border: '1px solid rgba(255,255,255,0.08)',
-                      color: '#F5F5F8',
+                      color: '#FFFFFF',
                     }}
                   >
                     {accounts.map((a) => (
-                      <option key={a.id} value={a.id} style={{ backgroundColor: '#1a1a1a' }}>
+                      <option key={a.id} value={a.id} style={{ backgroundColor: '#333333' }}>
                         {a.name}
                       </option>
                     ))}
@@ -414,14 +414,14 @@ export default function CopyAnalysisPage() {
                     style={{
                       backgroundColor: 'rgba(255,255,255,0.04)',
                       border: '1px solid rgba(255,255,255,0.08)',
-                      color: '#F5F5F8',
+                      color: '#FFFFFF',
                     }}
                   >
-                    <option value="7d" style={{ backgroundColor: '#1a1a1a' }}>Last 7 days</option>
-                    <option value="14d" style={{ backgroundColor: '#1a1a1a' }}>Last 14 days</option>
-                    <option value="30d" style={{ backgroundColor: '#1a1a1a' }}>Last 30 days</option>
-                    <option value="60d" style={{ backgroundColor: '#1a1a1a' }}>Last 60 days</option>
-                    <option value="90d" style={{ backgroundColor: '#1a1a1a' }}>Last 90 days</option>
+                    <option value="7d" style={{ backgroundColor: '#333333' }}>Last 7 days</option>
+                    <option value="14d" style={{ backgroundColor: '#333333' }}>Last 14 days</option>
+                    <option value="30d" style={{ backgroundColor: '#333333' }}>Last 30 days</option>
+                    <option value="60d" style={{ backgroundColor: '#333333' }}>Last 60 days</option>
+                    <option value="90d" style={{ backgroundColor: '#333333' }}>Last 90 days</option>
                   </select>
                   <ChevronDown
                     size={14}
@@ -550,7 +550,7 @@ export default function CopyAnalysisPage() {
                   style={{
                     backgroundColor: 'rgba(255,255,255,0.03)',
                     border: '1px solid rgba(255,255,255,0.06)',
-                    color: '#F5F5F8',
+                    color: '#FFFFFF',
                     outline: 'none',
                   }}
                 />
@@ -602,7 +602,7 @@ export default function CopyAnalysisPage() {
                       style={{
                         backgroundColor: 'rgba(255,255,255,0.03)',
                         border: '1px solid rgba(255,255,255,0.06)',
-                        color: '#F5F5F8',
+                        color: '#FFFFFF',
                         outline: 'none',
                       }}
                     />
@@ -626,7 +626,7 @@ export default function CopyAnalysisPage() {
                       style={{
                         backgroundColor: 'rgba(255,255,255,0.03)',
                         border: '1px solid rgba(255,255,255,0.06)',
-                        color: '#F5F5F8',
+                        color: '#FFFFFF',
                         outline: 'none',
                       }}
                     />

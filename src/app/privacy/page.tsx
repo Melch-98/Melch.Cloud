@@ -5,9 +5,9 @@ import Navbar from '@/components/Navbar';
 // ─── Brand Palette ──────────────────────────────────────────────
 const GOLD = '#C8B89A';
 const GOLD_BORDER = 'rgba(200,184,154,0.30)';
-const BG_CARD = '#111111';
+const BG_CARD = '#222222';
 const BORDER_STRONG = 'rgba(200,184,154,0.18)';
-const TEXT_PRIMARY = '#F5F5F8';
+const TEXT_PRIMARY = '#FFFFFF';
 const TEXT_MUTED = '#AAA';
 
 const LAST_UPDATED = 'November 30, 2026';
@@ -30,7 +30,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 export default function PrivacyPolicyPage() {
   return (
-    <div className="min-h-screen" style={{ backgroundColor: '#000000', color: TEXT_PRIMARY }}>
+    <div className="min-h-screen" style={{ backgroundColor: '#0D0D0D', color: TEXT_PRIMARY }}>
       <Navbar />
       <main className="max-w-3xl mx-auto px-6 py-16">
         <div

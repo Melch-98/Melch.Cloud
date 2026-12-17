@@ -99,7 +99,7 @@ function StatCard({
         )}
       </div>
       <div>
-        <div className="text-2xl font-bold text-[#F5F5F8] tracking-tight">{value}</div>
+        <div className="text-2xl font-bold text-[#FFFFFF] tracking-tight">{value}</div>
         <div className="text-xs text-gray-500 mt-0.5">{label}</div>
       </div>
       {sub && <div className="text-[11px] text-gray-600">{sub}</div>}
@@ -116,7 +116,7 @@ function MiniBar({ label, value, max, color }: { label: string; value: number; m
       <div className="flex-1 h-2 rounded-full" style={{ backgroundColor: 'rgba(255,255,255,0.04)' }}>
         <div className="h-full rounded-full transition-all duration-700" style={{ width: `${pct}%`, backgroundColor: color }} />
       </div>
-      <span className="text-xs font-semibold text-[#F5F5F8] w-8">{value}</span>
+      <span className="text-xs font-semibold text-[#FFFFFF] w-8">{value}</span>
     </div>
   );
 }
@@ -280,13 +280,13 @@ export default function StatsPage() {
         {/* Header */}
         <div className="flex items-center justify-between flex-wrap gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-[#F5F5F8] tracking-tight">Statistics</h1>
+            <h1 className="text-2xl font-bold text-[#FFFFFF] tracking-tight">Statistics</h1>
             <p className="text-sm text-gray-500 mt-1">Creative performance and pipeline analytics</p>
           </div>
           <select
             value={selectedBrandId}
             onChange={(e) => setSelectedBrandId(e.target.value)}
-            className="px-4 py-2 rounded-lg text-sm text-[#F5F5F8] focus:outline-none"
+            className="px-4 py-2 rounded-lg text-sm text-[#FFFFFF] focus:outline-none"
             style={{
               backgroundColor: 'rgba(255,255,255,0.04)',
               border: '1px solid rgba(255,255,255,0.08)',
@@ -339,20 +339,20 @@ export default function StatsPage() {
             border: '1px solid rgba(255,255,255,0.06)',
           }}
         >
-          <h2 className="text-sm font-semibold text-[#F5F5F8] mb-4">Uploads by Time Frame</h2>
+          <h2 className="text-sm font-semibold text-[#FFFFFF] mb-4">Uploads by Time Frame</h2>
           <div className="grid grid-cols-3 gap-6">
             <div className="text-center">
-              <div className="text-3xl font-bold text-[#F5F5F8]">{stats.last7}</div>
+              <div className="text-3xl font-bold text-[#FFFFFF]">{stats.last7}</div>
               <div className="text-xs text-gray-500 mt-1">Last 7 days</div>
               <div className="text-[11px] text-[#9AC8A7] mt-0.5">{stats.launched7} launched</div>
             </div>
             <div className="text-center">
-              <div className="text-3xl font-bold text-[#F5F5F8]">{stats.last30}</div>
+              <div className="text-3xl font-bold text-[#FFFFFF]">{stats.last30}</div>
               <div className="text-xs text-gray-500 mt-1">Last 30 days</div>
               <div className="text-[11px] text-[#9AC8A7] mt-0.5">{stats.launched30} launched</div>
             </div>
             <div className="text-center">
-              <div className="text-3xl font-bold text-[#F5F5F8]">{stats.last90}</div>
+              <div className="text-3xl font-bold text-[#FFFFFF]">{stats.last90}</div>
               <div className="text-xs text-gray-500 mt-1">Last 90 days</div>
               <div className="text-[11px] text-[#9AC8A7] mt-0.5">{stats.launched90} launched</div>
             </div>
@@ -370,7 +370,7 @@ export default function StatsPage() {
             }}
           >
             <div className="flex items-center justify-between mb-5">
-              <h2 className="text-sm font-semibold text-[#F5F5F8]">Monthly Upload Volume</h2>
+              <h2 className="text-sm font-semibold text-[#FFFFFF]">Monthly Upload Volume</h2>
               {stats.volumeTrend !== 'flat' && (
                 <div className="flex items-center gap-1 text-xs" style={{ color: stats.volumeTrend === 'up' ? '#9AC8A7' : '#CC9A9A' }}>
                   {stats.volumeTrend === 'up' ? <ArrowUpRight size={12} /> : <ArrowDownRight size={12} />}
@@ -381,7 +381,7 @@ export default function StatsPage() {
             <div className="flex items-end gap-2 h-32">
               {stats.monthlyData.map((m, i) => (
                 <div key={i} className="flex-1 flex flex-col items-center gap-1">
-                  <span className="text-[10px] font-semibold text-[#F5F5F8]">{m.count || ''}</span>
+                  <span className="text-[10px] font-semibold text-[#FFFFFF]">{m.count || ''}</span>
                   <div className="w-full flex justify-center">
                     <div
                       className="w-full max-w-[32px] rounded-t-md transition-all duration-700"
@@ -407,7 +407,7 @@ export default function StatsPage() {
               border: '1px solid rgba(255,255,255,0.06)',
             }}
           >
-            <h2 className="text-sm font-semibold text-[#F5F5F8] mb-5">Pipeline Breakdown</h2>
+            <h2 className="text-sm font-semibold text-[#FFFFFF] mb-5">Pipeline Breakdown</h2>
             <div className="space-y-3">
               <MiniBar label="New" value={stats.statusCounts.new} max={stats.total || 1} color="#C8B89A" />
               <MiniBar label="Building" value={stats.statusCounts.building} max={stats.total || 1} color="#9AADCC" />
@@ -427,7 +427,7 @@ export default function StatsPage() {
               border: '1px solid rgba(255,255,255,0.06)',
             }}
           >
-            <h2 className="text-sm font-semibold text-[#F5F5F8] mb-5">Creative Type Mix</h2>
+            <h2 className="text-sm font-semibold text-[#FFFFFF] mb-5">Creative Type Mix</h2>
             <div className="space-y-3">
               {stats.typeMix.map((bar) => (
                 <MiniBar
@@ -450,7 +450,7 @@ export default function StatsPage() {
                 border: '1px solid rgba(255,255,255,0.06)',
               }}
             >
-              <h2 className="text-sm font-semibold text-[#F5F5F8] mb-5">Volume by Brand</h2>
+              <h2 className="text-sm font-semibold text-[#FFFFFF] mb-5">Volume by Brand</h2>
               <div className="space-y-3">
                 {Object.entries(stats.brandCounts)
                   .sort((a, b) => b[1] - a[1])

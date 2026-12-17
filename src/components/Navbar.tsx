@@ -31,6 +31,7 @@ import {
 } from 'lucide-react';
 import { PARTNERSHIP_NAV_CHILDREN, PARTNERSHIP_NAV_ROLES } from '@/lib/partnerships';
 import { createClient } from '@/lib/supabase';
+import { MelchMonogram, MelchWordmark } from '@/components/ui/BrandMark';
 
 interface NavChild {
   label: string;
@@ -298,14 +299,11 @@ export default function Navbar({ children }: { children?: React.ReactNode }) {
   const sidebarContent = (isMobile: boolean) => (
     <div className="flex flex-col h-full">
       {/* Logo */}
-      <div
-        className="flex items-center gap-3 px-5 h-16 flex-shrink-0"
-        style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}
-      >
-        {/* Logo mark — client favicon for strategists, gold M for admin */}
+      <div className={`flex min-h-16 flex-shrink-0 items-center gap-3 border-b border-line py-3 ${collapsed && !isMobile ? 'justify-center px-2' : 'px-4'}`}>
+        {/* Client favicon for a locked brand. Otherwise the shared monogram. */}
         {brandFavicon && !faviconError ? (
           <div
-            className="w-8 h-8 rounded-lg overflow-hidden flex-shrink-0"
+            className="h-8 w-8 flex-shrink-0 overflow-hidden rounded-lg"
             style={{ border: '1px solid rgba(255,255,255,0.08)' }}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -314,30 +312,14 @@ export default function Navbar({ children }: { children?: React.ReactNode }) {
               alt={brandName || 'Brand'}
               width={32}
               height={32}
-              className="w-full h-full object-cover"
+              className="h-full w-full object-cover"
               onError={() => setFaviconError(true)}
             />
           </div>
         ) : (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src="/melch-icon.svg"
-            alt="melch.cloud"
-            width={32}
-            height={32}
-            className="w-8 h-8 rounded-lg flex-shrink-0"
-          />
+          <MelchMonogram size={32} labelled={collapsed && !isMobile} />
         )}
-        {(!collapsed || isMobile) && (
-          <div className="flex flex-col min-w-0">
-            <span className="text-sm font-bold leading-tight tracking-tight text-brand-text-primary">
-              melch<span className="text-brand-gold">.cloud</span>
-            </span>
-            <span className="font-mono text-xs uppercase leading-tight tracking-[0.16em] text-brand-text-secondary">
-              Command Center
-            </span>
-          </div>
-        )}
+        {(!collapsed || isMobile) && <MelchWordmark width={180} className="min-w-0" />}
       </div>
 
       {/* Nav links */}
@@ -563,17 +545,17 @@ export default function Navbar({ children }: { children?: React.ReactNode }) {
       {/* ─── Desktop sidebar ──────────────────────────────────── */}
       <aside
         className="sticky top-0 z-50 hidden h-screen flex-shrink-0 flex-col border-r border-line bg-brand-bg-secondary transition-all duration-200 md:flex"
-        style={{ width: collapsed ? '72px' : '240px' }}
+        style={{ width: collapsed ? '72px' : '272px' }}
       >
         {sidebarContent(false)}
       </aside>
 
       {/* ─── Mobile top bar ───────────────────────────────────── */}
-      <div className="fixed top-0 left-0 right-0 z-50 flex h-14 items-center justify-between border-b border-line bg-brand-bg-secondary/95 px-4 backdrop-blur-md md:hidden">
-        <div className="flex items-center gap-2">
+      <div className="fixed top-0 left-0 right-0 z-50 flex h-16 items-center justify-between border-b border-line bg-brand-bg-secondary/95 px-4 backdrop-blur-md md:hidden">
+        <div className="flex min-w-0 items-center gap-2">
           {brandFavicon && !faviconError ? (
             <div
-              className="w-7 h-7 rounded-md overflow-hidden"
+              className="h-7 w-7 overflow-hidden rounded-md"
               style={{ border: '1px solid rgba(255,255,255,0.08)' }}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -582,23 +564,14 @@ export default function Navbar({ children }: { children?: React.ReactNode }) {
                 alt={brandName || 'Brand'}
                 width={28}
                 height={28}
-                className="w-full h-full object-cover"
+                className="h-full w-full object-cover"
                 onError={() => setFaviconError(true)}
               />
             </div>
           ) : (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src="/melch-icon.svg"
-              alt="melch.cloud"
-              width={28}
-              height={28}
-              className="w-7 h-7 rounded-md"
-            />
+            <MelchMonogram size={28} />
           )}
-          <span className="text-sm font-bold text-[#F5F5F8]">
-            melch<span style={{ color: '#C8B89A' }}>.cloud</span>
-          </span>
+          <MelchWordmark width={180} className="min-w-0" />
         </div>
         <button
           onClick={() => setMobileOpen(!mobileOpen)}
@@ -617,14 +590,14 @@ export default function Navbar({ children }: { children?: React.ReactNode }) {
             style={{ backgroundColor: 'rgba(0,0,0,0.6)' }}
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="fixed bottom-0 left-0 top-0 z-50 flex w-64 flex-col border-r border-line bg-brand-bg-secondary md:hidden">
+          <aside className="fixed bottom-0 left-0 top-0 z-50 flex w-[272px] flex-col border-r border-line bg-brand-bg-secondary md:hidden">
             {sidebarContent(true)}
           </aside>
         </>
       )}
 
       {/* ─── Main content ─────────────────────────────────────── */}
-      <main className="page-canvas min-w-0 flex-1 pt-14 md:pt-0">
+      <main className="page-canvas min-w-0 flex-1 pt-16 md:pt-0">
         <div className="relative z-[1] min-h-full">{children}</div>
       </main>
     </div>

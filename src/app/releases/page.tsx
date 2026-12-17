@@ -24,11 +24,11 @@ const GOLD = '#C8B89A';
 const GOLD_LIGHT = '#D9CBAE';
 const GOLD_DIM = 'rgba(200,184,154,0.18)';
 const GOLD_BORDER = 'rgba(200,184,154,0.30)';
-const BG_CARD = '#111111';
-const BG_HEADER = '#161616';
+const BG_CARD = '#222222';
+const BG_HEADER = '#333333';
 const BORDER = 'rgba(200,184,154,0.10)';
 const BORDER_STRONG = 'rgba(200,184,154,0.18)';
-const TEXT_PRIMARY = '#F5F5F8';
+const TEXT_PRIMARY = '#FFFFFF';
 const TEXT_MUTED = '#999';
 const TEXT_DIM = '#666';
 

@@ -25,11 +25,11 @@ const GOLD = '#C8B89A';
 const GOLD_LIGHT = '#D9CBAE';
 const GOLD_DIM = 'rgba(200,184,154,0.18)';
 const GOLD_BORDER = 'rgba(200,184,154,0.30)';
-const BG_CARD = '#111111';
+const BG_CARD = '#222222';
 const BG_COLUMN = 'rgba(255,255,255,0.02)';
 const BORDER = 'rgba(200,184,154,0.10)';
 const BORDER_STRONG = 'rgba(200,184,154,0.18)';
-const TEXT_PRIMARY = '#F5F5F8';
+const TEXT_PRIMARY = '#FFFFFF';
 const TEXT_MUTED = '#999';
 const TEXT_DIM = '#666';
 
@@ -232,7 +232,7 @@ function RequestCard({
                 <div className="fixed inset-0 z-30" onClick={() => setShowStatusDropdown(false)} />
                 <div
                   className="absolute bottom-full right-0 mb-1 w-40 rounded-lg py-1 z-40"
-                  style={{ backgroundColor: '#1A1A1A', border: '1px solid rgba(255,255,255,0.1)', boxShadow: '0 8px 32px rgba(0,0,0,0.5)' }}
+                  style={{ backgroundColor: '#333333', border: '1px solid rgba(255,255,255,0.1)', boxShadow: '0 8px 32px rgba(0,0,0,0.5)' }}
                 >
                   {(Object.entries(STATUS_CONFIG) as [RequestStatus, typeof STATUS_CONFIG[RequestStatus]][]).map(
                     ([key, config]) => {
@@ -445,7 +445,7 @@ function SubmitRequestModal({
             className="px-4 py-2 rounded-lg text-sm font-bold transition-all"
             style={{
               backgroundColor: title.trim() ? GOLD : `${GOLD}30`,
-              color: title.trim() ? '#0A0A0A' : '#666',
+              color: title.trim() ? '#0D0D0D' : '#666',
               opacity: saving ? 0.6 : 1,
             }}
           >
@@ -666,7 +666,7 @@ export default function FeatureRequestsPage() {
             <button
               onClick={() => setShowSubmitModal(true)}
               className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-bold transition-all"
-              style={{ backgroundColor: GOLD, color: '#0A0A0A' }}
+              style={{ backgroundColor: GOLD, color: '#0D0D0D' }}
             >
               <Plus size={16} />
               Submit Request
@@ -704,7 +704,7 @@ export default function FeatureRequestsPage() {
             <button
               onClick={() => setShowSubmitModal(true)}
               className="mt-4 px-4 py-2 rounded-lg text-sm font-bold"
-              style={{ backgroundColor: GOLD, color: '#0A0A0A' }}
+              style={{ backgroundColor: GOLD, color: '#0D0D0D' }}
             >
               Submit a Request
             </button>

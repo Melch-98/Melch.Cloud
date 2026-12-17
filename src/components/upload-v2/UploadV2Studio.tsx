@@ -630,12 +630,12 @@ export default function UploadV2Studio({
             aria-label={`Previous ${pager.noun}`}
             disabled={pager.index <= 1}
             onClick={() => stepPager(-1)}
-            className="flex h-11 w-11 items-center justify-center rounded-full text-[#F5F5F8] disabled:cursor-not-allowed disabled:opacity-30"
+            className="flex h-11 w-11 items-center justify-center rounded-full text-[#FFFFFF] disabled:cursor-not-allowed disabled:opacity-30"
             style={{ backgroundColor: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}
           >
             <ChevronLeft className="h-5 w-5" />
           </button>
-          <p className="min-w-[9.5rem] text-center text-sm font-semibold tabular-nums text-[#F5F5F8]" aria-live="polite">
+          <p className="min-w-[9.5rem] text-center text-sm font-semibold tabular-nums text-[#FFFFFF]" aria-live="polite">
             {pager.noun === 'card' ? 'Card' : pager.noun === 'asset' ? 'Asset' : 'Creative'} {pager.index} of {pager.count}
           </p>
           <button
@@ -643,7 +643,7 @@ export default function UploadV2Studio({
             aria-label={`Next ${pager.noun}`}
             disabled={pager.count < 1 || pager.index >= pager.count}
             onClick={() => stepPager(1)}
-            className="flex h-11 w-11 items-center justify-center rounded-full text-[#F5F5F8] disabled:cursor-not-allowed disabled:opacity-30"
+            className="flex h-11 w-11 items-center justify-center rounded-full text-[#FFFFFF] disabled:cursor-not-allowed disabled:opacity-30"
             style={{ backgroundColor: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}
           >
             <ChevronRight className="h-5 w-5" />

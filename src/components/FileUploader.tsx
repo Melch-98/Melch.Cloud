@@ -147,15 +147,15 @@ export default function FileUploader({
       >
         {compact ? (
           <>
-            <Upload size={16} className="text-[#ABABAB]" />
-            <p className="text-[#F5F5F8] text-xs font-medium">
+            <Upload size={16} className="text-[#C4BFB6]" />
+            <p className="text-[#FFFFFF] text-xs font-medium">
               {isDragging ? 'Drop files here' : 'Add more files — drag or click'}
             </p>
           </>
         ) : (
           <>
-            <Upload size={32} className="mx-auto mb-3 text-[#ABABAB]" />
-            <p className="text-[#F5F5F8] text-sm font-medium">
+            <Upload size={32} className="mx-auto mb-3 text-[#C4BFB6]" />
+            <p className="text-[#FFFFFF] text-sm font-medium">
               {isDragging ? 'Drop files here' : 'Drag files here or click to browse'}
             </p>
             <p className="text-[#666] text-xs mt-1">

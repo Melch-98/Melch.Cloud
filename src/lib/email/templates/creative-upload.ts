@@ -46,7 +46,7 @@ export function renderCreativeUpload(data: CreativeUploadData): {
               .slice(0, 12)
               .map(
                 (n) =>
-                  `<li style="color:#ABABAB;font-size:12px;padding:2px 0;">${escapeHtml(n)}</li>`
+                  `<li style="color:#C4BFB6;font-size:12px;padding:2px 0;">${escapeHtml(n)}</li>`
               )
               .join('') +
             (b.fileNames.length > 12
@@ -83,8 +83,8 @@ export function renderCreativeUpload(data: CreativeUploadData): {
     .join('');
 
   const body = `
-    <p style="color:#ABABAB;font-size:13px;margin:0 0 8px 0;">
-      ${batchCount === 1 ? 'New creative submission' : `${batchCount} new creative batches`} for <strong style="color:#F5F5F8;">${escapeHtml(brandName)}</strong>
+    <p style="color:#C4BFB6;font-size:13px;margin:0 0 8px 0;">
+      ${batchCount === 1 ? 'New creative submission' : `${batchCount} new creative batches`} for <strong style="color:#FFFFFF;">${escapeHtml(brandName)}</strong>
     </p>
     ${summary}
     ${batchCards}

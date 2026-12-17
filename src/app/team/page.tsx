@@ -95,7 +95,7 @@ function UserInitial({ email, role }: { email: string; role: string }) {
       className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 font-bold text-xs"
       style={{
         backgroundColor: bg,
-        color: role === 'admin' ? '#0A0A0A' : '#F5F5F8',
+        color: role === 'admin' ? '#0D0D0D' : '#FFFFFF',
       }}
     >
       {initial}
@@ -166,7 +166,7 @@ function MemberRow({
 
       {/* Name + email */}
       <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium text-[#F5F5F8] truncate">
+        <p className="text-sm font-medium text-[#FFFFFF] truncate">
           {user.full_name || user.email.split('@')[0]}
         </p>
         <p className="text-xs text-gray-500 truncate">{user.email}</p>
@@ -234,7 +234,7 @@ function MemberRow({
             <div
               className="absolute top-full right-0 mt-1 rounded-lg overflow-hidden shadow-lg z-20"
               style={{
-                backgroundColor: '#1A1A1A',
+                backgroundColor: '#333333',
                 border: '1px solid rgba(255,255,255,0.1)',
                 minWidth: '130px',
               }}
@@ -481,7 +481,7 @@ function TeamCard({
 
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">
-            <h3 className="text-sm font-bold text-[#F5F5F8]">{brand.name}</h3>
+            <h3 className="text-sm font-bold text-[#FFFFFF]">{brand.name}</h3>
             <span className="text-[10px] text-gray-500 font-medium">
               {members.length} {members.length === 1 ? 'member' : 'members'}
             </span>
@@ -558,7 +558,7 @@ function TeamCard({
               <div
                 className="absolute top-full right-0 mt-1 rounded-lg overflow-hidden shadow-lg z-20"
                 style={{
-                  backgroundColor: '#1A1A1A',
+                  backgroundColor: '#333333',
                   border: '1px solid rgba(255,255,255,0.1)',
                   minWidth: '220px',
                 }}
@@ -578,7 +578,7 @@ function TeamCard({
                     >
                       <UserInitial email={u.email} role={u.role} />
                       <div>
-                        <p className="text-[#F5F5F8]">{u.full_name || u.email.split('@')[0]}</p>
+                        <p className="text-[#FFFFFF]">{u.full_name || u.email.split('@')[0]}</p>
                         <p className="text-gray-500">{u.email}</p>
                       </div>
                     </button>
@@ -614,7 +614,7 @@ function TeamCard({
                   style={{
                     backgroundColor: 'rgba(255,255,255,0.04)',
                     border: '1px solid rgba(255,255,255,0.08)',
-                    color: '#F5F5F8',
+                    color: '#FFFFFF',
                   }}
                 />
                 <button
@@ -640,7 +640,7 @@ function TeamCard({
                   style={{
                     backgroundColor: 'rgba(255,255,255,0.04)',
                     border: '1px solid rgba(255,255,255,0.08)',
-                    color: '#F5F5F8',
+                    color: '#FFFFFF',
                   }}
                 />
                 <button
@@ -666,7 +666,7 @@ function TeamCard({
                   style={{
                     backgroundColor: 'rgba(255,255,255,0.04)',
                     border: '1px solid rgba(255,255,255,0.08)',
-                    color: '#F5F5F8',
+                    color: '#FFFFFF',
                   }}
                 />
                 <button
@@ -705,7 +705,7 @@ function TeamCard({
                     onChange={(e) => setTrybeKey(e.target.value)}
                     placeholder={trybeConfigured ? '•••••••• (unchanged)' : 'tk_live_…'}
                     className="w-full px-3 py-1.5 rounded-lg text-xs outline-none pr-8"
-                    style={{ backgroundColor: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: '#F5F5F8' }}
+                    style={{ backgroundColor: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: '#FFFFFF' }}
                     autoComplete="off"
                   />
                   <button type="button" onClick={() => setShowTrybeKey(!showTrybeKey)} className="absolute right-2 top-1/2 -translate-y-1/2" style={{ color: '#555' }}>
@@ -717,19 +717,19 @@ function TeamCard({
                 <label className="text-[10px] text-gray-500 font-medium block mb-1.5 uppercase tracking-wider">Trybe Brand ID</label>
                 <input type="text" value={trybeBrandId} onChange={(e) => setTrybeBrandId(e.target.value)} placeholder="uuid from Trybe CDN path"
                   className="w-full px-3 py-1.5 rounded-lg text-xs outline-none"
-                  style={{ backgroundColor: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: '#F5F5F8' }} />
+                  style={{ backgroundColor: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: '#FFFFFF' }} />
               </div>
               <div>
                 <label className="text-[10px] text-gray-500 font-medium block mb-1.5 uppercase tracking-wider">Program ID</label>
                 <input type="text" value={trybeProgramId} onChange={(e) => setTrybeProgramId(e.target.value)} placeholder="creator_program_…"
                   className="w-full px-3 py-1.5 rounded-lg text-xs outline-none"
-                  style={{ backgroundColor: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: '#F5F5F8' }} />
+                  style={{ backgroundColor: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: '#FFFFFF' }} />
               </div>
               <div className="md:col-span-2">
                 <label className="text-[10px] text-gray-500 font-medium block mb-1.5 uppercase tracking-wider">Program Name</label>
                 <input type="text" value={trybeProgramName} onChange={(e) => setTrybeProgramName(e.target.value)} placeholder="e.g. 10% Ad Spend"
                   className="w-full px-3 py-1.5 rounded-lg text-xs outline-none"
-                  style={{ backgroundColor: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: '#F5F5F8' }} />
+                  style={{ backgroundColor: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: '#FFFFFF' }} />
               </div>
             </div>
             <div className="mt-3 flex items-center gap-3">
@@ -765,7 +765,7 @@ function TeamCard({
                   <div className="flex gap-2">
                     <input type="number" step="0.1" min="0" max="100" value={value} onChange={(e) => set(e.target.value)}
                       className="flex-1 px-3 py-1.5 rounded-lg text-xs outline-none"
-                      style={{ backgroundColor: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: '#F5F5F8' }} />
+                      style={{ backgroundColor: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: '#FFFFFF' }} />
                     <button onClick={() => onUpdateBrand(brand.id, field, value)} className="px-2 py-1 rounded-lg"
                       style={{ backgroundColor: `${color}25`, color }}><Check size={12} /></button>
                   </div>
@@ -790,7 +790,7 @@ function TeamCard({
                   <div className="flex gap-2">
                     <input type="number" step="0.1" value={value} onChange={(e) => set(e.target.value)}
                       className="flex-1 px-3 py-1.5 rounded-lg text-xs outline-none"
-                      style={{ backgroundColor: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: '#F5F5F8' }} />
+                      style={{ backgroundColor: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: '#FFFFFF' }} />
                     <button onClick={() => onUpdateBrand(brand.id, field, value)} className="px-2 py-1 rounded-lg"
                       style={{ backgroundColor: 'rgba(91,141,238,0.15)', color: '#5B8DEE' }}><Check size={12} /></button>
                   </div>
@@ -817,7 +817,7 @@ function TeamCard({
                   <div className="flex gap-2">
                     <input type="number" step="0.05" value={value} onChange={(e) => set(e.target.value)}
                       className="flex-1 px-3 py-1.5 rounded-lg text-xs outline-none"
-                      style={{ backgroundColor: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: '#F5F5F8' }} />
+                      style={{ backgroundColor: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: '#FFFFFF' }} />
                     <button onClick={() => onUpdateBrand(brand.id, field, value)} className="px-2 py-1 rounded-lg"
                       style={{ backgroundColor: 'rgba(52,168,83,0.15)', color: '#34A853' }}><Check size={12} /></button>
                   </div>
@@ -876,7 +876,7 @@ function CreateTeamModal({
   const inputStyle = {
     backgroundColor: 'rgba(255,255,255,0.04)',
     border: '1px solid rgba(255,255,255,0.1)',
-    color: '#F5F5F8',
+    color: '#FFFFFF',
   };
 
   return (
@@ -885,7 +885,7 @@ function CreateTeamModal({
       <div
         className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-lg rounded-2xl z-50 overflow-hidden"
         style={{
-          backgroundColor: '#111111',
+          backgroundColor: '#222222',
           border: '1px solid rgba(200,184,154,0.12)',
           boxShadow: '0 25px 50px rgba(0,0,0,0.5)',
         }}
@@ -903,7 +903,7 @@ function CreateTeamModal({
               <Plus size={18} style={{ color: '#C8B89A' }} />
             </div>
             <div>
-              <h3 className="text-base font-bold text-[#F5F5F8]">Create New Team</h3>
+              <h3 className="text-base font-bold text-[#FFFFFF]">Create New Team</h3>
               <p className="text-[11px] text-gray-500">New brand and its creative portal</p>
             </div>
           </div>
@@ -995,7 +995,7 @@ function CreateTeamModal({
               className="px-5 py-2.5 rounded-lg text-sm font-bold transition-all"
               style={{
                 backgroundColor: name.trim() ? '#C8B89A' : 'rgba(200,184,154,0.2)',
-                color: name.trim() ? '#0A0A0A' : '#666',
+                color: name.trim() ? '#0D0D0D' : '#666',
                 opacity: saving ? 0.6 : 1,
               }}
             >
@@ -1135,7 +1135,7 @@ function InviteMemberModal({
       <div
         className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-lg rounded-2xl z-50 overflow-hidden"
         style={{
-          backgroundColor: '#111111',
+          backgroundColor: '#222222',
           border: '1px solid rgba(200,184,154,0.12)',
           boxShadow: '0 25px 50px rgba(0,0,0,0.5)',
         }}
@@ -1152,7 +1152,7 @@ function InviteMemberModal({
               <UserPlus size={18} style={{ color: '#C8B89A' }} />
             </div>
             <div>
-              <h3 className="text-base font-bold text-[#F5F5F8]">
+              <h3 className="text-base font-bold text-[#FFFFFF]">
                 {step === 'form' ? 'Invite Member' : result?.delivered ? 'Invite delivered' : 'Invite not delivered'}
               </h3>
               <p className="text-[11px] text-gray-500">
@@ -1201,7 +1201,7 @@ function InviteMemberModal({
                   placeholder="name@company.com"
                   autoFocus
                   className="flex-1 bg-transparent text-sm outline-none"
-                  style={{ color: '#F5F5F8' }}
+                  style={{ color: '#FFFFFF' }}
                 />
               </div>
             </div>
@@ -1221,7 +1221,7 @@ function InviteMemberModal({
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="Peter Smith"
                   className="flex-1 bg-transparent text-sm outline-none"
-                  style={{ color: '#F5F5F8' }}
+                  style={{ color: '#FFFFFF' }}
                 />
               </div>
             </div>
@@ -1277,7 +1277,7 @@ function InviteMemberModal({
                   style={{
                     backgroundColor: 'rgba(255,255,255,0.04)',
                     border: '1px solid rgba(255,255,255,0.08)',
-                    color: brandId ? '#F5F5F8' : '#555',
+                    color: brandId ? '#FFFFFF' : '#555',
                   }}
                 >
                   <option value="">No brand assigned</option>
@@ -1304,7 +1304,7 @@ function InviteMemberModal({
                 className="px-5 py-2.5 rounded-lg text-sm font-bold transition-all flex items-center gap-2"
                 style={{
                   backgroundColor: email.trim() ? '#C8B89A' : 'rgba(200,184,154,0.2)',
-                  color: email.trim() ? '#0A0A0A' : '#666',
+                  color: email.trim() ? '#0D0D0D' : '#666',
                   opacity: saving ? 0.6 : 1,
                 }}
               >
@@ -1368,7 +1368,7 @@ function InviteMemberModal({
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-[10px] text-gray-500 uppercase tracking-wider mb-0.5">Email</p>
-                    <p className="text-sm font-mono" style={{ color: '#F5F5F8' }}>{result?.email}</p>
+                    <p className="text-sm font-mono" style={{ color: '#FFFFFF' }}>{result?.email}</p>
                   </div>
                   <button
                     onClick={() => handleCopy(result?.email || '', 'email')}
@@ -1380,7 +1380,7 @@ function InviteMemberModal({
                 </div>
                 <div>
                   <p className="text-[10px] text-gray-500 uppercase tracking-wider mb-0.5">Role</p>
-                  <p className="text-sm" style={{ color: '#F5F5F8' }}>
+                  <p className="text-sm" style={{ color: '#FFFFFF' }}>
                     {ROLE_CONFIG[result?.role as keyof typeof ROLE_CONFIG]?.label || result?.role}
                   </p>
                 </div>
@@ -1424,7 +1424,7 @@ function InviteMemberModal({
               <button
                 onClick={handleClose}
                 className="px-5 py-2.5 rounded-lg text-sm font-bold transition-all"
-                style={{ backgroundColor: '#C8B89A', color: '#0A0A0A' }}
+                style={{ backgroundColor: '#C8B89A', color: '#0D0D0D' }}
               >
                 Done
               </button>
@@ -1867,7 +1867,7 @@ export default function TeamPage() {
           <div>
             <div className="flex items-center gap-3 mb-1">
               <Users className="w-6 h-6 text-[#C8B89A]" />
-              <h1 className="text-2xl font-bold text-[#F5F5F8] tracking-tight">
+              <h1 className="text-2xl font-bold text-[#FFFFFF] tracking-tight">
                 Teams
               </h1>
             </div>
@@ -1894,7 +1894,7 @@ export default function TeamPage() {
               className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold transition-all"
               style={{
                 backgroundColor: '#C8B89A',
-                color: '#0A0A0A',
+                color: '#0D0D0D',
               }}
             >
               <UserPlus size={16} />
@@ -1984,7 +1984,7 @@ export default function TeamPage() {
                   >
                     <UserInitial email={u.email} role={u.role} />
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-[#F5F5F8] truncate">
+                      <p className="text-sm font-medium text-[#FFFFFF] truncate">
                         {u.full_name || u.email.split('@')[0]}
                       </p>
                       <p className="text-xs text-gray-500 truncate">{u.email}</p>
@@ -2063,7 +2063,7 @@ export default function TeamPage() {
                   >
                     <UserInitial email={u.email} role={u.role} />
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-[#F5F5F8] truncate">
+                      <p className="text-sm font-medium text-[#FFFFFF] truncate">
                         {u.full_name || u.email.split('@')[0]}
                       </p>
                       <p className="text-xs text-gray-500 truncate">{u.email}</p>

@@ -7,10 +7,10 @@ export const panelHoverClass =
   'transition duration-200 hover:-translate-y-px hover:border-line-hover';
 
 export const pillActive =
-  'inline-flex items-center gap-2 rounded-full bg-brand-gold px-4 py-2 text-sm font-semibold text-brand-bg transition-colors';
+  'inline-flex items-center gap-2 rounded-full bg-brand-gold px-4 py-2 font-mono text-xs font-semibold uppercase tracking-[0.14em] text-brand-bg transition-colors';
 
 export const pillIdle =
-  'inline-flex items-center gap-2 rounded-full border border-line-strong bg-transparent px-4 py-2 text-sm font-semibold text-brand-text-secondary transition-colors hover:border-line-hover hover:text-brand-text-primary';
+  'inline-flex items-center gap-2 rounded-full border border-brand-gold/50 bg-transparent px-4 py-2 font-mono text-xs font-semibold uppercase tracking-[0.14em] text-brand-gold transition-colors hover:bg-brand-gold/10';
 
 export const buttonClass =
   'inline-flex items-center justify-center gap-2 rounded-lg border border-line-strong bg-transparent px-4 py-2 text-sm font-semibold text-brand-gold transition-colors hover:border-line-hover hover:bg-white/[0.03] disabled:cursor-not-allowed disabled:opacity-50';

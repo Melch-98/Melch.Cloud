@@ -42,7 +42,7 @@ function prettyRatio(r?: string): string | null {
 
 const badgeStyle: React.CSSProperties = {
   backgroundColor: 'rgba(0,0,0,0.65)',
-  color: '#F5F5F8',
+  color: '#FFFFFF',
   backdropFilter: 'blur(4px)',
 };
 
@@ -134,7 +134,7 @@ const AssetThumbnail: React.FC<AssetThumbnailProps> = ({
       className="group relative rounded-xl overflow-hidden cursor-pointer select-none opacity-80 hover:opacity-100 transition-transform duration-150 hover:scale-[1.02]"
       style={{
         height: 160,
-        backgroundColor: '#111111',
+        backgroundColor: '#222222',
         border: isSelected
           ? '2px solid #C8B89A'
           : dupeWarning

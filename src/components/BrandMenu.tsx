@@ -53,7 +53,7 @@ export default function BrandMenu({
               }}
               className="flex w-full items-center justify-between px-4 py-2.5 text-left text-sm"
               style={{
-                color: value === 'all' ? GOLD : '#F5F5F8',
+                color: value === 'all' ? GOLD : '#FFFFFF',
                 background: value === 'all' ? 'rgba(200,184,154,0.10)' : 'transparent',
               }}
             >
@@ -71,7 +71,7 @@ export default function BrandMenu({
               }}
               className="flex w-full items-center justify-between px-4 py-2.5 text-left text-sm"
               style={{
-                color: brand.id === value ? GOLD : '#F5F5F8',
+                color: brand.id === value ? GOLD : '#FFFFFF',
                 background: brand.id === value ? 'rgba(200,184,154,0.10)' : 'transparent',
               }}
             >

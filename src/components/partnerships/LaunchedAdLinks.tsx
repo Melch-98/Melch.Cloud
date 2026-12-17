@@ -170,7 +170,7 @@ export default function LaunchedAdLinks({ isAdmin }: { isAdmin: boolean }) {
 
   return (
     <section className="mt-12">
-      <h2 className="text-sm font-semibold text-[#F5F5F8]">Link launched ads</h2>
+      <h2 className="text-sm font-semibold text-[#FFFFFF]">Link launched ads</h2>
       <p className="mt-1 text-sm text-gray-400">Suggested Meta ads for launched partnerships. Linking one leaves the others.</p>
       {message ? <p className="mt-3 text-sm text-red-400">{message}</p> : null}
       {rows.length === 0 ? (
@@ -182,7 +182,7 @@ export default function LaunchedAdLinks({ isAdmin }: { isAdmin: boolean }) {
             const handle = partnershipCreatorLabel(row.creatorHandle, row.creatorName);
             return (
               <li key={row.id} id={`link-${row.id}`} className="rounded-2xl border border-white/[0.06] bg-surface-raised px-4 py-3">
-                <p className="text-sm font-semibold text-[#F5F5F8]">{handle}</p>
+                <p className="text-sm font-semibold text-[#FFFFFF]">{handle}</p>
                 <p className="mt-1 text-xs text-gray-500">{row.brandName} · {row.batchName}</p>
                 {row.metaAdIds.length > 0 ? (
                   <p className="mt-2 text-sm text-gray-300">Linked {row.metaAdIds.length}</p>

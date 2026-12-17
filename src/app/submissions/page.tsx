@@ -96,7 +96,7 @@ function NoPermissionState() {
           <div className="w-12 h-12 rounded-xl mx-auto mb-4 flex items-center justify-center" style={{ backgroundColor: 'rgba(255,50,50,0.1)' }}>
             <AlertCircle className="w-6 h-6 text-red-400" />
           </div>
-          <h2 className="text-lg font-bold text-[#F5F5F8] mb-2">Pipeline Access Restricted</h2>
+          <h2 className="text-lg font-bold text-[#FFFFFF] mb-2">Pipeline Access Restricted</h2>
           <p className="text-sm text-gray-500">
             You don&apos;t have permission to view the pipeline. Contact your admin to request access.
           </p>
@@ -239,7 +239,7 @@ function BatchCard({ batch }: { batch: BatchSubmission }) {
           />
 
           <div className="flex-1 min-w-0">
-            <span className="font-semibold text-[#F5F5F8] text-sm inline-flex flex-wrap items-center gap-2">
+            <span className="font-semibold text-[#FFFFFF] text-sm inline-flex flex-wrap items-center gap-2">
               {batch.batch_name}
               <BatchKindBadges
                 isCarousel={batch.is_carousel}
@@ -385,7 +385,7 @@ function PipelineSection({
         className="flex items-center gap-3 w-full text-left mb-3 group"
       >
         <Icon className="w-5 h-5 flex-shrink-0" style={{ color: config.color }} />
-        <h2 className="text-lg font-semibold text-[#F5F5F8]">{title}</h2>
+        <h2 className="text-lg font-semibold text-[#FFFFFF]">{title}</h2>
         <span
           className="text-xs font-bold px-2 py-0.5 rounded-full"
           style={{ backgroundColor: config.bg, color: config.color }}
@@ -535,10 +535,10 @@ export default function SubmissionsPage() {
     <Navbar>
       <div className="max-w-5xl mx-auto px-6 py-8">
         <div className="mb-8">
-          <h1 className="text-2xl font-bold text-[#F5F5F8] tracking-tight">
+          <h1 className="text-2xl font-bold text-[#FFFFFF] tracking-tight">
             My Pipeline
           </h1>
-          <p className="text-sm text-[#ABABAB] mt-1">
+          <p className="text-sm text-[#C4BFB6] mt-1">
             Track your batches through the creative pipeline
           </p>
         </div>
@@ -596,7 +596,7 @@ export default function SubmissionsPage() {
             placeholder="Search..."
             value={filterSearch}
             onChange={(e) => setFilterSearch(e.target.value)}
-            className="px-3 py-1.5 rounded-lg text-xs text-[#F5F5F8] placeholder-gray-600 focus:outline-none transition-all flex-1 min-w-[120px]"
+            className="px-3 py-1.5 rounded-lg text-xs text-[#FFFFFF] placeholder-gray-600 focus:outline-none transition-all flex-1 min-w-[120px]"
             style={{
               backgroundColor: 'rgba(255,255,255,0.04)',
               border: '1px solid rgba(255,255,255,0.08)',
@@ -606,7 +606,7 @@ export default function SubmissionsPage() {
           {filterSearch && (
             <button
               onClick={() => setFilterSearch('')}
-              className="text-xs text-[#C8B89A] hover:text-[#F5F5F8] transition-colors"
+              className="text-xs text-[#C8B89A] hover:text-[#FFFFFF] transition-colors"
             >
               Clear
             </button>

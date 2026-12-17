@@ -97,7 +97,7 @@ function remapRecord<T>(rec: Record<number, T>, mapping: number[]): Record<numbe
 }
 
 const inputClass =
-  'w-full px-3.5 py-2.5 rounded-lg text-sm text-[#F5F5F8] placeholder-gray-600 focus:outline-none transition-all focus:border-[#C8B89A]/40';
+  'w-full px-3.5 py-2.5 rounded-lg text-sm text-[#FFFFFF] placeholder-gray-600 focus:outline-none transition-all focus:border-[#C8B89A]/40';
 
 const inputStyle: React.CSSProperties = {
   backgroundColor: 'rgba(255,255,255,0.04)',
@@ -105,7 +105,7 @@ const inputStyle: React.CSSProperties = {
 };
 
 const cardStyle: React.CSSProperties = {
-  backgroundColor: '#111111',
+  backgroundColor: '#222222',
   border: '1px solid rgba(255,255,255,0.06)',
 };
 
@@ -638,8 +638,8 @@ const SubmissionForm: React.FC<SubmissionFormProps> = ({
 
       <div className="max-w-3xl space-y-4">
         {brandLocked ? (
-          <p className="text-sm text-[#ABABAB]">
-            Brand <span className="text-[#F5F5F8]">{activeBrand?.name || 'your brand'}</span>
+          <p className="text-sm text-[#C4BFB6]">
+            Brand <span className="text-[#FFFFFF]">{activeBrand?.name || 'your brand'}</span>
           </p>
         ) : (
           <BrandPicker brands={brands} value={brandId} onChange={setBrandId} />
@@ -659,7 +659,7 @@ const SubmissionForm: React.FC<SubmissionFormProps> = ({
                   type="button"
                   onClick={() => setActiveBatchId(b.id)}
                   className="relative flex items-center gap-2 px-3 py-2.5 text-sm whitespace-nowrap transition-colors duration-150"
-                  style={{ color: isActive ? '#F5F5F8' : '#ABABAB', fontWeight: isActive ? 600 : 400 }}
+                  style={{ color: isActive ? '#FFFFFF' : '#C4BFB6', fontWeight: isActive ? 600 : 400 }}
                 >
                   <span>Batch {i + 1}</span>
                   <span
@@ -993,15 +993,15 @@ const SubmissionForm: React.FC<SubmissionFormProps> = ({
           <div className="flex items-center gap-5 text-sm">
             <div className="flex gap-1.5">
               <span className="text-gray-500">Batches:</span>
-              <span className="text-[#F5F5F8] font-semibold">{stats.batchCount}</span>
+              <span className="text-[#FFFFFF] font-semibold">{stats.batchCount}</span>
             </div>
             <div className="flex gap-1.5">
               <span className="text-gray-500">Files:</span>
-              <span className="text-[#F5F5F8] font-semibold">{stats.totalFiles}</span>
+              <span className="text-[#FFFFFF] font-semibold">{stats.totalFiles}</span>
             </div>
             <div className="hidden sm:flex gap-1.5">
               <span className="text-gray-500">Size:</span>
-              <span className="text-[#F5F5F8] font-semibold">{formatSize(stats.totalSize)}</span>
+              <span className="text-[#FFFFFF] font-semibold">{formatSize(stats.totalSize)}</span>
             </div>
             {uploadProgress && (
               <span className="text-[#C8B89A] text-xs animate-pulse ml-2 hidden md:inline">
@@ -1013,7 +1013,7 @@ const SubmissionForm: React.FC<SubmissionFormProps> = ({
             type="button"
             onClick={handleSubmit}
             disabled={isSubmitting || isLoading || !namesReady}
-            className="px-8 py-2.5 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg text-[#0A0A0A] font-semibold text-sm flex items-center gap-2 transition-all"
+            className="px-8 py-2.5 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg text-[#0D0D0D] font-semibold text-sm flex items-center gap-2 transition-all"
             style={{ background: 'linear-gradient(135deg, #C8B89A 0%, #A89474 100%)' }}
           >
             {isSubmitting || isLoading ? (

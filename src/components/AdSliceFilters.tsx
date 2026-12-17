@@ -27,7 +27,7 @@ interface Props {
 const selectStyle: CSSProperties = {
   backgroundColor: 'rgba(255,255,255,0.04)',
   border: '1px solid rgba(255,255,255,0.08)',
-  color: '#F5F5F8',
+  color: '#FFFFFF',
 };
 
 function countWhere(ads: SliceAd[], pred: (ad: SliceAd) => boolean): number {
@@ -64,11 +64,11 @@ export function AdSliceFilters({ ads, source, format, onSource, onFormat }: Prop
           className="appearance-none text-sm rounded-lg pl-3 pr-8 py-2 cursor-pointer"
           style={selectStyle}
         >
-          <option value="all" style={{ backgroundColor: '#1a1a1a' }}>
+          <option value="all" style={{ backgroundColor: '#333333' }}>
             All sources ({sourceUniverse.length})
           </option>
           {sourceOptions.map((option) => (
-            <option key={option.value} value={option.value} style={{ backgroundColor: '#1a1a1a' }}>
+            <option key={option.value} value={option.value} style={{ backgroundColor: '#333333' }}>
               {option.label} ({countWhere(sourceUniverse, (ad) => ad.ad_source === option.value)})
             </option>
           ))}
@@ -84,11 +84,11 @@ export function AdSliceFilters({ ads, source, format, onSource, onFormat }: Prop
           className="appearance-none text-sm rounded-lg pl-3 pr-8 py-2 cursor-pointer"
           style={selectStyle}
         >
-          <option value="all" style={{ backgroundColor: '#1a1a1a' }}>
+          <option value="all" style={{ backgroundColor: '#333333' }}>
             All formats ({formatUniverse.length})
           </option>
           {formatOptions.map((option) => (
-            <option key={option.value} value={option.value} style={{ backgroundColor: '#1a1a1a' }}>
+            <option key={option.value} value={option.value} style={{ backgroundColor: '#333333' }}>
               {option.label} ({countWhere(formatUniverse, (ad) => ad.ad_format === option.value)})
             </option>
           ))}
