@@ -9,6 +9,8 @@ import BrandMenu from '@/components/BrandMenu';
 import PreviewNote from '@/components/ui/PreviewNote';
 import SectionHeading from '@/components/ui/SectionHeading';
 import { createClient } from '@/lib/supabase';
+import { writeSelectedBrand } from '@/lib/selected-brand';
+import { useWorkspaceBrand } from '@/components/nav/use-workspace-brand';
 import {
   canEditPartnershipUsageEnd,
   chicagoToday,
@@ -771,14 +773,20 @@ export default function PartnershipsPage() {
     });
   };
 
-  const selectBrand = (id: string) => {
+  const selectBrand = (id: string, broadcast = true) => {
     setBrandFilter(id);
     const params = new URLSearchParams(window.location.search);
     if (id === 'all') params.delete('brand');
     else params.set('brand', id);
     const query = params.toString();
     router.replace(query ? `/partnerships?${query}` : '/partnerships', { scroll: false });
+    if (broadcast && id !== 'all') writeSelectedBrand(id);
   };
+
+  useWorkspaceBrand(
+    isAdmin ? brands.map(([id]) => id) : [],
+    (id) => selectBrand(id, false),
+  );
 
   const rightsTable = (sectionRows: UsageRow[], emptyText: string) => (
     <div className="overflow-x-auto">

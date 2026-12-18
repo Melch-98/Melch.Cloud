@@ -33,6 +33,10 @@ Do **not** invent brand rosters, spend, ROAS, or account IDs. Read live data fro
 
 Design follows Melch Media brand guidelines v2. Primary Dark `#0D0D0D` is the ground. Graphite `#222222` is the raised surface (sidebar, panels, cards). Charcoal `#333333` is for fields. Text is white. Cream `#C8B89A` is the accent (`brand.*` in Tailwind). Brown `#8B7550` is the muted chart mark. A restrained cream glow and `public/melch-diagonal-tile-dark.svg` sit on the page canvas and the login backdrop; the tile fades before body copy. Type is Poppins for display, Inter for UI, and JetBrains Mono for labels and metrics, loaded with `next/font`. Tabular numerals stay on metrics and tables. Shared surfaces are in `src/components/ui` (page glow, Panel, KpiCard, SectionHeading, pills, brand marks, auth frame). The product mark is the outlined melch.cloud wordmark at 180px or wider. The shared monogram is the app icon. Chart marks use Cream for the primary value, Brown for the rest, sage when a figure is good, and coral when it is not. The minimum type size is `text-xs`.
 
+## App shell
+
+The signed-in shell is `src/components/Navbar.tsx`. Routes keep the same role gates and are grouped under Home, Creative, Performance, and Workspace. Desktop collapse is stored at `melch.sidebar.collapsed`. ⌘K and Ctrl+K open a command palette of routes that role can already open. An admin can switch the workspace brand from the shell; the id is the existing `melch_selected_brand` value. A founder or strategist with `users_profile.brand_id` sees that brand and cannot switch. When that brand row is loaded, a Connected strip lists Meta, Google Ads, and Shopify from those public columns, and Trybe from `GET /api/trybe/integration` (`configured` only). The strip links to `/team#brand-{id}` for an admin and `/admin/onboard` for a founder. A strategist sees the dots and no settings link. The strip is hidden on the collapsed rail. Creative Analytics keeps its Beta label. The shell does not invent count badges.
+
 ## Product map (plain English)
 
 | Route | Who | What |

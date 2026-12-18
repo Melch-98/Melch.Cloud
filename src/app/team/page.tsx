@@ -461,7 +461,8 @@ function TeamCard({
 
   return (
     <div
-      className="rounded-xl overflow-hidden"
+      id={`brand-${brand.id}`}
+      className="scroll-mt-20 rounded-xl overflow-hidden"
       style={{
         backgroundColor: 'rgba(255,255,255,0.02)',
         border: '1px solid rgba(255,255,255,0.06)',

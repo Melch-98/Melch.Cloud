@@ -12,6 +12,8 @@ import { createClient } from '@/lib/supabase';
 import { addDays, utcDay } from '@/lib/meta-reach/dates';
 import { definitionFor, type ReachKind, type StoredReachDay } from '@/lib/meta-reach/series';
 import { sampleReachRows } from '@/lib/meta-reach/sample';
+import { readSelectedBrand, writeSelectedBrand } from '@/lib/selected-brand';
+import { useWorkspaceBrand } from '@/components/nav/use-workspace-brand';
 
 interface Brand {
   id: string;
@@ -40,6 +42,11 @@ export default function ReachSpendPage() {
   const [lastError, setLastError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [fetching, setFetching] = useState(false);
+
+  useWorkspaceBrand(
+    brands.map((brand) => brand.id),
+    (id) => setSelectedBrandId(id),
+  );
 
   useEffect(() => {
     const today = utcDay();
@@ -89,7 +96,7 @@ export default function ReachSpendPage() {
       const live = ((data || []) as Brand[]).filter((brand) => (brand.meta_ad_account_id || '').trim());
       setBrands(live);
       if (live.length) {
-        const saved = localStorage.getItem('melch_selected_brand');
+        const saved = readSelectedBrand();
         const pick = live.find((brand) => brand.id === saved) || live[0];
         setSelectedBrandId(pick.id);
       }
@@ -165,7 +172,7 @@ export default function ReachSpendPage() {
               value={selectedBrandId}
               onChange={(id) => {
                 setSelectedBrandId(id);
-                if (!sample) localStorage.setItem('melch_selected_brand', id);
+                if (!sample) writeSelectedBrand(id);
               }}
             />
           </div>

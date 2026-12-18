@@ -4,7 +4,9 @@ import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { Loader, RefreshCw, Activity, ChevronDown, Filter, AlertCircle } from 'lucide-react';
 import Navbar from '@/components/Navbar';
+import { useWorkspaceBrand } from '@/components/nav/use-workspace-brand';
 import { createClient } from '@/lib/supabase';
+import { readSelectedBrand, writeSelectedBrand } from '@/lib/selected-brand';
 
 const GOLD = '#C8B89A';
 const GOLD_DIM = 'rgba(200,184,154,0.18)';
@@ -152,6 +154,11 @@ export default function AdChangelogPage() {
   const [userRole, setUserRole] = useState('');
   const [brands, setBrands] = useState<Brand[]>([]);
   const [selectedBrandId, setSelectedBrandId] = useState('');
+
+  useWorkspaceBrand(brands.map((brand) => brand.id), (id) => {
+    setSelectedBrandId(id);
+    setFilterActor('all');
+  });
   const [entries, setEntries] = useState<ActivityEntry[]>([]);
   const [actors, setActors] = useState<string[]>([]);
   const [sync, setSync] = useState<FeedResponse['sync'] | null>(null);
@@ -197,7 +204,7 @@ export default function AdChangelogPage() {
           .is('archived_at', null)
           .order('name');
         setBrands(allBrands || []);
-        const saved = localStorage.getItem('melch_selected_brand');
+        const saved = readSelectedBrand();
         if (saved && allBrands?.find((brand: Brand) => brand.id === saved)) {
           setSelectedBrandId(saved);
         } else if (allBrands?.length) {
@@ -298,7 +305,7 @@ export default function AdChangelogPage() {
   const handleBrandChange = (id: string) => {
     setSelectedBrandId(id);
     setFilterActor('all');
-    localStorage.setItem('melch_selected_brand', id);
+    writeSelectedBrand(id);
   };
 
   const grouped: { day: string; dayEntries: ActivityEntry[] }[] = [];

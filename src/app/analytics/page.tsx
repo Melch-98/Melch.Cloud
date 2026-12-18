@@ -31,6 +31,8 @@ import {
   Wand2,
 } from 'lucide-react';
 import { useRef } from 'react';
+import { useWorkspaceBrand } from '@/components/nav/use-workspace-brand';
+import { readSelectedBrand, writeSelectedBrand } from '@/lib/selected-brand';
 import Navbar from '@/components/Navbar';
 import { createClient } from '@/lib/supabase';
 import type { MetaAdInsight, MetaAdAccount } from '@/lib/meta-api';
@@ -634,7 +636,7 @@ export default function AnalyticsPage() {
   const [roasFloor, setRoasFloor] = useState(3); // brand-level winner threshold, default 3x
 
   // Data state
-  const [accounts, setAccounts] = useState<MetaAdAccount[]>([]);
+  const [accounts, setAccounts] = useState<(MetaAdAccount & { brand_id?: string })[]>([]);
   const [insights, setInsights] = useState<MetaAdInsight[]>([]);
   const [fetchingAccounts, setFetchingAccounts] = useState(false);
   const [fetchingInsights, setFetchingInsights] = useState(false);
@@ -646,6 +648,14 @@ export default function AnalyticsPage() {
 
   // Filter state
   const [selectedAccount, setSelectedAccount] = useState<string>('');
+
+  useWorkspaceBrand(
+    accounts.map((account) => account.brand_id || '').filter(Boolean),
+    (brandId) => {
+      const match = accounts.find((account) => account.brand_id === brandId);
+      if (match) setSelectedAccount(match.id);
+    },
+  );
   const [datePreset, setDatePreset] = useState('14d');
   const [searchQuery, setSearchQuery] = useState('');
   const [sourceFilter, setSourceFilter] = useState<AdSource | 'all'>('all');
@@ -778,7 +788,7 @@ export default function AnalyticsPage() {
         // list on every account switch.
         setSelectedAccount((prev) => {
           if (prev) return prev;
-          const savedBrand = localStorage.getItem('melch_selected_brand');
+          const savedBrand = readSelectedBrand();
           const match = savedBrand && data.accounts.find((a: any) => a.brand_id === savedBrand);
           return match ? match.id : data.accounts[0].id;
         });
@@ -1224,7 +1234,7 @@ export default function AnalyticsPage() {
                       key={acc.id}
                       onClick={() => {
                         setSelectedAccount(acc.id);
-                        if ((acc as any).brand_id) localStorage.setItem('melch_selected_brand', (acc as any).brand_id);
+                        if (acc.brand_id) writeSelectedBrand(acc.brand_id);
                         setShowAccountDropdown(false);
                       }}
                       className="w-full text-left px-4 py-2.5 text-sm transition-colors flex items-center justify-between"
