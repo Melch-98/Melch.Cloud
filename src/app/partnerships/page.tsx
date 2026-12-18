@@ -3,11 +3,12 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Loader, Video } from 'lucide-react';
+import { Video } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import BrandMenu from '@/components/BrandMenu';
 import PreviewNote from '@/components/ui/PreviewNote';
 import SectionHeading from '@/components/ui/SectionHeading';
+import { SkeletonBlock } from '@/components/ui/Skeleton';
 import { createClient } from '@/lib/supabase';
 import { writeSelectedBrand } from '@/lib/selected-brand';
 import { useWorkspaceBrand } from '@/components/nav/use-workspace-brand';
@@ -433,6 +434,38 @@ function RightsEndCell({
       {cellError ? <span className="text-xs text-chart-coral">{cellError}</span> : null}
       {cellNote ? <span className="text-xs text-brand-text-secondary">{cellNote}</span> : null}
     </div>
+  );
+}
+
+function PartnershipsSkeleton() {
+  return (
+    <Navbar>
+      <div className="min-h-screen w-full p-6 md:p-8" aria-busy="true">
+        <span className="sr-only">Loading…</span>
+        <SkeletonBlock className="h-3 w-28" />
+        <SkeletonBlock className="mt-4 h-10 w-72" />
+        <SkeletonBlock className="mt-4 h-4 w-80 max-w-full" />
+        <div className="mt-8 overflow-x-auto">
+          <div className="min-w-[56rem]">
+            <div className="grid grid-cols-6 gap-4 border-b border-line px-4 py-4">
+              {Array.from({ length: 6 }, (_, index) => (
+                <SkeletonBlock key={index} className="h-3 w-20" />
+              ))}
+            </div>
+            {Array.from({ length: 6 }, (_, row) => (
+              <div key={row} className="grid grid-cols-6 gap-4 border-b border-line px-4 py-4">
+                <SkeletonBlock className="h-4 w-28" />
+                <SkeletonBlock className="h-4 w-24" />
+                <SkeletonBlock className="h-4 w-20" />
+                <SkeletonBlock className="h-8 w-32" />
+                <SkeletonBlock className="h-4 w-10" />
+                <SkeletonBlock className="h-4 w-24" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </Navbar>
   );
 }
 
@@ -864,15 +897,7 @@ export default function PartnershipsPage() {
     </div>
   );
 
-  if (loading) {
-    return (
-      <Navbar>
-        <div className="flex min-h-screen items-center justify-center">
-          <Loader className="h-8 w-8 animate-spin text-brand-gold" />
-        </div>
-      </Navbar>
-    );
-  }
+  if (loading) return <PartnershipsSkeleton />;
 
   return (
     <Navbar>

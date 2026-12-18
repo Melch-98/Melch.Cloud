@@ -3,7 +3,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  Loader,
   AlertCircle,
   Inbox,
   Hammer,
@@ -20,6 +19,7 @@ import Navbar from '@/components/Navbar';
 import BatchKindBadges from '@/components/BatchKindBadges';
 import { BatchNotes, FileContext, LandingPageLink } from '@/components/queue-context';
 import { landingPageHref } from '@/lib/landing-page-url';
+import { SkeletonBlock } from '@/components/ui/Skeleton';
 import { createClient } from '@/lib/supabase';
 
 interface BatchFile {
@@ -221,7 +221,7 @@ function BatchCard({ batch }: { batch: BatchSubmission }) {
 
   return (
     <div
-      className="rounded-xl overflow-hidden transition-all"
+      className="rounded-xl overflow-hidden transition-colors duration-150"
       style={{
         backgroundColor: 'rgba(255,255,255,0.03)',
         border: `1px solid ${config.border}`,
@@ -413,6 +413,42 @@ function PipelineSection({
   );
 }
 
+function SubmissionsSkeleton() {
+  return (
+    <Navbar>
+      <div className="mx-auto max-w-5xl px-6 py-8" aria-busy="true">
+        <span className="sr-only">Loading…</span>
+        <SkeletonBlock className="h-8 w-48" />
+        <SkeletonBlock className="mt-2 h-4 w-72" />
+        <div className="mb-8 mt-8 flex items-center gap-2 rounded-xl border border-white/5 bg-white/[0.02] p-3">
+          {Array.from({ length: 4 }, (_, index) => (
+            <SkeletonBlock key={index} className="h-8 w-28" />
+          ))}
+        </div>
+        <div className="mb-6 flex items-center gap-3 rounded-xl border border-white/5 bg-white/[0.02] p-3">
+          <SkeletonBlock className="h-3 w-12" />
+          <SkeletonBlock className="h-8 min-w-0 flex-1" />
+        </div>
+        {Array.from({ length: 3 }, (_, index) => (
+          <div
+            key={index}
+            className="mb-3 rounded-xl border border-white/5 p-4"
+            style={{ backgroundColor: 'rgba(255,255,255,0.03)' }}
+          >
+            <div className="flex items-center gap-3">
+              <SkeletonBlock className="h-2 w-2 shrink-0 rounded-full" />
+              <div className="min-w-0 flex-1">
+                <SkeletonBlock className="h-4 w-48" />
+                <SkeletonBlock className="mt-2 h-3 w-64" />
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </Navbar>
+  );
+}
+
 // ─── Main Page ─────────────────────────────────────────────────
 export default function SubmissionsPage() {
   const router = useRouter();
@@ -503,15 +539,7 @@ export default function SubmissionsPage() {
     fetchData();
   }, [fetchData]);
 
-  if (loading) {
-    return (
-      <Navbar>
-        <div className="min-h-screen flex items-center justify-center">
-          <Loader className="w-8 h-8 text-[#C8B89A] animate-spin" />
-        </div>
-      </Navbar>
-    );
-  }
+  if (loading) return <SubmissionsSkeleton />;
 
   if (noPermission) {
     return <NoPermissionState />;
@@ -596,7 +624,7 @@ export default function SubmissionsPage() {
             placeholder="Search..."
             value={filterSearch}
             onChange={(e) => setFilterSearch(e.target.value)}
-            className="px-3 py-1.5 rounded-lg text-xs text-[#FFFFFF] placeholder-gray-600 focus:outline-none transition-all flex-1 min-w-[120px]"
+            className="px-3 py-1.5 rounded-lg text-xs text-[#FFFFFF] placeholder-gray-600 focus:outline-none transition-colors duration-150 flex-1 min-w-[120px]"
             style={{
               backgroundColor: 'rgba(255,255,255,0.04)',
               border: '1px solid rgba(255,255,255,0.08)',

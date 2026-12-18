@@ -1,25 +1,13 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Clock, Wifi, WifiOff } from 'lucide-react';
+import { Clock, Wifi } from 'lucide-react';
+import { freshnessLabel } from '@/lib/freshness';
 
 interface DataFreshnessProps {
   cachedAt: string | null;
   isCached: boolean;
   className?: string;
-}
-
-function timeAgo(dateStr: string): string {
-  const now = Date.now();
-  const then = new Date(dateStr).getTime();
-  const diffMs = now - then;
-
-  if (diffMs < 60_000) return 'just now';
-  const mins = Math.floor(diffMs / 60_000);
-  if (mins < 60) return `${mins}m ago`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  return `${Math.floor(hrs / 24)}d ago`;
 }
 
 export default function DataFreshness({ cachedAt, isCached, className = '' }: DataFreshnessProps) {
@@ -40,7 +28,7 @@ export default function DataFreshness({ cachedAt, isCached, className = '' }: Da
       title={isCached ? `Cached data from ${new Date(cachedAt).toLocaleTimeString()}` : 'Fresh data from Meta'}
     >
       {isCached ? <Clock size={12} /> : <Wifi size={12} />}
-      <span>{isCached ? 'Cached' : 'Live'} · {timeAgo(cachedAt)}</span>
+      <span>{isCached ? 'Cached' : 'Live'} · {freshnessLabel(cachedAt)}</span>
     </div>
   );
 }
