@@ -2,6 +2,10 @@ import { PARTNERSHIP_NAV_CHILDREN, PARTNERSHIP_NAV_ROLES } from '@/lib/partnersh
 
 export type NavSectionId = 'home' | 'creative' | 'performance' | 'workspace';
 
+/** Desktop sidebar box. Collapse does not animate width. */
+export const SIDEBAR_EXPANDED_WIDTH = 300;
+export const SIDEBAR_COLLAPSED_WIDTH = 70;
+
 export const NAV_SECTIONS: readonly { id: NavSectionId; label: string }[] = [
   { id: 'home', label: 'Home' },
   { id: 'creative', label: 'Creative' },

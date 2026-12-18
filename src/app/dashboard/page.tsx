@@ -3,9 +3,10 @@
 import { useEffect, useState, useRef, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Loader, ArrowRight } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import BatchKindBadges from '@/components/BatchKindBadges';
+import { SkeletonBlock } from '@/components/ui/Skeleton';
 import CompareBars from '@/components/ui/CompareBars';
 import KpiCard from '@/components/ui/KpiCard';
 import Panel from '@/components/ui/Panel';
@@ -52,6 +53,53 @@ interface NewBatch {
 const fmtMoney = (n: number) =>
   n.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
 const fmtRoas = (n: number) => `${n.toFixed(2)}x`;
+
+function DashboardSkeleton() {
+  return (
+    <Navbar>
+      <div className="min-h-screen pb-24" aria-busy="true">
+        <span className="sr-only">Loading…</span>
+        <div className="mx-auto w-full max-w-6xl px-6 py-12 md:px-10 md:py-16">
+          <SkeletonBlock className="h-3 w-36" />
+          <SkeletonBlock className="mt-4 h-12 w-full max-w-md" />
+          <SkeletonBlock className="mt-4 h-4 w-full max-w-lg" />
+          <div className="mt-14 grid grid-cols-2 gap-3 md:grid-cols-4">
+            {Array.from({ length: 4 }, (_, index) => (
+              <div key={index} className="rounded-[10px] border border-line bg-brand-bg-secondary/80 p-5">
+                <SkeletonBlock className="h-9 w-24" />
+                <SkeletonBlock className="mt-3 h-3 w-16" />
+                <SkeletonBlock className="mt-2 h-3 w-32" />
+              </div>
+            ))}
+          </div>
+          <SkeletonBlock className="mt-16 h-3 w-24" />
+          <SkeletonBlock className="mt-4 h-10 w-64" />
+          <div className="mt-8 rounded-[10px] border border-line bg-brand-bg-secondary/80 p-6 md:p-8">
+            {['w-full', 'w-4/5', 'w-3/5', 'w-2/5'].map((width) => (
+              <div key={width} className="flex items-center gap-4 py-3">
+                <SkeletonBlock className="h-4 w-28 shrink-0" />
+                <SkeletonBlock className={`h-3 ${width}`} />
+              </div>
+            ))}
+          </div>
+          <SkeletonBlock className="mt-16 h-3 w-24" />
+          <SkeletonBlock className="mt-4 h-10 w-72" />
+          <div className="mt-8 overflow-hidden rounded-[10px] border border-line bg-brand-bg-secondary/80">
+            {Array.from({ length: 3 }, (_, index) => (
+              <div key={index} className="flex items-center gap-4 border-t border-line px-6 py-4 first:border-t-0">
+                <div className="min-w-0 flex-1">
+                  <SkeletonBlock className="h-4 w-40" />
+                  <SkeletonBlock className="mt-2 h-3 w-56" />
+                </div>
+                <SkeletonBlock className="h-8 w-24 shrink-0" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </Navbar>
+  );
+}
 
 function timeAgo(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime();
@@ -285,15 +333,7 @@ export default function DashboardPage() {
     return newBatches.filter((b) => b.brand_id === batchFilter);
   }, [newBatches, batchFilter]);
 
-  if (loading) {
-    return (
-      <Navbar>
-        <div className="flex min-h-screen items-center justify-center">
-          <Loader className="h-8 w-8 animate-spin text-brand-gold" />
-        </div>
-      </Navbar>
-    );
-  }
+  if (loading) return <DashboardSkeleton />;
 
   const spendTotal = brandAggs.reduce((sum, brand) => sum + brand.spend, 0);
   const revenueTotal = brandAggs.reduce((sum, brand) => sum + brand.revenue, 0);

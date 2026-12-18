@@ -6,11 +6,18 @@ import {
   filterCommands,
   footerSettingsHref,
   groupedNav,
+  SIDEBAR_COLLAPSED_WIDTH,
+  SIDEBAR_EXPANDED_WIDTH,
   sourcesSettingsHref,
   visibleItems,
 } from '@/lib/nav-model';
 
 describe('sidebar nav model', () => {
+  it('locks the desktop rail to the icon column', () => {
+    expect(SIDEBAR_COLLAPSED_WIDTH).toBe(70);
+    expect(SIDEBAR_EXPANDED_WIDTH).toBe(300);
+  });
+
   it('keeps admin, founder, and strategist gates', () => {
     const admin = visibleItems('admin').map((item) => item.id);
     const founder = visibleItems('founder').map((item) => item.id);

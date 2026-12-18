@@ -18,6 +18,8 @@ export default defineConfig({
       'src/lib/campaign-aov.test.ts',
       'src/lib/nav-model.test.ts',
       'src/lib/campaign-status.test.ts',
+      'src/lib/campaign-view.test.ts',
+      'src/lib/freshness.test.ts',
       'src/lib/media-info.test.ts',
       'src/lib/creative-type-mix.test.ts',
       'src/lib/usage-end-date.test.ts',

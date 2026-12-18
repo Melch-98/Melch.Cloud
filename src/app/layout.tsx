@@ -83,7 +83,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`dark ${sans.variable} ${display.variable} ${mono.variable}`}>
+    <html lang="en" className={`dark ${sans.variable} ${display.variable} ${mono.variable}`} style={{ colorScheme: 'dark' }}>
       <body className="min-h-screen bg-brand-bg font-sans text-brand-text-primary antialiased">
         <PostHogProvider>
           {children}

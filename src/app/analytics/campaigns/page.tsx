@@ -3,7 +3,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  Loader,
   ChevronDown,
   ChevronRight,
   Check,
@@ -26,6 +25,8 @@ import {
   ResponsiveContainer, Legend, Cell,
 } from 'recharts';
 import Navbar from '@/components/Navbar';
+import PreviewNote from '@/components/ui/PreviewNote';
+import { SkeletonBlock } from '@/components/ui/Skeleton';
 import { createClient } from '@/lib/supabase';
 import { makeFmt, type Fmt } from '@/lib/format';
 import { formatAverageOrderValue } from '@/lib/campaign-aov';
@@ -34,6 +35,17 @@ import {
   filterCampaignsByStatus,
   type CampaignStatusFilter,
 } from '@/lib/campaign-status';
+import {
+  CAMPAIGN_DATE_RANGES,
+  campaignViewHref,
+  nextWiderCampaignRange,
+  parseCampaignView,
+  widerRangeAction,
+  type CampaignDateRange,
+  type CampaignPlatformFilter,
+  type CampaignSortDir,
+  type CampaignSortKey,
+} from '@/lib/campaign-view';
 import { readSelectedBrand, writeSelectedBrand } from '@/lib/selected-brand';
 import { useWorkspaceBrand } from '@/components/nav/use-workspace-brand';
 
@@ -87,22 +99,12 @@ interface Campaign {
 }
 
 type StatusFilter = CampaignStatusFilter;
+type DateRange = CampaignDateRange;
+type SortKey = CampaignSortKey;
+type SortDir = CampaignSortDir;
+type PlatformFilter = CampaignPlatformFilter;
 
-type DateRange = 'last_7d' | 'last_14d' | 'last_30d' | 'last_90d' | 'last_180d' | 'last_365d' | 'this_month' | 'last_month';
-type SortKey = 'spend' | 'roas' | 'purchases' | 'purchaseValue' | 'ctr' | 'cpc' | 'cpm' | 'impressions' | 'clicks' | 'cpa';
-type SortDir = 'asc' | 'desc';
-type PlatformFilter = 'all' | 'meta' | 'google';
-
-const DATE_RANGES: { value: DateRange; label: string }[] = [
-  { value: 'last_7d', label: 'Last 7 Days' },
-  { value: 'last_14d', label: 'Last 14 Days' },
-  { value: 'last_30d', label: 'Last 30 Days' },
-  { value: 'last_90d', label: 'Last 90 Days' },
-  { value: 'last_180d', label: 'Last 6 Months' },
-  { value: 'last_365d', label: 'Last 12 Months' },
-  { value: 'this_month', label: 'This Month' },
-  { value: 'last_month', label: 'Last Month' },
-];
+const DATE_RANGES = CAMPAIGN_DATE_RANGES;
 
 // ─── Formatters ─────────────────────────────────────────────────
 
@@ -311,7 +313,7 @@ function MetricCard({ label, value, sub, accent, sections }: {
   return (
     <>
       <div
-        className="relative overflow-hidden rounded-lg p-4 transition-all"
+        className="relative overflow-hidden rounded-lg p-4 transition-colors duration-150"
         style={{
           backgroundColor: '#222222',
           border: `1px solid ${open ? accentColor + '30' : 'rgba(255,255,255,0.04)'}`,
@@ -345,6 +347,113 @@ function MetricCard({ label, value, sub, accent, sections }: {
   );
 }
 
+function previewCampaign(status: 'ACTIVE' | 'PAUSED'): Campaign {
+  return {
+    platform: 'meta',
+    campaignId: 'preview-campaign',
+    campaignName: 'Preview campaign',
+    campaignType: 'Sales',
+    status,
+    frequency: 1,
+    spend: 120,
+    impressions: 1000,
+    clicks: 40,
+    ctr: 4,
+    cpc: 3,
+    cpm: 12,
+    purchases: 4,
+    purchaseValue: 360,
+    roas: 3,
+    cpa: 30,
+    reach: 800,
+    daily: [{
+      date: '2026-12-01',
+      spend: 120,
+      impressions: 1000,
+      clicks: 40,
+      purchases: 4,
+      purchaseValue: 360,
+    }],
+  };
+}
+
+function CampaignMetricBone() {
+  return (
+    <div className="rounded-lg p-4" style={{ backgroundColor: '#222222', border: '1px solid rgba(255,255,255,0.04)' }}>
+      <SkeletonBlock className="h-2 w-16" />
+      <SkeletonBlock className="mt-3 h-7 w-24" />
+      <SkeletonBlock className="mt-2 h-2 w-20" />
+    </div>
+  );
+}
+
+function CampaignsSkeleton() {
+  return (
+    <div aria-busy="true">
+      <span className="sr-only">Loading…</span>
+      <div className="px-5 py-5 md:px-7">
+        <div className="mb-2 grid grid-cols-2 gap-2 md:grid-cols-4">
+          {Array.from({ length: 4 }, (_, index) => <CampaignMetricBone key={`a-${index}`} />)}
+        </div>
+        <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+          {Array.from({ length: 4 }, (_, index) => <CampaignMetricBone key={`b-${index}`} />)}
+        </div>
+      </div>
+      <div className="mx-5 mb-5 rounded-xl p-5 md:mx-7" style={{ backgroundColor: '#222222', border: '1px solid rgba(255,255,255,0.04)' }}>
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <SkeletonBlock className="h-4 w-40" />
+          <SkeletonBlock className="h-7 w-56" />
+        </div>
+        <SkeletonBlock className="h-[280px] w-full" />
+      </div>
+      <div className="mx-5 mb-7 overflow-hidden rounded-xl md:mx-7" style={{ backgroundColor: '#222222', border: '1px solid rgba(255,255,255,0.04)' }}>
+        <div className="px-4 py-3" style={{ backgroundColor: '#0D0D0D', borderBottom: '2px solid rgba(200,184,154,0.12)' }}>
+          <SkeletonBlock className="h-3 w-full" />
+        </div>
+        {Array.from({ length: 6 }, (_, row) => (
+          <div key={row} className="flex items-center gap-3 px-4 py-3" style={{ borderBottom: '1px solid rgba(255,255,255,0.03)' }}>
+            <SkeletonBlock className="h-4 w-14 shrink-0" />
+            <SkeletonBlock className="h-4 w-40" />
+            <SkeletonBlock className="ml-auto h-4 w-16 shrink-0" />
+            <SkeletonBlock className="h-4 w-16 shrink-0" />
+            <SkeletonBlock className="h-4 w-12 shrink-0" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function CampaignEmpty({
+  title,
+  detail,
+  action,
+  onAction,
+}: {
+  title: string;
+  detail: string;
+  action: string | null;
+  onAction: (() => void) | null;
+}) {
+  return (
+    <div className="mx-5 mt-8 flex flex-col items-start rounded-xl p-6 md:mx-7" style={{ backgroundColor: '#222222', border: '1px solid rgba(255,255,255,0.04)' }}>
+      <Activity size={28} style={{ color: '#8B7550' }} />
+      <p className="mt-3 text-sm font-semibold" style={{ color: '#FFFFFF' }}>{title}</p>
+      <p className="mt-1 max-w-md text-sm" style={{ color: '#C4BFB6' }}>{detail}</p>
+      {action && onAction ? (
+        <button
+          type="button"
+          onClick={onAction}
+          className="mt-4 rounded-lg px-4 py-2 text-xs font-semibold transition-colors duration-150"
+          style={{ backgroundColor: GOLD, color: '#0D0D0D' }}
+        >
+          {action}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 // ═══════════════════════════════════════════════════════════════
 // ═══ MAIN COMPONENT ═══════════════════════════════════════════
 // ═══════════════════════════════════════════════════════════════
@@ -364,6 +473,8 @@ export default function CampaignPerformancePage() {
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [fetching, setFetching] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [previewMode, setPreviewMode] = useState(false);
+  const [viewReady, setViewReady] = useState(false);
 
   // View state
   const [dateRange, setDateRange] = useState<DateRange>('last_30d');
@@ -382,6 +493,25 @@ export default function CampaignPerformancePage() {
   // ── Auth & brands ──
   useEffect(() => {
     (async () => {
+      if (process.env.NODE_ENV !== 'production') {
+        const params = new URLSearchParams(window.location.search);
+        const preview = params.get('preview');
+        const view = params.get('view');
+        const mode = preview === 'empty' || preview === 'filtered'
+          ? preview
+          : preview === '1'
+            ? (view === 'empty' || view === 'filtered' ? view : 'sample')
+            : null;
+        if (mode) {
+          setPreviewMode(true);
+          setBrands([{ id: 'preview', name: 'Preview', slug: 'preview' }]);
+          setSelectedBrandId('preview');
+          setCampaigns(mode === 'empty' ? [] : [previewCampaign(mode === 'filtered' ? 'PAUSED' : 'ACTIVE')]);
+          setFetchingBrands(false);
+          setLoading(false);
+          return;
+        }
+      }
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) { router.push('/'); return; }
 
@@ -419,14 +549,53 @@ export default function CampaignPerformancePage() {
     })();
   }, []);
 
+  useEffect(() => {
+    const parsed = parseCampaignView(window.location.search);
+    setDateRange(parsed.dateRange);
+    setPlatformFilter(parsed.platform);
+    setStatusFilter(parsed.status);
+    setSortKey(parsed.sortKey);
+    setSortDir(parsed.sortDir);
+    setSelectedCampaign(parsed.campaign);
+    setViewReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!viewReady) return;
+    const next = campaignViewHref('/analytics/campaigns', window.location.search, {
+      dateRange,
+      platform: platformFilter,
+      status: statusFilter,
+      sortKey,
+      sortDir,
+      campaign: selectedCampaign,
+    });
+    const current = `${window.location.pathname}${window.location.search}`;
+    if (current !== next) router.replace(next, { scroll: false });
+  }, [viewReady, dateRange, platformFilter, statusFilter, sortKey, sortDir, selectedCampaign, router]);
+
+  useEffect(() => {
+    const onPop = () => {
+      const parsed = parseCampaignView(window.location.search);
+      setDateRange(parsed.dateRange);
+      setPlatformFilter(parsed.platform);
+      setStatusFilter(parsed.status);
+      setSortKey(parsed.sortKey);
+      setSortDir(parsed.sortDir);
+      setSelectedCampaign(parsed.campaign);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
   // ── Fetch campaign data ──
   useEffect(() => {
-    if (!selectedBrandId) return;
+    if (!viewReady || previewMode || !selectedBrandId) return;
     fetchCampaigns();
-  }, [selectedBrandId, dateRange]);
+  }, [viewReady, previewMode, selectedBrandId, dateRange]);
 
   const fetchCampaigns = async () => {
-    if (!selectedBrandId) return;
+    if (!selectedBrandId || previewMode || selectedBrandId === 'preview') return;
     setFetching(true);
     setError(null);
 
@@ -617,16 +786,18 @@ export default function CampaignPerformancePage() {
       : <ArrowUp size={10} style={{ color: GOLD }} />;
   };
 
-  // ── Loading ──
-  if (loading) {
-    return (
-      <Navbar>
-        <div className="flex items-center justify-center h-screen">
-          <Loader className="animate-spin" size={24} style={{ color: GOLD }} />
-        </div>
-      </Navbar>
-    );
-  }
+  const filtersNarrowed = platformFilter !== 'all' || statusFilter !== DEFAULT_CAMPAIGN_STATUS_FILTER;
+  const settled = !loading && !fetching;
+  const showSkeleton = loading || (fetching && campaigns.length === 0 && !error);
+  const showFiltered = settled && campaigns.length > 0 && filteredCampaigns.length === 0 && filtersNarrowed;
+  const showNoSpend = settled && !error && campaigns.length > 0 && filteredCampaigns.length === 0 && !filtersNarrowed;
+  const showNoData = settled && !error && campaigns.length === 0;
+  const widenLabel = widerRangeAction(dateRange) ?? 'Refresh';
+  const widenRange = () => {
+    const next = nextWiderCampaignRange(dateRange);
+    if (next) setDateRange(next);
+    else void fetchCampaigns();
+  };
 
   // ═══ RENDER ═══
 
@@ -651,6 +822,7 @@ export default function CampaignPerformancePage() {
             <p className="text-xs mt-0.5" style={{ color: '#555' }}>
               {selectedBrand ? `${selectedBrand.name} — ` : ''}Cross-platform campaign metrics and trends
             </p>
+            {previewMode ? <div className="mt-2"><PreviewNote /></div> : null}
             <a href="/analytics/reach" className="mt-1 inline-flex text-sm font-semibold" style={{ color: GOLD }}>
               New reach vs spend
             </a>
@@ -666,7 +838,7 @@ export default function CampaignPerformancePage() {
                 <button
                   key={dr.value}
                   onClick={() => setDateRange(dr.value)}
-                  className="px-3 py-1.5 text-[11px] font-semibold transition-all"
+                  className="px-3 py-1.5 text-[11px] font-semibold transition-colors duration-150"
                   style={{
                     backgroundColor: dateRange === dr.value ? 'rgba(200,184,154,0.1)' : 'transparent',
                     color: dateRange === dr.value ? GOLD : '#555',
@@ -691,7 +863,7 @@ export default function CampaignPerformancePage() {
                 <button
                   key={pf.value}
                   onClick={() => setPlatformFilter(pf.value)}
-                  className="px-3 py-1.5 text-[11px] font-semibold transition-all"
+                  className="px-3 py-1.5 text-[11px] font-semibold transition-colors duration-150"
                   style={{
                     backgroundColor: platformFilter === pf.value ? `${pf.color}15` : 'transparent',
                     color: platformFilter === pf.value ? pf.color : '#555',
@@ -713,7 +885,7 @@ export default function CampaignPerformancePage() {
                 <button
                   key={sf.value}
                   onClick={() => setStatusFilter(sf.value)}
-                  className="px-3 py-1.5 text-[11px] font-semibold transition-all"
+                  className="px-3 py-1.5 text-[11px] font-semibold transition-colors duration-150"
                   style={{
                     backgroundColor: statusFilter === sf.value ? 'rgba(200,184,154,0.12)' : 'transparent',
                     color: statusFilter === sf.value ? GOLD : '#555',
@@ -739,10 +911,10 @@ export default function CampaignPerformancePage() {
             <div className="relative ml-2">
               <button
                 onClick={() => setShowBrandDropdown(!showBrandDropdown)}
-                className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-all"
+                className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-colors duration-150"
                 style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)', color: selectedBrand ? GOLD : '#999' }}
               >
-                {selectedBrand?.name || (fetchingBrands ? 'Loading...' : 'Select Brand')}
+                {selectedBrand?.name || (fetchingBrands ? 'Loading…' : 'Select Brand')}
                 <ChevronDown size={12} style={{ color: '#555' }} />
               </button>
               {showBrandDropdown && (
@@ -769,13 +941,7 @@ export default function CampaignPerformancePage() {
 
         {/* ─── SCROLLABLE CONTENT ─── */}
         <div className="flex-1 overflow-y-auto">
-          {/* Loading state */}
-          {fetching && campaigns.length === 0 && (
-            <div className="flex items-center justify-center py-20">
-              <Loader className="animate-spin mr-3" size={20} style={{ color: GOLD }} />
-              <span className="text-sm" style={{ color: '#666' }}>Loading campaign data...</span>
-            </div>
-          )}
+          {showSkeleton ? <CampaignsSkeleton /> : null}
 
           {/* Error state */}
           {error && (
@@ -785,7 +951,7 @@ export default function CampaignPerformancePage() {
           )}
 
           {/* Main content */}
-          {campaigns.length > 0 && (
+          {filteredCampaigns.length > 0 && (
             <>
               {/* ── Metrics Showcase ── */}
               <div className="px-5 md:px-7 py-5">
@@ -1035,7 +1201,7 @@ export default function CampaignPerformancePage() {
                       <button
                         key={m}
                         onClick={() => setChartMetric(m)}
-                        className="px-3 py-1 text-[10px] font-semibold uppercase transition-all"
+                        className="px-3 py-1 text-[10px] font-semibold uppercase transition-colors duration-150"
                         style={{
                           backgroundColor: chartMetric === m ? GOLD_DIM : 'transparent',
                           color: chartMetric === m ? GOLD : '#555',
@@ -1321,15 +1487,35 @@ export default function CampaignPerformancePage() {
             </>
           )}
 
-          {/* Empty state */}
-          {!fetching && campaigns.length === 0 && !error && (
-            <div className="flex flex-col items-center justify-center py-20">
-              <Activity size={40} style={{ color: '#333' }} />
-              <p className="text-sm mt-3" style={{ color: '#555' }}>
-                {selectedBrand ? 'No campaign data found for this date range.' : 'Select a brand to view campaign performance.'}
-              </p>
-            </div>
-          )}
+          {showNoData ? (
+            <CampaignEmpty
+              title={selectedBrand ? 'No campaigns in this range' : 'Choose a brand'}
+              detail={selectedBrand
+                ? `Nothing spent for ${selectedBrand.name} in ${dateLabel}.`
+                : 'Campaign performance stays empty until a brand is selected.'}
+              action={selectedBrand ? widenLabel : 'Select a brand'}
+              onAction={selectedBrand ? widenRange : () => setShowBrandDropdown(true)}
+            />
+          ) : null}
+          {showNoSpend ? (
+            <CampaignEmpty
+              title="No campaigns spent in this range"
+              detail="Rows came back, and none of them spent during this range."
+              action={widenLabel}
+              onAction={widenRange}
+            />
+          ) : null}
+          {showFiltered ? (
+            <CampaignEmpty
+              title="Filters are hiding every campaign"
+              detail="Platform or status is excluding the campaigns that spent in this range."
+              action="Reset filters"
+              onAction={() => {
+                setPlatformFilter('all');
+                setStatusFilter(DEFAULT_CAMPAIGN_STATUS_FILTER);
+              }}
+            />
+          ) : null}
         </div>
       </div>
     </Navbar>

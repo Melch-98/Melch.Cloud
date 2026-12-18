@@ -42,6 +42,8 @@ import {
   footerSettingsHref,
   groupedNav,
   NAV_ITEMS,
+  SIDEBAR_COLLAPSED_WIDTH,
+  SIDEBAR_EXPANDED_WIDTH,
   sourcesSettingsHref,
   visibleItems,
   type CommandEntry,
@@ -578,7 +580,6 @@ export default function Navbar({ children }: { children?: ReactNode }) {
   const [preview, setPreview] = useState(false);
   const [loading, setLoading] = useState(true);
   const [collapsed, setCollapsed] = useState(false);
-  const [motion, setMotion] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [expandedParents, setExpandedParents] = useState<Set<string>>(() => new Set());
@@ -590,8 +591,6 @@ export default function Navbar({ children }: { children?: ReactNode }) {
 
   useEffect(() => {
     setCollapsed(readSidebarCollapsed());
-    const frame = requestAnimationFrame(() => setMotion(true));
-    return () => cancelAnimationFrame(frame);
   }, []);
 
   useEffect(() => {
@@ -805,8 +804,12 @@ export default function Navbar({ children }: { children?: ReactNode }) {
       <aside
         data-sidebar="desktop"
         data-collapsed={collapsed ? 'true' : 'false'}
-        className={`sticky top-0 z-50 hidden h-screen shrink-0 flex-col overflow-hidden border-r border-line bg-brand-bg-secondary md:flex ${motion ? 'transition-[width] duration-200 ease-out' : ''}`}
-        style={{ width: collapsed ? 72 : 300 }}
+        className="sticky top-0 z-50 hidden h-screen min-w-0 shrink-0 grow-0 flex-col overflow-hidden border-r border-line bg-brand-bg-secondary md:flex"
+        style={{
+          width: collapsed ? SIDEBAR_COLLAPSED_WIDTH : SIDEBAR_EXPANDED_WIDTH,
+          minWidth: collapsed ? SIDEBAR_COLLAPSED_WIDTH : SIDEBAR_EXPANDED_WIDTH,
+          maxWidth: collapsed ? SIDEBAR_COLLAPSED_WIDTH : SIDEBAR_EXPANDED_WIDTH,
+        }}
       >
         <SidebarBody mobile={false} collapsed={collapsed} {...bodyProps} />
       </aside>

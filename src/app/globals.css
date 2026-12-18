@@ -25,6 +25,7 @@
 
 html {
   scroll-behavior: smooth;
+  color-scheme: dark;
   background-color: var(--color-bg-primary);
   color: var(--color-text-primary);
 }
@@ -176,4 +177,18 @@ select:focus-visible {
   position: absolute;
   inset: 0;
   background: radial-gradient(ellipse 60% 50% at 50% 42%, rgba(200, 184, 154, 0.10), transparent 68%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation: none !important;
+    transition: none !important;
+  }
 }
