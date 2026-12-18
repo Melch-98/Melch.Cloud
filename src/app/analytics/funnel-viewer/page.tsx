@@ -18,6 +18,8 @@ import {
 } from '@/components/funnel-viewer/lib/dateRanges';
 import { classifyFunnelPositions } from '@/components/funnel-viewer/space/funnelPosition';
 import { DatePicker } from '@/components/funnel-viewer/components/DatePicker';
+import { useWorkspaceBrand } from '@/components/nav/use-workspace-brand';
+import { readSelectedBrand, writeSelectedBrand } from '@/lib/selected-brand';
 import { AdDrawer } from '@/components/funnel-viewer/components/AdDrawer';
 import '@/components/funnel-viewer/funnel-viewer.css';
 
@@ -129,7 +131,7 @@ export default function FunnelViewerPage() {
         list = profile?.brand_id ? list.filter((b) => b.id === profile.brand_id) : [];
       }
       setBrands(list);
-      const saved = localStorage.getItem('melch_selected_brand');
+      const saved = readSelectedBrand();
       const match = saved && list.find((b) => b.id === saved);
       setBrandId(match ? match.id : (profile?.brand_id && list.some((b) => b.id === profile.brand_id) ? profile.brand_id : list[0]?.id || ''));
     })();
@@ -193,14 +195,19 @@ export default function FunnelViewerPage() {
   const brand = brands.find((b) => b.id === brandId);
   const locked = role !== 'admin';
 
-  const chooseBrand = (id: string) => {
+  const chooseBrand = (id: string, broadcast = true) => {
     setBrandId(id);
     setBrandOpen(false);
     setData(null);
     setSelected(null);
     setZoneApplied(false);
-    try { localStorage.setItem('melch_selected_brand', id); } catch { /* storage off */ }
+    if (broadcast) writeSelectedBrand(id);
   };
+
+  useWorkspaceBrand(
+    brands.map((brand) => brand.id),
+    (id) => chooseBrand(id, false),
+  );
 
   return (
     <Navbar>

@@ -81,7 +81,7 @@ export default function DashboardPage() {
     (async () => {
       if (
         process.env.NODE_ENV !== 'production'
-        && new URLSearchParams(window.location.search).get('preview') === '1'
+        && ['1', 'client'].includes(new URLSearchParams(window.location.search).get('preview') || '')
       ) {
         setPreviewMode(true);
         setUserName('Preview');

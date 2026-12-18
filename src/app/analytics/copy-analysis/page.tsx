@@ -32,6 +32,8 @@ import type { CopyInput } from '@/lib/meta-api';
 import { makeFmt, DEFAULT_FMT, type Fmt } from '@/lib/format';
 import { AdSliceFilters } from '@/components/AdSliceFilters';
 import { sliceCopyInputs, type AdFormat, type AdSource, type CopyAdMetrics } from '@/lib/ad-classification';
+import { readSelectedBrand, writeSelectedBrand } from '@/lib/selected-brand';
+import { useWorkspaceBrand } from '@/components/nav/use-workspace-brand';
 
 // ─── Types ──────────────────────────────────────────────────────
 
@@ -130,6 +132,14 @@ export default function CopyAnalysisPage() {
   const [formatFilter, setFormatFilter] = useState<AdFormat | 'all'>('all');
   const [accounts, setAccounts] = useState<{ id: string; name: string; brand_id?: string }[]>([]);
   const [selectedAccount, setSelectedAccount] = useState('');
+
+  useWorkspaceBrand(
+    accounts.map((account) => account.brand_id || '').filter(Boolean),
+    (brandId) => {
+      const match = accounts.find((account) => account.brand_id === brandId);
+      if (match) setSelectedAccount(match.id);
+    },
+  );
   const [datePreset, setDatePreset] = useState('30d');
   const [sortField, setSortField] = useState<SortField>('spend');
   const [sortDir, setSortDir] = useState<SortDir>('desc');
@@ -162,7 +172,7 @@ export default function CopyAnalysisPage() {
           const accts = data.accounts || [];
           setAccounts(accts);
           if (accts.length > 0) {
-            const savedBrand = localStorage.getItem('melch_selected_brand');
+            const savedBrand = readSelectedBrand();
             const match = savedBrand && accts.find((a: any) => a.brand_id === savedBrand);
             setSelectedAccount(match ? match.id : accts[0].id);
           }
@@ -383,7 +393,7 @@ export default function CopyAnalysisPage() {
                     onChange={(e) => {
                       setSelectedAccount(e.target.value);
                       const acct = accounts.find(a => a.id === e.target.value);
-                      if (acct?.brand_id) localStorage.setItem('melch_selected_brand', acct.brand_id);
+                      if (acct?.brand_id) writeSelectedBrand(acct.brand_id);
                     }}
                     className="appearance-none text-sm rounded-lg pl-3 pr-8 py-2 cursor-pointer"
                     style={{

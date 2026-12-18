@@ -34,6 +34,8 @@ import {
   filterCampaignsByStatus,
   type CampaignStatusFilter,
 } from '@/lib/campaign-status';
+import { readSelectedBrand, writeSelectedBrand } from '@/lib/selected-brand';
+import { useWorkspaceBrand } from '@/components/nav/use-workspace-brand';
 
 // ─── Brand Palette ──────────────────────────────────────────────
 const GOLD = '#C8B89A';
@@ -372,6 +374,11 @@ export default function CampaignPerformancePage() {
   const [chartMetric, setChartMetric] = useState<'spend' | 'roas' | 'purchases' | 'cpm'>('spend');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>(DEFAULT_CAMPAIGN_STATUS_FILTER);
 
+  useWorkspaceBrand(
+    brands.map((brand) => brand.id),
+    (id) => setSelectedBrandId(id),
+  );
+
   // ── Auth & brands ──
   useEffect(() => {
     (async () => {
@@ -403,7 +410,7 @@ export default function CampaignPerformancePage() {
       if (brandsData?.length) {
         setBrands(brandsData);
         // Restore last-selected brand from localStorage, fallback to first
-        const saved = localStorage.getItem('melch_selected_brand');
+        const saved = readSelectedBrand();
         const match = saved && brandsData.find((b: Brand) => b.id === saved);
         setSelectedBrandId(match ? saved : brandsData[0].id);
       }
@@ -746,7 +753,7 @@ export default function CampaignPerformancePage() {
                   {brands.map((brand) => (
                     <button
                       key={brand.id}
-                      onClick={() => { setSelectedBrandId(brand.id); localStorage.setItem('melch_selected_brand', brand.id); setShowBrandDropdown(false); }}
+                      onClick={() => { setSelectedBrandId(brand.id); writeSelectedBrand(brand.id); setShowBrandDropdown(false); }}
                       className="w-full flex items-center justify-between px-3 py-2 text-xs transition-colors"
                       style={{ color: brand.id === selectedBrandId ? GOLD : '#CCC', backgroundColor: brand.id === selectedBrandId ? GOLD_DIM : 'transparent' }}
                     >

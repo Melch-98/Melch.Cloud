@@ -22,6 +22,8 @@ import PreviewNote from '@/components/ui/PreviewNote';
 import SectionHeading from '@/components/ui/SectionHeading';
 import { buttonClass } from '@/components/ui/styles';
 import { createClient } from '@/lib/supabase';
+import { readSelectedBrand, writeSelectedBrand } from '@/lib/selected-brand';
+import { useWorkspaceBrand } from '@/components/nav/use-workspace-brand';
 
 // Brand gold stays. Chart marks follow cream / brown / coral.
 const G = '#C8B89A';
@@ -188,6 +190,11 @@ export default function TrybeProgramPage() {
   const [authToken, setAuthToken] = useState<string | null>(null);
   const [brands, setBrands] = useState<Brand[]>([]);
   const [selectedBrandId, setSelectedBrandId] = useState('');
+
+  useWorkspaceBrand(
+    brands.map((brand) => brand.id),
+    (id) => setSelectedBrandId(id),
+  );
   const [tab, setTab] = useState<Tab>('overview');
   const [days, setDays] = useState(30);
   const [fetching, setFetching] = useState(false);
@@ -274,7 +281,7 @@ export default function TrybeProgramPage() {
       setBrands(filtered);
 
       if (filtered.length > 0) {
-        const saved = localStorage.getItem('melch_selected_brand');
+        const saved = readSelectedBrand();
         const pick =
           filtered.find((b: Brand) => b.id === saved) ||
           filtered.find((b: Brand) => b.slug === 'mintier') ||
@@ -407,7 +414,7 @@ export default function TrybeProgramPage() {
               value={selectedBrandId}
               onChange={(id) => {
                 setSelectedBrandId(id);
-                localStorage.setItem('melch_selected_brand', id);
+                writeSelectedBrand(id);
               }}
             />
 
