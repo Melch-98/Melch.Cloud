@@ -16,18 +16,16 @@ import {
   UserPlus,
   Settings2,
   Copy,
-  Eye,
-  EyeOff,
   Mail,
   User,
   Rocket,
-  Activity,
-  KeyRound,
 } from 'lucide-react';
 import Link from 'next/link';
 import Navbar from '@/components/Navbar';
+import BrandIntegrationsGrid from '@/components/team/BrandIntegrationsGrid';
 import { createClient } from '@/lib/supabase';
 import { BRAND_PUBLIC_COLUMNS } from '@/lib/brand-public-columns';
+import type { HealthChip } from '@/lib/brand-integrations';
 
 /* ─── Types ──────────────────────────────────────────────────── */
 
@@ -53,6 +51,8 @@ interface Brand {
   website_url: string | null;
   meta_ad_account_id: string | null;
   google_ads_customer_id: string | null;
+  shopify_store_domain: string | null;
+  dropbox_folder_path: string | null;
   gross_margin_pct: number | null;
   // Financial settings
   target_roas: number | null;
@@ -270,65 +270,6 @@ function MemberRow({
   );
 }
 
-/* ─── Connection Health ──────────────────────────────────────── */
-
-type HealthChip = {
-  key: string;
-  label: string;
-  status: 'green' | 'yellow' | 'red' | 'gray';
-  detail: string;
-};
-
-const CHIP_COLORS: Record<HealthChip['status'], { bg: string; fg: string; border: string }> = {
-  green: { bg: 'rgba(52,168,83,0.12)', fg: '#34A853', border: 'rgba(52,168,83,0.25)' },
-  yellow: { bg: 'rgba(234,179,8,0.12)', fg: '#EAB308', border: 'rgba(234,179,8,0.25)' },
-  red: { bg: 'rgba(239,68,68,0.12)', fg: '#EF4444', border: 'rgba(239,68,68,0.25)' },
-  gray: { bg: 'rgba(156,163,175,0.10)', fg: '#9CA3AF', border: 'rgba(156,163,175,0.22)' },
-};
-
-function ConnectionHealthPanel({
-  chips,
-  loading,
-}: {
-  chips?: HealthChip[];
-  loading?: boolean;
-}) {
-  if (loading && !chips) {
-    return (
-      <div className="px-5 py-2.5 flex items-center gap-2" style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
-        <Activity size={12} style={{ color: '#555' }} className="animate-pulse" />
-        <span className="text-[10px] text-gray-500 uppercase tracking-wider">Checking connections…</span>
-      </div>
-    );
-  }
-  if (!chips || chips.length === 0) return null;
-
-  return (
-    <div
-      className="px-5 py-2.5 flex flex-wrap items-center gap-1.5"
-      style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}
-      onClick={(e) => e.stopPropagation()}
-    >
-      <span className="text-[10px] text-gray-500 uppercase tracking-wider mr-1 flex items-center gap-1">
-        <Activity size={11} /> Health
-      </span>
-      {chips.map((c) => {
-        const col = CHIP_COLORS[c.status];
-        return (
-          <span
-            key={c.key}
-            title={c.detail}
-            className="text-[10px] font-medium px-2 py-0.5 rounded cursor-default"
-            style={{ backgroundColor: col.bg, color: col.fg, border: `1px solid ${col.border}` }}
-          >
-            {c.label}
-          </span>
-        );
-      })}
-    </div>
-  );
-}
-
 /* ─── Team Card ──────────────────────────────────────────────── */
 
 function TeamCard({
@@ -341,10 +282,13 @@ function TeamCard({
   onRemoveMember,
   onResendInvite,
   onUpdateBrand,
+  onBrandSaved,
   onArchiveBrand,
   saving,
   healthChips,
   healthLoading,
+  healthFailed,
+  onRetryHealth,
   pendingIds,
 }: {
   brand: Brand;
@@ -356,17 +300,18 @@ function TeamCard({
   onRemoveMember: (userId: string) => void;
   onResendInvite: (userId: string) => void;
   onUpdateBrand: (brandId: string, field: string, value: string) => void;
+  onBrandSaved: (brandId: string, patch: Partial<Brand>) => void;
   onArchiveBrand: (brand: Brand) => void;
   saving: boolean;
   healthChips?: HealthChip[];
   healthLoading?: boolean;
+  healthFailed?: boolean;
+  onRetryHealth?: () => void;
   pendingIds: Set<string>;
 }) {
   const [expanded, setExpanded] = useState(true);
   const [showAddMenu, setShowAddMenu] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
-  const [adAccountValue, setAdAccountValue] = useState(brand.meta_ad_account_id || '');
-  const [googleAdsValue, setGoogleAdsValue] = useState(brand.google_ads_customer_id || '');
   const [websiteValue, setWebsiteValue] = useState(brand.website_url || '');
   const [grossMargin, setGrossMargin] = useState(String(brand.gross_margin_pct ?? '62'));
   // Financial settings state
@@ -380,80 +325,6 @@ function TeamCard({
   const [returnsPct, setReturnsPct] = useState(String(brand.returns_rate_pct ?? '0'));
   const [creativeCostStatic, setCreativeCostStatic] = useState(String(brand.creative_cost_static ?? '50'));
   const [creativeCostVideo, setCreativeCostVideo] = useState(String(brand.creative_cost_video ?? '150'));
-  // Trybe integration
-  const [trybeKey, setTrybeKey] = useState('');
-  const [trybeBrandId, setTrybeBrandId] = useState('');
-  const [trybeProgramId, setTrybeProgramId] = useState('');
-  const [trybeProgramName, setTrybeProgramName] = useState('');
-  const [trybeMasked, setTrybeMasked] = useState<string | null>(null);
-  const [trybeConfigured, setTrybeConfigured] = useState(false);
-  const [trybeSaving, setTrybeSaving] = useState(false);
-  const [trybeMsg, setTrybeMsg] = useState<string | null>(null);
-  const [showTrybeKey, setShowTrybeKey] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const supabase = createClient();
-        const { data: { session } } = await supabase.auth.getSession();
-        if (!session) return;
-        const res = await fetch(`/api/trybe/integration?brand_id=${brand.id}`, {
-          headers: { Authorization: `Bearer ${session.access_token}` },
-        });
-        const data = await res.json();
-        if (cancelled || !res.ok) return;
-        setTrybeConfigured(!!data.configured);
-        setTrybeMasked(data.api_key_masked || null);
-        const meta = data.metadata || {};
-        setTrybeBrandId(meta.trybe_brand_id || '');
-        setTrybeProgramId(meta.trybe_program_id || '');
-        setTrybeProgramName(meta.trybe_program_name || '');
-      } catch {
-        // ignore — settings still usable
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [brand.id]);
-
-  const saveTrybeIntegration = async () => {
-    setTrybeSaving(true);
-    setTrybeMsg(null);
-    try {
-      const supabase = createClient();
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) { setTrybeMsg('Not authenticated'); setTrybeSaving(false); return; }
-      const body: Record<string, string> = {
-        brand_id: brand.id,
-        trybe_brand_id: trybeBrandId.trim(),
-        trybe_program_id: trybeProgramId.trim(),
-        trybe_program_name: trybeProgramName.trim(),
-      };
-      if (trybeKey.trim()) body.api_key = trybeKey.trim();
-      const res = await fetch('/api/trybe/integration', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${session.access_token}`,
-        },
-        body: JSON.stringify(body),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setTrybeMsg(data.error || 'Save failed');
-      } else {
-        setTrybeConfigured(!!data.configured);
-        setTrybeMasked(data.api_key_masked || trybeMasked);
-        setTrybeKey('');
-        setTrybeMsg(data.warning || 'Trybe settings saved');
-      }
-    } catch {
-      setTrybeMsg('Something went wrong');
-    } finally {
-      setTrybeSaving(false);
-    }
-  };
-
 
   const unassignedUsers = allUsers.filter(
     (u) => !u.brand_id && u.role !== 'admin'
@@ -492,29 +363,6 @@ function TeamCard({
           )}
         </div>
 
-        {/* Ad account badges */}
-        {brand.meta_ad_account_id && (
-          <span
-            className="text-[10px] font-medium px-2 py-0.5 rounded hidden sm:inline"
-            style={{
-              backgroundColor: 'rgba(24,119,242,0.1)',
-              color: '#5B9CF5',
-            }}
-          >
-            Meta
-          </span>
-        )}
-        {brand.google_ads_customer_id && (
-          <span
-            className="text-[10px] font-medium px-2 py-0.5 rounded hidden sm:inline"
-            style={{
-              backgroundColor: 'rgba(52,168,83,0.1)',
-              color: '#34A853',
-            }}
-          >
-            Google
-          </span>
-        )}
         {/* Settings gear */}
         <button
           onClick={(e) => {
@@ -591,8 +439,16 @@ function TeamCard({
         </div>
       </div>
 
-      {/* Settings panel */}
-      <ConnectionHealthPanel chips={healthChips} loading={healthLoading} />
+      {expanded ? (
+        <BrandIntegrationsGrid
+          brand={brand}
+          chips={healthChips}
+          healthLoading={healthLoading}
+          healthFailed={healthFailed}
+          onRetryHealth={onRetryHealth}
+          onBrandSaved={onBrandSaved}
+        />
+      ) : null}
 
       {showSettings && (
         <div
@@ -600,153 +456,30 @@ function TeamCard({
           onClick={(e) => e.stopPropagation()}
           style={{ borderBottom: '1px solid rgba(255,255,255,0.04)', backgroundColor: 'rgba(255,255,255,0.01)' }}
         >
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <div>
-              <label className="text-[10px] text-gray-500 font-medium block mb-1.5 uppercase tracking-wider">
-                Website URL
-              </label>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={websiteValue}
-                  onChange={(e) => setWebsiteValue(e.target.value)}
-                  placeholder="https://example.com"
-                  className="flex-1 px-3 py-1.5 rounded-lg text-xs outline-none"
-                  style={{
-                    backgroundColor: 'rgba(255,255,255,0.04)',
-                    border: '1px solid rgba(255,255,255,0.08)',
-                    color: '#FFFFFF',
-                  }}
-                />
-                <button
-                  onClick={() => onUpdateBrand(brand.id, 'website_url', websiteValue)}
-                  className="px-2 py-1 rounded-lg"
-                  style={{ backgroundColor: 'rgba(200,184,154,0.15)', color: '#C8B89A' }}
-                >
-                  <Check size={12} />
-                </button>
-              </div>
-            </div>
-            <div>
-              <label className="text-[10px] text-gray-500 font-medium block mb-1.5 uppercase tracking-wider">
-                Meta Ad Account ID
-              </label>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={adAccountValue}
-                  onChange={(e) => setAdAccountValue(e.target.value)}
-                  placeholder="act_123456789"
-                  className="flex-1 px-3 py-1.5 rounded-lg text-xs outline-none"
-                  style={{
-                    backgroundColor: 'rgba(255,255,255,0.04)',
-                    border: '1px solid rgba(255,255,255,0.08)',
-                    color: '#FFFFFF',
-                  }}
-                />
-                <button
-                  onClick={() => onUpdateBrand(brand.id, 'meta_ad_account_id', adAccountValue)}
-                  className="px-2 py-1 rounded-lg"
-                  style={{ backgroundColor: 'rgba(200,184,154,0.15)', color: '#C8B89A' }}
-                >
-                  <Check size={12} />
-                </button>
-              </div>
-            </div>
-            <div>
-              <label className="text-[10px] text-gray-500 font-medium block mb-1.5 uppercase tracking-wider">
-                Google Ads Customer ID
-              </label>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={googleAdsValue}
-                  onChange={(e) => setGoogleAdsValue(e.target.value)}
-                  placeholder="1234567890"
-                  className="flex-1 px-3 py-1.5 rounded-lg text-xs outline-none"
-                  style={{
-                    backgroundColor: 'rgba(255,255,255,0.04)',
-                    border: '1px solid rgba(255,255,255,0.08)',
-                    color: '#FFFFFF',
-                  }}
-                />
-                <button
-                  onClick={() => onUpdateBrand(brand.id, 'google_ads_customer_id', googleAdsValue)}
-                  className="px-2 py-1 rounded-lg"
-                  style={{ backgroundColor: 'rgba(52,168,83,0.15)', color: '#34A853' }}
-                >
-                  <Check size={12} />
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Trybe */}
-          <div className="pt-3 mt-3" style={{ borderTop: '1px solid rgba(255,255,255,0.04)' }}>
-            <div className="flex items-center gap-2 mb-2.5">
-              <KeyRound size={12} style={{ color: '#A78BFA' }} />
-              <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: '#A78BFA' }}>
-                Trybe Program
-              </p>
-              {trybeConfigured && (
-                <span className="text-[10px] px-1.5 py-0.5 rounded" style={{ background: 'rgba(34,197,94,0.12)', color: '#22C55E' }}>
-                  Connected{trybeMasked ? ` · ${trybeMasked}` : ''}
-                </span>
-              )}
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div className="md:col-span-2">
-                <label className="text-[10px] text-gray-500 font-medium block mb-1.5 uppercase tracking-wider">
-                  API Key {trybeConfigured ? '(leave blank to keep existing)' : ''}
-                </label>
-                <div className="relative">
-                  <input
-                    type={showTrybeKey ? 'text' : 'password'}
-                    value={trybeKey}
-                    onChange={(e) => setTrybeKey(e.target.value)}
-                    placeholder={trybeConfigured ? '•••••••• (unchanged)' : 'tk_live_…'}
-                    className="w-full px-3 py-1.5 rounded-lg text-xs outline-none pr-8"
-                    style={{ backgroundColor: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: '#FFFFFF' }}
-                    autoComplete="off"
-                  />
-                  <button type="button" onClick={() => setShowTrybeKey(!showTrybeKey)} className="absolute right-2 top-1/2 -translate-y-1/2" style={{ color: '#555' }}>
-                    {showTrybeKey ? <EyeOff size={12} /> : <Eye size={12} />}
-                  </button>
-                </div>
-              </div>
-              <div>
-                <label className="text-[10px] text-gray-500 font-medium block mb-1.5 uppercase tracking-wider">Trybe Brand ID</label>
-                <input type="text" value={trybeBrandId} onChange={(e) => setTrybeBrandId(e.target.value)} placeholder="uuid from Trybe CDN path"
-                  className="w-full px-3 py-1.5 rounded-lg text-xs outline-none"
-                  style={{ backgroundColor: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: '#FFFFFF' }} />
-              </div>
-              <div>
-                <label className="text-[10px] text-gray-500 font-medium block mb-1.5 uppercase tracking-wider">Program ID</label>
-                <input type="text" value={trybeProgramId} onChange={(e) => setTrybeProgramId(e.target.value)} placeholder="creator_program_…"
-                  className="w-full px-3 py-1.5 rounded-lg text-xs outline-none"
-                  style={{ backgroundColor: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: '#FFFFFF' }} />
-              </div>
-              <div className="md:col-span-2">
-                <label className="text-[10px] text-gray-500 font-medium block mb-1.5 uppercase tracking-wider">Program Name</label>
-                <input type="text" value={trybeProgramName} onChange={(e) => setTrybeProgramName(e.target.value)} placeholder="e.g. 10% Ad Spend"
-                  className="w-full px-3 py-1.5 rounded-lg text-xs outline-none"
-                  style={{ backgroundColor: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: '#FFFFFF' }} />
-              </div>
-            </div>
-            <div className="mt-3 flex items-center gap-3">
+          <div>
+            <label className="text-[10px] text-gray-500 font-medium block mb-1.5 uppercase tracking-wider">
+              Website URL
+            </label>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={websiteValue}
+                onChange={(e) => setWebsiteValue(e.target.value)}
+                placeholder="https://example.com"
+                className="flex-1 px-3 py-1.5 rounded-lg text-xs outline-none"
+                style={{
+                  backgroundColor: 'rgba(255,255,255,0.04)',
+                  border: '1px solid rgba(255,255,255,0.08)',
+                  color: '#FFFFFF',
+                }}
+              />
               <button
-                onClick={saveTrybeIntegration}
-                disabled={trybeSaving}
-                className="px-3 py-1.5 rounded-lg text-xs font-medium transition-all disabled:opacity-50"
-                style={{ backgroundColor: 'rgba(167,139,250,0.15)', color: '#A78BFA', border: '1px solid rgba(167,139,250,0.25)' }}
+                onClick={() => onUpdateBrand(brand.id, 'website_url', websiteValue)}
+                className="px-2 py-1 rounded-lg"
+                style={{ backgroundColor: 'rgba(200,184,154,0.15)', color: '#C8B89A' }}
               >
-                {trybeSaving ? 'Saving…' : 'Save Trybe'}
+                <Check size={12} />
               </button>
-              {trybeMsg && (
-                <span className={`text-[11px] ${trybeMsg.toLowerCase().includes('fail') || trybeMsg.toLowerCase().includes('error') || trybeMsg.toLowerCase().includes('wrong') ? 'text-red-400' : 'text-green-400'}`}>
-                  {trybeMsg}
-                </span>
-              )}
             </div>
           </div>
 
@@ -1448,6 +1181,7 @@ export default function TeamPage() {
   const [brands, setBrands] = useState<Brand[]>([]);
   const [healthByBrand, setHealthByBrand] = useState<Record<string, HealthChip[]>>({});
   const [healthLoading, setHealthLoading] = useState(false);
+  const [healthFailed, setHealthFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [showToast, setShowToast] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
@@ -1540,13 +1274,18 @@ export default function TeamPage() {
 
   const fetchBrandHealth = useCallback(async () => {
     setHealthLoading(true);
+    setHealthFailed(false);
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) { setHealthLoading(false); return; }
       const res = await fetch('/api/admin/brand-health', {
         headers: { Authorization: `Bearer ${session.access_token}` },
       });
-      if (!res.ok) { setHealthLoading(false); return; }
+      if (!res.ok) {
+        setHealthFailed(true);
+        setHealthLoading(false);
+        return;
+      }
       const data = await res.json();
       const map: Record<string, HealthChip[]> = {};
       for (const b of data.brands || []) {
@@ -1554,7 +1293,7 @@ export default function TeamPage() {
       }
       setHealthByBrand(map);
     } catch {
-      /* non-fatal */
+      setHealthFailed(true);
     } finally {
       setHealthLoading(false);
     }
@@ -1563,6 +1302,13 @@ export default function TeamPage() {
   useEffect(() => {
     if (!loading && brands.length >= 0) fetchBrandHealth();
   }, [loading, brands.length, fetchBrandHealth]);
+
+  useEffect(() => {
+    if (loading) return;
+    const hash = window.location.hash;
+    if (!hash.startsWith('#brand-')) return;
+    document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' });
+  }, [loading, brands.length]);
 
   const fetchPending = useCallback(async () => {
     try {
@@ -1770,6 +1516,10 @@ export default function TeamPage() {
     [supabase]
   );
 
+  const handleBrandSaved = useCallback((brandId: string, patch: Partial<Brand>) => {
+    setBrands((prev) => prev.map((brand) => (brand.id === brandId ? { ...brand, ...patch } : brand)));
+  }, []);
+
   const handleArchiveBrand = useCallback(
     async (brand: Brand) => {
       setSaving(true);
@@ -1862,7 +1612,7 @@ export default function TeamPage() {
 
   return (
     <Navbar>
-      <div className="max-w-5xl mx-auto px-6 py-8">
+      <div className="max-w-6xl mx-auto px-6 py-8">
         {/* Header */}
         <div className="flex items-start justify-between mb-8">
           <div>
@@ -2032,10 +1782,13 @@ export default function TeamPage() {
               onResendInvite={handleResendInvite}
               pendingIds={pendingIds}
               onUpdateBrand={handleUpdateBrand}
+              onBrandSaved={handleBrandSaved}
               onArchiveBrand={handleArchiveBrand}
               saving={saving}
               healthChips={healthByBrand[brand.id]}
               healthLoading={healthLoading}
+              healthFailed={healthFailed}
+              onRetryHealth={fetchBrandHealth}
             />
           ))}
         </div>
