@@ -362,32 +362,32 @@ export default function BrandIntegrationsGrid({
       </div>
 
       {loading ? (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 5 }).map((_, index) => (
             <Panel key={index} className="p-4">
-              <SkeletonBlock className="h-4 w-24" />
-              <SkeletonBlock className="mt-3 h-5 w-20" />
+              <SkeletonBlock className="h-4 w-28" />
               <SkeletonBlock className="mt-3 h-4 w-full" />
+              <SkeletonBlock className="mt-2 h-4 w-3/4" />
             </Panel>
           ))}
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {cards.map((card) => {
             const Icon = ICONS[card.key];
             const expanded = open === card.key;
             return (
               <Panel key={card.key} className="flex min-w-0 flex-col p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                  <div className="flex shrink-0 items-center gap-2">
                     <Icon size={16} className="shrink-0 text-brand-gold" aria-hidden />
-                    <p className="truncate text-sm font-semibold text-brand-text-primary">{card.name}</p>
+                    <p className="whitespace-nowrap text-sm font-semibold text-brand-text-primary">{card.name}</p>
                   </div>
-                  <span className={`shrink-0 rounded-full border px-2 py-0.5 font-mono text-xs uppercase tracking-[0.12em] ${badgeClass(card.badge)}`}>
+                  <span className={`shrink-0 whitespace-nowrap rounded-full border px-2 py-0.5 font-mono text-xs uppercase tracking-[0.12em] ${badgeClass(card.badge)}`}>
                     {card.badgeLabel}
                   </span>
                 </div>
-                <p className="mt-3 min-w-0 truncate text-xs text-brand-text-secondary" title={card.summary}>
+                <p className="mt-3 min-w-0 line-clamp-2 text-xs leading-relaxed text-brand-text-secondary" title={card.summary}>
                   {card.summary}
                 </p>
                 <button
