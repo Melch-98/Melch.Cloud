@@ -1,14 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createServiceClient, getSignedStorageUrl } from '@/lib/supabase-server';
-import {
-  ensureDropboxFolder,
-  saveUrlToDropbox,
-  checkSaveUrlJob,
-  getDropboxFolderLink,
-  sanitizeDropboxPathSegment,
-  fileAwaitingDropboxCopy,
-  DropboxNotConnectedError,
-} from '@/lib/dropbox';
+import { createServiceClient } from '@/lib/supabase-server';
+import { syncSubmissionToDropbox } from '@/lib/dropbox-sync';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
@@ -28,9 +20,10 @@ export const maxDuration = 300;
  *   - syncing   → stuck mid-sync (function timed out, status never updated)
  *   - partial   → some files synced before timeout/error
  *   - failed    → explicit failure, worth retrying
+ *   - skipped   → recovered only when files are still missing a Dropbox path
  *   - null      → pre-pipeline insertion or silently-failed first sync, treated as pending
  *
- * Skips: synced (done)
+ * Skips: synced (done), and skipped batches with no files (ad-code partnerships)
  */
 async function runSync() {
   const supabase = createServiceClient();
@@ -45,11 +38,13 @@ async function runSync() {
   // `drive_sync_status` is null for submissions inserted before the status
   // pipeline or whose initial sync-drive call failed silently — treat those
   // as pending too, otherwise they'd starve forever.
+  // `skipped` is included so a batch that was parked after a false save_url
+  // failure can recover from files already sitting in Dropbox.
   const { data: stuck, error: queryError } = await supabase
     .from('submissions')
     .select('id, batch_name, brand_id, drive_sync_status, created_at')
     .or(
-      'drive_sync_status.in.(pending,syncing,partial,failed),drive_sync_status.is.null'
+      'drive_sync_status.in.(pending,syncing,partial,failed),drive_sync_status.is.null,and(drive_sync_status.eq.skipped,drive_sync_error.not.is.null)'
     )
     .order('created_at', { ascending: true })
     .limit(50);
@@ -140,18 +135,17 @@ async function runSync() {
 }
 
 /**
- * Sync a single batch — same resumable logic as sync-drive/retry-sync.
+ * Sync a single batch — same resumable logic as sync-drive.
  */
 async function syncOneBatch(
   supabase: ReturnType<typeof createServiceClient>,
   submissionId: string,
   deadlineMs: number
 ): Promise<{ status: string; uploaded: number; skipped: number; total: number; error?: string }> {
-  // Dropbox uses the uploaded file_name.
   const { data: submission, error: subError } = await supabase
     .from('submissions')
     .select(
-      `id, batch_name, brand_id, drive_sync_status,
+      `id, batch_name, brand_id, drive_sync_status, is_whitelist,
        brands:brand_id (id, name, dropbox_folder_path),
        submission_files (id, file_name, file_url, file_type, file_size, dropbox_path, dropbox_job_id)`
     )
@@ -163,230 +157,26 @@ async function syncOneBatch(
   }
 
   const sub = submission as any;
+  const files = sub.submission_files || [];
 
   if (sub.drive_sync_status === 'synced') {
     return { status: 'already_synced', uploaded: 0, skipped: 0, total: 0 };
   }
 
-  const brand = sub.brands;
-  const brandName = brand?.name || 'Unknown Brand';
-  const brandPath =
-    brand?.dropbox_folder_path || `/${sanitizeDropboxPathSegment(brandName)}`;
-  const batchSegment = sanitizeDropboxPathSegment(sub.batch_name);
-  const batchPath = `${brandPath}/${batchSegment}`;
-
-  const allFiles: any[] = sub.submission_files || [];
-  const pendingFiles = allFiles.filter((f: any) => fileAwaitingDropboxCopy(f) && !f.dropbox_job_id);
-  const inProgressFiles = allFiles.filter((f: any) => fileAwaitingDropboxCopy(f) && f.dropbox_job_id);
-
-  // Check in-progress jobs first
-  let completedFromJobs = 0;
-  const retryFileIds = new Set<string>();
-  for (const f of inProgressFiles) {
-    try {
-      const status = await checkSaveUrlJob(f.dropbox_job_id);
-      if (status['.tag'] === 'complete') {
-        await supabase
-          .from('submission_files')
-          .update({ dropbox_path: (status as any).path_display, dropbox_job_id: null })
-          .eq('id', f.id);
-        completedFromJobs++;
-      } else if (status['.tag'] === 'failed') {
-        // Clear job so it gets retried with a new save_url
-        await supabase
-          .from('submission_files')
-          .update({ dropbox_job_id: null })
-          .eq('id', f.id);
-        pendingFiles.push(f); // retry this file now
-        retryFileIds.add(f.id);
-      }
-      // 'in_progress' → leave it, check again next cron run
-    } catch {
-      // Job ID may be expired/invalid — clear it for retry
-      await supabase
-        .from('submission_files')
-        .update({ dropbox_job_id: null })
-        .eq('id', f.id);
-      pendingFiles.push(f);
-      retryFileIds.add(f.id);
-    }
+  // Ad-code partnerships stay skipped. A skipped batch that still has files
+  // is an interrupted copy and should be recovered.
+  if (sub.drive_sync_status === 'skipped' && files.length === 0) {
+    return { status: 'skipped', uploaded: 0, skipped: 0, total: 0 };
   }
 
-  const alreadySynced = allFiles.filter((f: any) => f.dropbox_path).length + completedFromJobs;
-  // In-progress jobs that are neither completed nor moved back to pending.
-  const stillInProgress = inProgressFiles.length - completedFromJobs - retryFileIds.size;
-
-  // All files done (synced or just completed from jobs)
-  if (pendingFiles.length === 0 && stillInProgress === 0 && alreadySynced === allFiles.length) {
-    let folderUrl: string | null = null;
-    try {
-      folderUrl = await getDropboxFolderLink(batchPath);
-    } catch { /* non-fatal */ }
-
-    await supabase
-      .from('submissions')
-      .update({
-        drive_sync_status: 'synced',
-        drive_folder_url: folderUrl,
-        drive_folder_id: batchPath,
-        drive_synced_at: new Date().toISOString(),
-        drive_sync_error: null,
-      })
-      .eq('id', submissionId);
-
-    return { status: 'synced', uploaded: completedFromJobs, skipped: alreadySynced - completedFromJobs, total: allFiles.length };
-  }
-
-  // If there are still in-progress jobs but nothing new to submit, report partial
-  if (pendingFiles.length === 0 && stillInProgress > 0) {
-    await supabase
-      .from('submissions')
-      .update({
-        drive_sync_status: 'syncing',
-        drive_sync_error: `${stillInProgress} file(s) still transferring via Dropbox`,
-      })
-      .eq('id', submissionId);
-
-    return { status: 'syncing', uploaded: completedFromJobs, skipped: alreadySynced - completedFromJobs, total: allFiles.length };
-  }
-
-  // Mark as syncing
-  await supabase
-    .from('submissions')
-    .update({ drive_sync_status: 'syncing', drive_sync_error: null })
-    .eq('id', submissionId);
-
-  try {
-    await ensureDropboxFolder(brandPath);
-    await ensureDropboxFolder(batchPath);
-
-    let uploadedCount = completedFromJobs;
-    for (const f of pendingFiles) {
-      const signedUrl = await getSignedStorageUrl(f.file_url, 3600);
-      if (!signedUrl) {
-        throw new Error(`Failed to generate signed URL for ${f.file_name}`);
-      }
-      const filePath = `${batchPath}/${sanitizeDropboxPathSegment(f.file_name)}`;
-      const result = await saveUrlToDropbox({ url: signedUrl, path: filePath });
-
-      if ('complete' in result) {
-        // Completed synchronously (small file)
-        await supabase
-          .from('submission_files')
-          .update({ dropbox_path: result.complete.path_display, dropbox_job_id: null })
-          .eq('id', f.id);
-        uploadedCount++;
-      } else {
-        // Async job — store job ID and poll briefly
-        const jobId = result.async_job_id;
-        await supabase
-          .from('submission_files')
-          .update({ dropbox_job_id: jobId })
-          .eq('id', f.id);
-
-        // Poll up to 60s with 2s intervals
-        let settled = false;
-        for (let elapsed = 0; elapsed < 60_000; elapsed += 2_000) {
-          // If we're about to hit the function time limit, stop polling.
-          // dropbox_job_id stays set, so the next cron run resumes the poll.
-          if (Date.now() >= deadlineMs) break;
-          await new Promise(r => setTimeout(r, 2_000));
-          const status = await checkSaveUrlJob(jobId);
-          if (status['.tag'] === 'complete') {
-            await supabase
-              .from('submission_files')
-              .update({ dropbox_path: (status as any).path_display, dropbox_job_id: null })
-              .eq('id', f.id);
-            uploadedCount++;
-            settled = true;
-            break;
-          } else if (status['.tag'] === 'failed') {
-            await supabase
-              .from('submission_files')
-              .update({ dropbox_job_id: null })
-              .eq('id', f.id);
-            throw new Error(`Dropbox save_url failed for ${f.file_name}: ${JSON.stringify((status as any).error)}`);
-          }
-          // still in_progress — keep polling
-        }
-        // If not settled after 60s, leave the job_id — cron will check next run
-        if (!settled) continue;
-      }
-    }
-
-    // Re-check: are ALL files now synced?
-    const { count: syncedNow } = await supabase
-      .from('submission_files')
-      .select('id', { count: 'exact', head: true })
-      .eq('submission_id', submissionId)
-      .not('dropbox_path', 'is', null);
-
-    if ((syncedNow || 0) >= allFiles.length) {
-      let folderUrl: string | null = null;
-      try {
-        folderUrl = await getDropboxFolderLink(batchPath);
-      } catch { /* non-fatal */ }
-
-      await supabase
-        .from('submissions')
-        .update({
-          drive_sync_status: 'synced',
-          drive_folder_url: folderUrl,
-          drive_folder_id: batchPath,
-          drive_synced_at: new Date().toISOString(),
-          drive_sync_error: null,
-        })
-        .eq('id', submissionId);
-
-      return { status: 'synced', uploaded: uploadedCount, skipped: allFiles.length - uploadedCount, total: allFiles.length };
-    }
-
-    // Some files still in-progress at Dropbox — mark partial, cron will finish
-    const remaining = allFiles.length - (syncedNow || 0);
-    await supabase
-      .from('submissions')
-      .update({
-        drive_sync_status: 'syncing',
-        drive_sync_error: `${remaining} file(s) still transferring via Dropbox — will complete on next cron run`,
-      })
-      .eq('id', submissionId);
-
-    return { status: 'syncing', uploaded: uploadedCount, skipped: 0, total: allFiles.length };
-  } catch (err: any) {
-    const message =
-      err instanceof DropboxNotConnectedError
-        ? 'Dropbox not connected'
-        : err?.message || String(err);
-
-    // Count how many were synced before failure
-    const { count } = await supabase
-      .from('submission_files')
-      .select('id', { count: 'exact', head: true })
-      .eq('submission_id', submissionId)
-      .not('dropbox_path', 'is', null);
-
-    const syncedCount = count || 0;
-    const totalCount = allFiles.length;
-    const partial = syncedCount > 0 && syncedCount < totalCount;
-
-    await supabase
-      .from('submissions')
-      .update({
-        drive_sync_status: partial ? 'partial' : 'failed',
-        drive_sync_error: partial
-          ? `${message} (${syncedCount}/${totalCount} synced — will retry)`
-          : message,
-      })
-      .eq('id', submissionId);
-
-    return {
-      status: partial ? 'partial' : 'failed',
-      uploaded: syncedCount,
-      skipped: 0,
-      total: totalCount,
-      error: message,
-    };
-  }
+  const result = await syncSubmissionToDropbox(supabase, sub, { deadlineMs });
+  return {
+    status: result.status,
+    uploaded: result.uploaded,
+    skipped: result.skipped,
+    total: result.total,
+    error: result.error,
+  };
 }
 
 // GET — Vercel cron calls this
