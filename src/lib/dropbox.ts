@@ -99,6 +99,172 @@ async function dbxApi<T = any>(path: string, args: any, token: string): Promise<
   return res.json() as Promise<T>;
 }
 
+export type DropboxFileMeta = {
+  name: string;
+  path_display: string;
+  path_lower: string;
+  id: string;
+  size: number;
+};
+
+export type SaveUrlLaunchResult =
+  | { kind: 'complete'; file: DropboxFileMeta }
+  | { kind: 'async'; async_job_id: string };
+
+export type SaveUrlJobStatus =
+  | { kind: 'in_progress' }
+  | { kind: 'complete'; file: DropboxFileMeta }
+  | { kind: 'failed'; message: string; raw: unknown };
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value !== null && typeof value === 'object' ? (value as Record<string, unknown>) : null;
+}
+
+function dropboxTag(value: unknown): string | null {
+  const record = asRecord(value);
+  const tag = record?.['.tag'];
+  return typeof tag === 'string' && tag.length > 0 ? tag : null;
+}
+
+function readFileMeta(value: unknown, fallbackPath?: string): DropboxFileMeta | null {
+  const record = asRecord(value);
+  if (!record) return null;
+  const nested = asRecord(record.complete);
+  const source = nested && (nested.path_display || nested.path_lower || nested.name) ? nested : record;
+  const pathDisplay =
+    (typeof source.path_display === 'string' && source.path_display) ||
+    (typeof source.path_lower === 'string' && source.path_lower) ||
+    fallbackPath ||
+    '';
+  if (!pathDisplay) return null;
+  const name =
+    (typeof source.name === 'string' && source.name) ||
+    pathDisplay.split('/').filter(Boolean).pop() ||
+    '';
+  return {
+    name,
+    path_display: pathDisplay,
+    path_lower:
+      (typeof source.path_lower === 'string' && source.path_lower) || pathDisplay.toLowerCase(),
+    id: typeof source.id === 'string' ? source.id : '',
+    size: typeof source.size === 'number' ? source.size : Number(source.size) || 0,
+  };
+}
+
+function stringifyDropboxDetail(value: unknown): string {
+  if (value == null) return '';
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return String(value);
+  }
+}
+
+/**
+ * Human-readable save_url / check_job_status failure text.
+ * Dropbox puts the union on `failed`, not `error`. Never returns "undefined".
+ */
+export function formatDropboxSaveUrlFailure(status: unknown): string {
+  const record = asRecord(status);
+  if (!record) {
+    const text = stringifyDropboxDetail(status);
+    return text && text !== 'undefined' ? text : 'unknown Dropbox save_url failure';
+  }
+
+  const summary = record.error_summary;
+  if (typeof summary === 'string' && summary.trim()) return summary.trim();
+
+  const failed = record.failed ?? record.error;
+  if (failed == null) {
+    const text = stringifyDropboxDetail(record);
+    return text && text !== '{}' ? text : 'unknown Dropbox save_url failure';
+  }
+  if (typeof failed === 'string' && failed.trim()) return failed.trim();
+
+  const failedRecord = asRecord(failed);
+  const tag = dropboxTag(failed);
+  if (tag) {
+    const nested = failedRecord?.[tag];
+    if (nested == null) return tag;
+    const nestedTag = dropboxTag(nested);
+    if (nestedTag) return `${tag}/${nestedTag}`;
+    if (typeof nested === 'string' && nested.trim()) return `${tag}: ${nested.trim()}`;
+    const nestedText = stringifyDropboxDetail(nested);
+    return nestedText ? `${tag}: ${nestedText}` : tag;
+  }
+
+  const text = stringifyDropboxDetail(failed);
+  return text && text !== 'undefined' ? text : 'unknown Dropbox save_url failure';
+}
+
+export function parseSaveUrlLaunchResult(raw: unknown, fallbackPath?: string): SaveUrlLaunchResult {
+  const record = asRecord(raw);
+  if (!record) {
+    throw new Error(`Dropbox save_url returned an unreadable response: ${stringifyDropboxDetail(raw)}`);
+  }
+
+  const tag = dropboxTag(record);
+  if (tag === 'complete' || record.complete) {
+    const file = readFileMeta(record, fallbackPath);
+    if (!file) {
+      throw new Error(`Dropbox save_url completed without a path: ${stringifyDropboxDetail(record)}`);
+    }
+    return { kind: 'complete', file };
+  }
+
+  const jobId = typeof record.async_job_id === 'string' ? record.async_job_id : '';
+  if (jobId) return { kind: 'async', async_job_id: jobId };
+
+  if (tag === 'failed' || record.failed || record.error) {
+    throw new Error(`Dropbox save_url failed: ${formatDropboxSaveUrlFailure(record)}`);
+  }
+
+  throw new Error(`Dropbox save_url returned an unexpected response: ${stringifyDropboxDetail(record)}`);
+}
+
+export function parseSaveUrlJobStatus(raw: unknown, fallbackPath?: string): SaveUrlJobStatus {
+  const record = asRecord(raw);
+  if (!record) {
+    return {
+      kind: 'failed',
+      message: formatDropboxSaveUrlFailure(raw),
+      raw,
+    };
+  }
+
+  const tag = dropboxTag(record);
+  if (tag === 'in_progress') return { kind: 'in_progress' };
+
+  if (tag === 'complete' || record.complete) {
+    const file = readFileMeta(record, fallbackPath);
+    if (!file) {
+      return {
+        kind: 'failed',
+        message: `Dropbox save_url completed without a path: ${stringifyDropboxDetail(record)}`,
+        raw,
+      };
+    }
+    return { kind: 'complete', file };
+  }
+
+  if (tag === 'failed' || record.failed || record.error) {
+    return { kind: 'failed', message: formatDropboxSaveUrlFailure(record), raw };
+  }
+
+  return {
+    kind: 'failed',
+    message: `unexpected save_url job status: ${stringifyDropboxDetail(record)}`,
+    raw,
+  };
+}
+
+export function isDropboxPathNotFound(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : String(err);
+  return message.includes('path/not_found') || message.includes('not_found');
+}
+
 /**
  * Ensure a folder exists. Returns the resolved path. Idempotent.
  * In app folder mode, path should start with '/'.
@@ -290,25 +456,75 @@ export async function getDropboxAccountEmail(accessToken: string): Promise<strin
 
 /**
  * Tell Dropbox to fetch a file directly from a URL (no bytes through our server).
- * Returns an async_job_id that can be polled with checkSaveUrlJob().
+ * Dropbox returns either an immediate complete file or an async_job_id to poll.
  */
 export async function saveUrlToDropbox(params: {
   url: string;
   path: string;
-}): Promise<{ async_job_id: string } | { complete: { path_display: string; id: string; size: number } }> {
+}): Promise<SaveUrlLaunchResult> {
   const token = await getDropboxAccessToken();
-  return dbxApi('/files/save_url', { url: params.url, path: params.path }, token);
+  const raw = await dbxApi('/files/save_url', { url: params.url, path: params.path }, token);
+  return parseSaveUrlLaunchResult(raw, params.path);
 }
 
 /**
  * Check the status of a save_url async job.
- * Returns { '.tag': 'in_progress' } | { '.tag': 'complete', path_display, ... } | { '.tag': 'failed', ... }
+ * Normalizes Dropbox's `.tag` union, including `failed.failed` (not `error`).
  */
-export async function checkSaveUrlJob(
-  jobId: string
-): Promise<{ '.tag': 'in_progress' } | { '.tag': 'complete'; path_display: string; id: string; size: number } | { '.tag': 'failed'; error: any }> {
+export async function checkSaveUrlJob(jobId: string, fallbackPath?: string): Promise<SaveUrlJobStatus> {
   const token = await getDropboxAccessToken();
-  return dbxApi('/files/save_url/check_job_status', { async_job_id: jobId }, token);
+  const raw = await dbxApi('/files/save_url/check_job_status', { async_job_id: jobId }, token);
+  return parseSaveUrlJobStatus(raw, fallbackPath);
+}
+
+/**
+ * List files in a Dropbox folder. Missing folders return an empty list.
+ * Paginates list_folder/continue so a large batch folder is complete.
+ */
+export async function listDropboxFolderFiles(path: string): Promise<DropboxFileMeta[]> {
+  const token = await getDropboxAccessToken();
+  const files: DropboxFileMeta[] = [];
+
+  const takeEntries = (entries: unknown) => {
+    if (!Array.isArray(entries)) return;
+    for (const entry of entries) {
+      const record = asRecord(entry);
+      if (!record || dropboxTag(record) !== 'file') continue;
+      const file = readFileMeta(record);
+      if (file) files.push(file);
+    }
+  };
+
+  let page: { entries?: unknown; cursor?: string; has_more?: boolean };
+  try {
+    page = await dbxApi('/files/list_folder', { path, recursive: false }, token);
+  } catch (err) {
+    if (isDropboxPathNotFound(err)) return [];
+    throw err;
+  }
+  takeEntries(page.entries);
+
+  while (page.has_more && page.cursor) {
+    page = await dbxApi('/files/list_folder/continue', { cursor: page.cursor }, token);
+    takeEntries(page.entries);
+  }
+
+  return files;
+}
+
+/**
+ * Read one Dropbox file. Missing paths return null.
+ */
+export async function getDropboxFileMetadata(path: string): Promise<DropboxFileMeta | null> {
+  const token = await getDropboxAccessToken();
+  try {
+    const raw = await dbxApi<Record<string, unknown>>('/files/get_metadata', { path }, token);
+    if (dropboxTag(raw) && dropboxTag(raw) !== 'file') return null;
+    return readFileMeta(raw, path);
+  } catch (err) {
+    if (isDropboxPathNotFound(err)) return null;
+    throw err;
+  }
 }
 
 /**

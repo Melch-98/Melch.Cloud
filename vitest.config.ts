@@ -42,6 +42,8 @@ export default defineConfig({
       'src/app/api/live-creatives/**/*.test.ts',
       'src/lib/supabase-session-cookie.test.ts',
       'src/lib/dropbox-oauth-state.test.ts',
+      'src/lib/dropbox-save-url.test.ts',
+      'src/lib/dropbox-sync.test.ts',
       'src/app/api/auth/dropbox/**/*.test.ts',
       'src/app/api/submissions/sync-drive/**/*.test.ts',
       'src/app/api/batch-status/**/*.test.ts',
