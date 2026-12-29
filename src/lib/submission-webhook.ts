@@ -19,6 +19,7 @@ export const SUBMISSION_WEBHOOK_TIMEOUT_MS = 2500;
 export const SUBMISSION_WEBHOOK_MAX_ATTEMPTS = 5;
 export const SUBMISSION_WEBHOOK_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 export const SUBMISSION_WEBHOOK_RETRY_LOCK_MS = 15_000;
+export const SUBMISSION_WEBHOOK_RETRY_BACKOFF_MS = 2 * 60 * 1000;
 export const SUBMISSION_WEBHOOK_RETRY_LIMIT = 20;
 
 const FINISHED_SYNC_STATUSES = new Set(['synced', 'skipped']);
@@ -156,7 +157,8 @@ export function isRetryableWebhookFailure(row: {
   if (typeof status === 'number' && status >= 400 && status < 500 && status !== 429) {
     return false;
   }
-  return true;
+  if (typeof status === 'number' && (status >= 500 || status === 429)) return true;
+  return Boolean(row.last_error);
 }
 
 function firstBrand(
@@ -236,15 +238,6 @@ function isMissingRelation(error: { code?: string; message?: string } | null | u
   );
 }
 
-function isMissingColumn(error: { code?: string; message?: string } | null | undefined): boolean {
-  const message = error?.message || '';
-  return (
-    error?.code === '42703' ||
-    error?.code === 'PGRST204' ||
-    /attempt_count|retry_lock_until|last_attempt_at/i.test(message)
-  );
-}
-
 function isUniqueViolation(error: { code?: string; message?: string } | null | undefined): boolean {
   const message = error?.message || '';
   return error?.code === '23505' || /duplicate key|unique constraint/i.test(message);
@@ -267,21 +260,14 @@ async function claimDelivery(
   brandId: string,
   now: Date
 ): Promise<'claimed' | 'duplicate' | 'unavailable'> {
-  const row = {
+  const { error } = await supabase.from('submission_webhook_deliveries').insert({
     submission_id: submissionId,
     brand_id: brandId,
     event_id: submissionId,
     attempt_count: 1,
     last_attempt_at: now.toISOString(),
-  };
-  let { error } = await supabase.from('submission_webhook_deliveries').insert(row);
-  if (error && isMissingColumn(error)) {
-    ({ error } = await supabase.from('submission_webhook_deliveries').insert({
-      submission_id: submissionId,
-      brand_id: brandId,
-      event_id: submissionId,
-    }));
-  }
+    retry_lock_until: new Date(now.getTime() + SUBMISSION_WEBHOOK_RETRY_LOCK_MS).toISOString(),
+  });
   if (!error) return 'claimed';
   if (isUniqueViolation(error)) return 'duplicate';
   if (isMissingRelation(error)) {
@@ -306,21 +292,6 @@ async function recordDeliveryResult(
     .from('submission_webhook_deliveries')
     .update(patch)
     .eq('submission_id', submissionId);
-  if (error && isMissingColumn(error)) {
-    const withoutLock = {
-      delivered_at: patch.delivered_at,
-      last_status: patch.last_status,
-      last_error: patch.last_error,
-    };
-    const retry = await supabase
-      .from('submission_webhook_deliveries')
-      .update(withoutLock)
-      .eq('submission_id', submissionId);
-    if (retry.error && !isMissingRelation(retry.error)) {
-      console.warn('Submission webhook result write failed:', retry.error.message || 'unknown error');
-    }
-    return;
-  }
   if (error && !isMissingRelation(error)) {
     console.warn('Submission webhook result write failed:', error.message || 'unknown error');
   }
@@ -488,6 +459,10 @@ async function lockRetryClaim(
   if (row.retry_lock_until && Date.parse(row.retry_lock_until) > now.getTime()) {
     return false;
   }
+  const lastAttemptAt = Date.parse(row.last_attempt_at || row.claimed_at);
+  if (!Number.isFinite(lastAttemptAt) || now.getTime() - lastAttemptAt < SUBMISSION_WEBHOOK_RETRY_BACKOFF_MS) {
+    return false;
+  }
 
   const lockUntil = new Date(now.getTime() + SUBMISSION_WEBHOOK_RETRY_LOCK_MS).toISOString();
   const { data, error } = await supabase
@@ -505,7 +480,7 @@ async function lockRetryClaim(
     .maybeSingle();
 
   if (error) {
-    if (!isMissingRelation(error) && !isMissingColumn(error)) {
+    if (!isMissingRelation(error)) {
       console.warn('Submission webhook retry lock failed:', error.message || 'unknown error');
     }
     return false;
@@ -523,17 +498,25 @@ export async function retryUndeliveredSubmissionWebhooks(
 ): Promise<void> {
   try {
     const now = (deps.now ?? (() => new Date()))();
+    const nowIso = now.toISOString();
+    const ageCutoff = new Date(now.getTime() - SUBMISSION_WEBHOOK_MAX_AGE_MS).toISOString();
+    const backoffCutoff = new Date(now.getTime() - SUBMISSION_WEBHOOK_RETRY_BACKOFF_MS).toISOString();
     const { data, error } = await supabase
       .from('submission_webhook_deliveries')
       .select(
         'submission_id, brand_id, event_id, claimed_at, delivered_at, last_status, last_error, attempt_count, last_attempt_at, retry_lock_until'
       )
       .is('delivered_at', null)
+      .lt('attempt_count', SUBMISSION_WEBHOOK_MAX_ATTEMPTS)
+      .gte('claimed_at', ageCutoff)
+      .lte('last_attempt_at', backoffCutoff)
+      .or(`retry_lock_until.is.null,retry_lock_until.lt.${nowIso}`)
+      .or('last_status.gte.500,last_status.eq.429,and(last_status.is.null,last_error.not.is.null)')
       .order('claimed_at', { ascending: true })
       .limit(SUBMISSION_WEBHOOK_RETRY_LIMIT);
 
     if (error) {
-      if (!isMissingRelation(error) && !isMissingColumn(error)) {
+      if (!isMissingRelation(error)) {
         console.warn('Submission webhook retry query failed:', error.message || 'unknown error');
       }
       return;

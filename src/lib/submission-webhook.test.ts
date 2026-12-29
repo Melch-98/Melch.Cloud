@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   GALWAY_BRAND_ID,
   SUBMISSION_WEBHOOK_MAX_ATTEMPTS,
+  SUBMISSION_WEBHOOK_RETRY_LIMIT,
   buildSubmissionWebhookPayload,
   configuredSubmissionWebhook,
   isCodeOnlyPartnership,
@@ -86,6 +87,20 @@ function sampleFile() {
   };
 }
 
+function rowMatchesOr(row: DeliveryRow, clause: string): boolean {
+  if (clause.includes('retry_lock_until.is.null')) {
+    if (!row.retry_lock_until) return true;
+    const before = clause.split('retry_lock_until.lt.')[1];
+    return Boolean(before && Date.parse(row.retry_lock_until) < Date.parse(before));
+  }
+  if (clause.includes('last_status.gte.500')) {
+    if (typeof row.last_status === 'number' && row.last_status >= 500) return true;
+    if (row.last_status === 429) return true;
+    return row.last_status == null && Boolean(row.last_error);
+  }
+  return true;
+}
+
 function fakeSupabase(options: {
   submission?: Record<string, unknown> | null;
   files?: Array<Record<string, unknown>>;
@@ -103,9 +118,12 @@ function fakeSupabase(options: {
     from(table: string) {
       const filters: Record<string, unknown> = {};
       const nullFilters = new Set<string>();
+      const orClauses: string[] = [];
+      const comparisons: Array<{ op: 'lt' | 'lte' | 'gte'; column: string; value: unknown }> = [];
       let patch: Record<string, unknown> | null = null;
       let inserted: Record<string, unknown> | null = null;
       let selecting = false;
+      let rowLimit: number | null = null;
       const api: Record<string, unknown> = {};
       api.select = () => {
         selecting = true;
@@ -128,11 +146,27 @@ function fakeSupabase(options: {
         return api;
       };
       api.or = (clause: string) => {
+        orClauses.push(clause);
         filters.or = clause;
         return api;
       };
+      api.lt = (column: string, value: unknown) => {
+        comparisons.push({ op: 'lt', column, value });
+        return api;
+      };
+      api.lte = (column: string, value: unknown) => {
+        comparisons.push({ op: 'lte', column, value });
+        return api;
+      };
+      api.gte = (column: string, value: unknown) => {
+        comparisons.push({ op: 'gte', column, value });
+        return api;
+      };
       api.order = () => api;
-      api.limit = () => api;
+      api.limit = (value: number) => {
+        rowLimit = value;
+        return api;
+      };
       api.maybeSingle = async () => {
         if (table === 'submission_webhook_deliveries' && patch) {
           const id = String(filters.submission_id);
@@ -189,6 +223,7 @@ function fakeSupabase(options: {
               delivered_at: null,
               attempt_count: typeof inserted.attempt_count === 'number' ? inserted.attempt_count : 1,
               last_attempt_at: typeof inserted.last_attempt_at === 'string' ? inserted.last_attempt_at : null,
+              retry_lock_until: typeof inserted.retry_lock_until === 'string' ? inserted.retry_lock_until : null,
             });
             if (options.claimDelayMs) {
               await new Promise((wait) => setTimeout(wait, options.claimDelayMs));
@@ -202,10 +237,20 @@ function fakeSupabase(options: {
             return { data: null, error: null };
           }
           if (table === 'submission_webhook_deliveries' && selecting) {
-            const rows = Array.from(claims.values()).filter((row) =>
-              nullFilters.has('delivered_at') ? !row.delivered_at : true
-            );
-            return { data: rows, error: null };
+            const rows = Array.from(claims.values())
+              .filter((row) => (nullFilters.has('delivered_at') ? !row.delivered_at : true))
+              .filter((row) =>
+                comparisons.every((comparison) => {
+                  const current = row[comparison.column as keyof DeliveryRow];
+                  if (current == null) return false;
+                  if (comparison.op === 'lt') return current < (comparison.value as string | number);
+                  if (comparison.op === 'lte') return current <= (comparison.value as string | number);
+                  return current >= (comparison.value as string | number);
+                })
+              )
+              .filter((row) => orClauses.every((clause) => rowMatchesOr(row, clause)))
+              .sort((a, b) => a.claimed_at.localeCompare(b.claimed_at));
+            return { data: rowLimit == null ? rows : rows.slice(0, rowLimit), error: null };
           }
           return { data: null, error: null };
         };
@@ -537,6 +582,7 @@ describe('retryUndeliveredSubmissionWebhooks', () => {
           last_status: null,
           last_error: 'timeout',
           attempt_count: 1,
+          last_attempt_at: '2026-12-29T15:00:00.000Z',
         },
       ],
     });
@@ -558,6 +604,7 @@ describe('retryUndeliveredSubmissionWebhooks', () => {
     expect(isRetryableWebhookFailure({ last_status: 503, last_error: 'HTTP 503' })).toBe(true);
     expect(isRetryableWebhookFailure({ last_status: 400, last_error: 'HTTP 400' })).toBe(false);
     expect(isRetryableWebhookFailure({ last_status: 404, last_error: 'HTTP 404' })).toBe(false);
+    expect(isRetryableWebhookFailure({ last_status: null, last_error: null })).toBe(false);
   });
 
   it('does not retry a 400 response', async () => {
@@ -577,6 +624,7 @@ describe('retryUndeliveredSubmissionWebhooks', () => {
           last_status: 400,
           last_error: 'HTTP 400',
           attempt_count: 1,
+          last_attempt_at: '2026-12-29T15:00:00.000Z',
         },
       ],
     });
@@ -604,6 +652,7 @@ describe('retryUndeliveredSubmissionWebhooks', () => {
           delivered_at: null,
           last_error: 'timeout',
           attempt_count: SUBMISSION_WEBHOOK_MAX_ATTEMPTS,
+          last_attempt_at: '2026-12-29T15:00:00.000Z',
         },
       ],
     });
@@ -631,6 +680,7 @@ describe('retryUndeliveredSubmissionWebhooks', () => {
           delivered_at: null,
           last_error: 'timeout',
           attempt_count: 1,
+          last_attempt_at: '2026-12-29T15:00:00.000Z',
         },
       ],
     });
@@ -663,6 +713,7 @@ describe('retryUndeliveredSubmissionWebhooks', () => {
           delivered_at: null,
           last_error: 'timeout',
           attempt_count: 2,
+          last_attempt_at: '2026-12-29T15:00:00.000Z',
           retry_lock_until: '2026-12-29T15:05:10.000Z',
         },
       ],
@@ -673,5 +724,89 @@ describe('retryUndeliveredSubmissionWebhooks', () => {
       now: () => new Date('2026-12-29T15:05:00Z'),
     });
     expect(receiver.received).toHaveLength(0);
+  });
+
+  it('does not retry an in-flight first delivery', async () => {
+    const receiver = await withReceiver(async (_req, res) => {
+      await new Promise((wait) => setTimeout(wait, 80));
+      res.writeHead(200);
+      res.end('ok');
+    });
+    servers.push(receiver);
+    const { supabase, claims } = fakeSupabase();
+    const deps = {
+      env: galwayEnv(receiver.url),
+      now: () => new Date('2026-12-29T15:00:00Z'),
+    };
+
+    const first = maybeDeliverSubmissionSyncedWebhook(supabase, SUBMISSION_ID, deps);
+    await new Promise((wait) => setTimeout(wait, 20));
+    expect(claims.get(SUBMISSION_ID)?.retry_lock_until).toBeTruthy();
+    await retryUndeliveredSubmissionWebhooks(supabase, deps);
+    await first;
+
+    expect(receiver.received).toHaveLength(1);
+  });
+
+  it('does not retry a just-failed delivery in the same cron window', async () => {
+    const receiver = await withReceiver((_req, res) => {
+      res.writeHead(500);
+      res.end('nope');
+    });
+    servers.push(receiver);
+    const { supabase } = fakeSupabase();
+    const deps = {
+      env: galwayEnv(receiver.url),
+      now: () => new Date('2026-12-29T15:00:00Z'),
+    };
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    await maybeDeliverSubmissionSyncedWebhook(supabase, SUBMISSION_ID, deps);
+    await retryUndeliveredSubmissionWebhooks(supabase, deps);
+
+    expect(receiver.received).toHaveLength(1);
+    warn.mockRestore();
+  });
+
+  it('still retries a newer failure after 20 exhausted or permanent rows', async () => {
+    const receiver = await withReceiver((_req, res) => {
+      res.writeHead(200);
+      res.end('ok');
+    });
+    servers.push(receiver);
+    const deadRows: DeliveryRow[] = Array.from({ length: SUBMISSION_WEBHOOK_RETRY_LIMIT }, (_, index) => ({
+      submission_id: `dead-${index}`,
+      brand_id: GALWAY_BRAND_ID,
+      event_id: `dead-${index}`,
+      claimed_at: `2026-12-28T15:${String(index).padStart(2, '0')}:00.000Z`,
+      delivered_at: null,
+      last_status: index % 2 === 0 ? 400 : null,
+      last_error: index % 2 === 0 ? 'HTTP 400' : 'timeout',
+      attempt_count: index % 2 === 0 ? 1 : SUBMISSION_WEBHOOK_MAX_ATTEMPTS,
+      last_attempt_at: '2026-12-28T15:00:00.000Z',
+    }));
+    const { supabase } = fakeSupabase({
+      existingClaims: [
+        ...deadRows,
+        {
+          submission_id: SUBMISSION_ID,
+          brand_id: GALWAY_BRAND_ID,
+          event_id: SUBMISSION_ID,
+          claimed_at: '2026-12-29T14:50:00.000Z',
+          delivered_at: null,
+          last_error: 'timeout',
+          attempt_count: 1,
+          last_attempt_at: '2026-12-29T14:50:00.000Z',
+        },
+      ],
+    });
+
+    await retryUndeliveredSubmissionWebhooks(supabase, {
+      env: galwayEnv(receiver.url),
+      now: () => new Date('2026-12-29T15:05:00Z'),
+    });
+
+    expect(receiver.received).toHaveLength(1);
+    expect(JSON.parse(receiver.received[0].body).event_id).toBe(SUBMISSION_ID);
   });
 });
