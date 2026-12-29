@@ -8,6 +8,7 @@ import {
   fileAwaitingDropboxCopy,
   DropboxNotConnectedError,
 } from '@/lib/dropbox';
+import { maybeDeliverSubmissionSyncedWebhook } from '@/lib/submission-webhook';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
@@ -66,7 +67,7 @@ export async function POST(req: NextRequest) {
   const { data: submission, error: subError } = await supabase
     .from('submissions')
     .select(
-      `id, batch_name, brand_id,
+      `id, batch_name, brand_id, drive_sync_status,
        brands:brand_id (id, name, dropbox_folder_path),
        submission_files (id, file_name, file_url, file_type, file_size, dropbox_path)`
     )
@@ -109,6 +110,14 @@ export async function POST(req: NextRequest) {
         drive_sync_error: null,
       })
       .eq('id', sub.id);
+
+    if (sub.drive_sync_status !== 'synced') {
+      try {
+        await maybeDeliverSubmissionSyncedWebhook(supabase, sub.id);
+      } catch (err) {
+        console.warn('Submission webhook error:', err instanceof Error ? err.message : err);
+      }
+    }
 
     return NextResponse.json({
       ok: true,
@@ -168,6 +177,14 @@ export async function POST(req: NextRequest) {
         drive_sync_error: null,
       })
       .eq('id', sub.id);
+
+    if (sub.drive_sync_status !== 'synced') {
+      try {
+        await maybeDeliverSubmissionSyncedWebhook(supabase, sub.id);
+      } catch (err) {
+        console.warn('Submission webhook error:', err instanceof Error ? err.message : err);
+      }
+    }
 
     return NextResponse.json({
       ok: true,

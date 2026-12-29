@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase-server';
 import { syncSubmissionToDropbox } from '@/lib/dropbox-sync';
+import { maybeDeliverSubmissionSyncedWebhook } from '@/lib/submission-webhook';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
@@ -170,6 +171,13 @@ async function syncOneBatch(
   }
 
   const result = await syncSubmissionToDropbox(supabase, sub, { deadlineMs });
+  if (result.status === 'synced' || result.status === 'skipped') {
+    try {
+      await maybeDeliverSubmissionSyncedWebhook(supabase, submissionId);
+    } catch (err) {
+      console.warn('Submission webhook error:', err instanceof Error ? err.message : err);
+    }
+  }
   return {
     status: result.status,
     uploaded: result.uploaded,
