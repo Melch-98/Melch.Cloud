@@ -3,6 +3,10 @@
 -- insert for the same submission fails, so concurrent sync-drive, cron
 -- retry, and admin retry cannot emit a second event.
 --
+-- Undelivered rows can be retried by /api/cron/sync-pending.
+-- attempt_count, last_attempt_at, and retry_lock_until bound those retries
+-- and stop two cron runs from sending the same claim at once.
+--
 -- Service role only. The browser never reads or writes this table.
 -- URLs and HMAC secrets stay in Vercel environment variables, not here.
 --
@@ -16,11 +20,18 @@ CREATE TABLE IF NOT EXISTS public.submission_webhook_deliveries (
   claimed_at timestamptz NOT NULL DEFAULT now(),
   delivered_at timestamptz,
   last_status integer,
-  last_error text
+  last_error text,
+  attempt_count integer NOT NULL DEFAULT 1,
+  last_attempt_at timestamptz,
+  retry_lock_until timestamptz
 );
 
 CREATE INDEX IF NOT EXISTS submission_webhook_deliveries_brand_idx
   ON public.submission_webhook_deliveries (brand_id, claimed_at DESC);
+
+CREATE INDEX IF NOT EXISTS submission_webhook_deliveries_undelivered_idx
+  ON public.submission_webhook_deliveries (claimed_at)
+  WHERE delivered_at IS NULL;
 
 ALTER TABLE public.submission_webhook_deliveries ENABLE ROW LEVEL SECURITY;
 

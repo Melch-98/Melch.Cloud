@@ -2,9 +2,11 @@
  * Per-brand outbound webhook after a creative submission finishes Dropbox
  * sync (`synced`) or a code-only partnership is marked `skipped`.
  *
- * Delivery is at-most-once per submission. A missing URL, secret, or
- * migration skips quietly. Failures are logged without secrets and never
- * thrown to the Dropbox sync caller.
+ * The first claim is once per submission. Timeouts, network errors, 5xx,
+ * 429, and a failed file read stay undelivered so `/api/cron/sync-pending`
+ * can retry the same event_id. Other 4xx responses are not retried.
+ * A missing URL, secret, or migration skips quietly. Failures are logged
+ * without secrets and never thrown to the Dropbox sync caller.
  */
 import { createHmac } from 'node:crypto';
 
@@ -14,6 +16,10 @@ type ServiceClient = any;
 export const GALWAY_BRAND_ID = '3c5cf8e2-a34e-4415-ad1f-ed4ab0827c41';
 export const SUBMISSION_WEBHOOK_EVENT = 'creative_submission.synced';
 export const SUBMISSION_WEBHOOK_TIMEOUT_MS = 2500;
+export const SUBMISSION_WEBHOOK_MAX_ATTEMPTS = 5;
+export const SUBMISSION_WEBHOOK_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+export const SUBMISSION_WEBHOOK_RETRY_LOCK_MS = 15_000;
+export const SUBMISSION_WEBHOOK_RETRY_LIMIT = 20;
 
 const FINISHED_SYNC_STATUSES = new Set(['synced', 'skipped']);
 
@@ -76,6 +82,19 @@ export type SubmissionWebhookDeps = {
   env?: Record<string, string | undefined>;
 };
 
+type DeliveryRow = {
+  submission_id: string;
+  brand_id: string;
+  event_id: string;
+  claimed_at: string;
+  delivered_at?: string | null;
+  last_status?: number | null;
+  last_error?: string | null;
+  attempt_count?: number | null;
+  last_attempt_at?: string | null;
+  retry_lock_until?: string | null;
+};
+
 export function submissionWebhookEnvSuffix(brandId: string): string {
   return brandId.replace(/-/g, '_').toUpperCase();
 }
@@ -117,6 +136,27 @@ export function configuredSubmissionWebhook(
 export function signSubmissionWebhookBody(secret: string, rawBody: string): string {
   const digest = createHmac('sha256', secret).update(rawBody, 'utf8').digest('hex');
   return `sha256=${digest}`;
+}
+
+export function isCodeOnlyPartnership(submission: {
+  partnership_delivery?: unknown;
+  ad_code?: unknown;
+}): boolean {
+  if (submission.partnership_delivery === 'ad_code') return true;
+  return typeof submission.ad_code === 'string' && submission.ad_code.trim().length > 0;
+}
+
+export function isRetryableWebhookFailure(row: {
+  delivered_at?: string | null;
+  last_status?: number | null;
+  last_error?: string | null;
+}): boolean {
+  if (row.delivered_at) return false;
+  const status = row.last_status;
+  if (typeof status === 'number' && status >= 400 && status < 500 && status !== 429) {
+    return false;
+  }
+  return true;
 }
 
 function firstBrand(
@@ -196,43 +236,91 @@ function isMissingRelation(error: { code?: string; message?: string } | null | u
   );
 }
 
+function isMissingColumn(error: { code?: string; message?: string } | null | undefined): boolean {
+  const message = error?.message || '';
+  return (
+    error?.code === '42703' ||
+    error?.code === 'PGRST204' ||
+    /attempt_count|retry_lock_until|last_attempt_at/i.test(message)
+  );
+}
+
 function isUniqueViolation(error: { code?: string; message?: string } | null | undefined): boolean {
   const message = error?.message || '';
   return error?.code === '23505' || /duplicate key|unique constraint/i.test(message);
 }
 
+function submissionIsReady(submission: {
+  drive_sync_status?: unknown;
+  partnership_delivery?: unknown;
+  ad_code?: unknown;
+}): boolean {
+  const status = String(submission.drive_sync_status || '');
+  if (!FINISHED_SYNC_STATUSES.has(status)) return false;
+  if (status === 'skipped' && !isCodeOnlyPartnership(submission)) return false;
+  return true;
+}
+
 async function claimDelivery(
   supabase: ServiceClient,
   submissionId: string,
-  brandId: string
+  brandId: string,
+  now: Date
 ): Promise<'claimed' | 'duplicate' | 'unavailable'> {
-  const { error } = await supabase.from('submission_webhook_deliveries').insert({
+  const row = {
     submission_id: submissionId,
     brand_id: brandId,
     event_id: submissionId,
-  });
+    attempt_count: 1,
+    last_attempt_at: now.toISOString(),
+  };
+  let { error } = await supabase.from('submission_webhook_deliveries').insert(row);
+  if (error && isMissingColumn(error)) {
+    ({ error } = await supabase.from('submission_webhook_deliveries').insert({
+      submission_id: submissionId,
+      brand_id: brandId,
+      event_id: submissionId,
+    }));
+  }
   if (!error) return 'claimed';
   if (isUniqueViolation(error)) return 'duplicate';
   if (isMissingRelation(error)) {
     console.warn('Submission webhook skipped: delivery table is not applied yet');
     return 'unavailable';
   }
-  console.warn(
-    'Submission webhook claim failed:',
-    error.message || 'unknown error'
-  );
+  console.warn('Submission webhook claim failed:', error.message || 'unknown error');
   return 'unavailable';
 }
 
 async function recordDeliveryResult(
   supabase: ServiceClient,
   submissionId: string,
-  patch: { delivered_at?: string | null; last_status?: number | null; last_error?: string | null }
+  patch: {
+    delivered_at?: string | null;
+    last_status?: number | null;
+    last_error?: string | null;
+    retry_lock_until?: string | null;
+  }
 ) {
   const { error } = await supabase
     .from('submission_webhook_deliveries')
     .update(patch)
     .eq('submission_id', submissionId);
+  if (error && isMissingColumn(error)) {
+    const withoutLock = {
+      delivered_at: patch.delivered_at,
+      last_status: patch.last_status,
+      last_error: patch.last_error,
+    };
+    const retry = await supabase
+      .from('submission_webhook_deliveries')
+      .update(withoutLock)
+      .eq('submission_id', submissionId);
+    if (retry.error && !isMissingRelation(retry.error)) {
+      console.warn('Submission webhook result write failed:', retry.error.message || 'unknown error');
+    }
+    return;
+  }
   if (error && !isMissingRelation(error)) {
     console.warn('Submission webhook result write failed:', error.message || 'unknown error');
   }
@@ -273,8 +361,86 @@ async function postWebhook(
   }
 }
 
+async function loadSubmission(supabase: ServiceClient, submissionId: string) {
+  return supabase
+    .from('submissions')
+    .select(
+      `id, brand_id, batch_name, creative_type, platform, batch_status,
+       is_carousel, is_flexible, is_whitelist, creator_name, creator_social_handle,
+       partnership_delivery, ad_code, landing_page_url, copy_headline, copy_body, copy_title, copy_cta,
+       notes, file_count, drive_sync_status, drive_folder_url, created_at,
+       brands:brand_id (id, slug, name)`
+    )
+    .eq('id', submissionId)
+    .single();
+}
+
+async function sendClaimedWebhook(
+  supabase: ServiceClient,
+  submission: Record<string, unknown>,
+  deps: SubmissionWebhookDeps
+): Promise<void> {
+  const submissionId = String(submission.id);
+  const brand = firstBrand(
+    submission.brands as
+      | { id?: string; slug?: string; name?: string }
+      | Array<{ id?: string; slug?: string; name?: string }>
+      | null
+  );
+  if (!brand) return;
+
+  const env = deps.env ?? process.env;
+  const config = configuredSubmissionWebhook(brand.id, env);
+  if (!config) return;
+
+  const { data: files, error: filesError } = await supabase
+    .from('submission_files')
+    .select(
+      'id, file_name, original_file_name, file_type, aspect_ratio, width, height, file_url, dropbox_path, product_name, ad_name'
+    )
+    .eq('submission_id', submissionId)
+    .order('created_at', { ascending: true });
+
+  if (filesError) {
+    await recordDeliveryResult(supabase, submissionId, {
+      last_error: 'file read failed',
+      retry_lock_until: null,
+    });
+    console.warn('Submission webhook file read failed; cron can retry');
+    return;
+  }
+
+  const payload = buildSubmissionWebhookPayload({
+    brand,
+    submission,
+    files: files || [],
+    sentAt: (deps.now ?? (() => new Date()))(),
+  });
+  const rawBody = JSON.stringify(payload);
+  const result = await postWebhook(config, rawBody, deps);
+
+  if (result.ok) {
+    await recordDeliveryResult(supabase, submissionId, {
+      delivered_at: (deps.now ?? (() => new Date()))().toISOString(),
+      last_status: result.status,
+      last_error: null,
+      retry_lock_until: null,
+    });
+    return;
+  }
+
+  await recordDeliveryResult(supabase, submissionId, {
+    last_status: result.status,
+    last_error: result.error,
+    retry_lock_until: null,
+  });
+  console.warn(
+    `Submission webhook delivery failed for ${submissionId}: ${result.error || 'unknown error'}`
+  );
+}
+
 /**
- * POST the finished submission to the brand webhook, once.
+ * POST the finished submission to the brand webhook.
  * Safe to call from every Dropbox completion path. Never throws.
  */
 export async function maybeDeliverSubmissionSyncedWebhook(
@@ -284,20 +450,10 @@ export async function maybeDeliverSubmissionSyncedWebhook(
 ): Promise<void> {
   try {
     const env = deps.env ?? process.env;
-    const { data: submission, error: submissionError } = await supabase
-      .from('submissions')
-      .select(
-        `id, brand_id, batch_name, creative_type, platform, batch_status,
-         is_carousel, is_flexible, is_whitelist, creator_name, creator_social_handle,
-         ad_code, landing_page_url, copy_headline, copy_body, copy_title, copy_cta,
-         notes, file_count, drive_sync_status, drive_folder_url, created_at,
-         brands:brand_id (id, slug, name)`
-      )
-      .eq('id', submissionId)
-      .single();
+    const { data: submission, error: submissionError } = await loadSubmission(supabase, submissionId);
 
     if (submissionError || !submission) return;
-    if (!FINISHED_SYNC_STATUSES.has(String(submission.drive_sync_status || ''))) return;
+    if (!submissionIsReady(submission)) return;
 
     const brand = firstBrand(submission.brands);
     if (!brand) return;
@@ -305,53 +461,110 @@ export async function maybeDeliverSubmissionSyncedWebhook(
     const config = configuredSubmissionWebhook(brand.id, env);
     if (!config) return;
 
-    const claim = await claimDelivery(supabase, submissionId, brand.id);
+    const now = (deps.now ?? (() => new Date()))();
+    const claim = await claimDelivery(supabase, submissionId, brand.id, now);
     if (claim !== 'claimed') return;
 
-    const { data: files, error: filesError } = await supabase
-      .from('submission_files')
-      .select(
-        'id, file_name, original_file_name, file_type, aspect_ratio, width, height, file_url, dropbox_path, product_name, ad_name'
-      )
-      .eq('submission_id', submissionId)
-      .order('created_at', { ascending: true });
-
-    if (filesError) {
-      await recordDeliveryResult(supabase, submissionId, {
-        last_error: 'file read failed',
-      });
-      console.warn('Submission webhook skipped after claim: file read failed');
-      return;
-    }
-
-    const payload = buildSubmissionWebhookPayload({
-      brand,
-      submission,
-      files: files || [],
-      sentAt: (deps.now ?? (() => new Date()))(),
-    });
-    const rawBody = JSON.stringify(payload);
-    const result = await postWebhook(config, rawBody, deps);
-
-    if (result.ok) {
-      await recordDeliveryResult(supabase, submissionId, {
-        delivered_at: (deps.now ?? (() => new Date()))().toISOString(),
-        last_status: result.status,
-        last_error: null,
-      });
-      return;
-    }
-
-    await recordDeliveryResult(supabase, submissionId, {
-      last_status: result.status,
-      last_error: result.error,
-    });
-    console.warn(
-      `Submission webhook delivery failed for ${submissionId}: ${result.error || 'unknown error'}`
-    );
+    await sendClaimedWebhook(supabase, submission, deps);
   } catch (err) {
     console.warn(
       'Submission webhook error:',
+      err instanceof Error ? err.message : 'unknown error'
+    );
+  }
+}
+
+async function lockRetryClaim(
+  supabase: ServiceClient,
+  row: DeliveryRow,
+  now: Date
+): Promise<boolean> {
+  const attemptCount = row.attempt_count ?? 1;
+  if (attemptCount >= SUBMISSION_WEBHOOK_MAX_ATTEMPTS) return false;
+  const claimedAt = Date.parse(row.claimed_at);
+  if (!Number.isFinite(claimedAt) || now.getTime() - claimedAt > SUBMISSION_WEBHOOK_MAX_AGE_MS) {
+    return false;
+  }
+  if (row.retry_lock_until && Date.parse(row.retry_lock_until) > now.getTime()) {
+    return false;
+  }
+
+  const lockUntil = new Date(now.getTime() + SUBMISSION_WEBHOOK_RETRY_LOCK_MS).toISOString();
+  const { data, error } = await supabase
+    .from('submission_webhook_deliveries')
+    .update({
+      attempt_count: attemptCount + 1,
+      last_attempt_at: now.toISOString(),
+      retry_lock_until: lockUntil,
+    })
+    .eq('submission_id', row.submission_id)
+    .eq('attempt_count', attemptCount)
+    .is('delivered_at', null)
+    .or(`retry_lock_until.is.null,retry_lock_until.lt.${now.toISOString()}`)
+    .select('submission_id')
+    .maybeSingle();
+
+  if (error) {
+    if (!isMissingRelation(error) && !isMissingColumn(error)) {
+      console.warn('Submission webhook retry lock failed:', error.message || 'unknown error');
+    }
+    return false;
+  }
+  return Boolean(data?.submission_id);
+}
+
+/**
+ * Retry undelivered claims. Called from /api/cron/sync-pending.
+ * Never throws.
+ */
+export async function retryUndeliveredSubmissionWebhooks(
+  supabase: ServiceClient,
+  deps: SubmissionWebhookDeps = {}
+): Promise<void> {
+  try {
+    const now = (deps.now ?? (() => new Date()))();
+    const { data, error } = await supabase
+      .from('submission_webhook_deliveries')
+      .select(
+        'submission_id, brand_id, event_id, claimed_at, delivered_at, last_status, last_error, attempt_count, last_attempt_at, retry_lock_until'
+      )
+      .is('delivered_at', null)
+      .order('claimed_at', { ascending: true })
+      .limit(SUBMISSION_WEBHOOK_RETRY_LIMIT);
+
+    if (error) {
+      if (!isMissingRelation(error) && !isMissingColumn(error)) {
+        console.warn('Submission webhook retry query failed:', error.message || 'unknown error');
+      }
+      return;
+    }
+
+    for (const row of (data || []) as DeliveryRow[]) {
+      try {
+        if (!isRetryableWebhookFailure(row)) continue;
+        const locked = await lockRetryClaim(supabase, row, now);
+        if (!locked) continue;
+
+        const { data: submission, error: submissionError } = await loadSubmission(
+          supabase,
+          row.submission_id
+        );
+        if (submissionError || !submission || !submissionIsReady(submission)) {
+          await recordDeliveryResult(supabase, row.submission_id, { retry_lock_until: null });
+          continue;
+        }
+
+        await sendClaimedWebhook(supabase, submission, deps);
+      } catch (err) {
+        console.warn(
+          'Submission webhook retry error:',
+          err instanceof Error ? err.message : 'unknown error'
+        );
+      }
+    }
+  } catch (err) {
+    console.warn(
+      'Submission webhook retry error:',
       err instanceof Error ? err.message : 'unknown error'
     );
   }

@@ -4,9 +4,13 @@ import { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   GALWAY_BRAND_ID,
+  SUBMISSION_WEBHOOK_MAX_ATTEMPTS,
   buildSubmissionWebhookPayload,
   configuredSubmissionWebhook,
+  isCodeOnlyPartnership,
+  isRetryableWebhookFailure,
   maybeDeliverSubmissionSyncedWebhook,
+  retryUndeliveredSubmissionWebhooks,
   signSubmissionWebhookBody,
   submissionWebhookEnvSuffix,
 } from '@/lib/submission-webhook';
@@ -19,9 +23,13 @@ type DeliveryRow = {
   submission_id: string;
   brand_id: string;
   event_id: string;
+  claimed_at: string;
   delivered_at?: string | null;
   last_status?: number | null;
   last_error?: string | null;
+  attempt_count?: number | null;
+  last_attempt_at?: string | null;
+  retry_lock_until?: string | null;
 };
 
 function galwayEnv(url: string): Record<string, string | undefined> {
@@ -45,6 +53,7 @@ function sampleSubmission(overrides: Record<string, unknown> = {}) {
     is_whitelist: false,
     creator_name: '',
     creator_social_handle: null,
+    partnership_delivery: null,
     ad_code: null,
     landing_page_url: 'https://galwaybaygolf.com/pages/stocking-stuffer-event#vip-tier-final-sale',
     copy_headline: null,
@@ -82,18 +91,26 @@ function fakeSupabase(options: {
   files?: Array<Record<string, unknown>>;
   missingTable?: boolean;
   claimDelayMs?: number;
+  filesError?: boolean;
+  existingClaims?: DeliveryRow[];
 } = {}) {
   const claims = new Map<string, DeliveryRow>();
+  for (const row of options.existingClaims || []) claims.set(row.submission_id, { ...row });
   const submission = options.submission === undefined ? sampleSubmission() : options.submission;
   const files = options.files ?? [sampleFile()];
 
   const supabase = {
     from(table: string) {
       const filters: Record<string, unknown> = {};
+      const nullFilters = new Set<string>();
       let patch: Record<string, unknown> | null = null;
       let inserted: Record<string, unknown> | null = null;
+      let selecting = false;
       const api: Record<string, unknown> = {};
-      api.select = () => api;
+      api.select = () => {
+        selecting = true;
+        return api;
+      };
       api.insert = (value: Record<string, unknown>) => {
         inserted = value;
         return api;
@@ -106,7 +123,38 @@ function fakeSupabase(options: {
         filters[column] = value;
         return api;
       };
+      api.is = (column: string, value: unknown) => {
+        if (value === null) nullFilters.add(column);
+        return api;
+      };
+      api.or = (clause: string) => {
+        filters.or = clause;
+        return api;
+      };
       api.order = () => api;
+      api.limit = () => api;
+      api.maybeSingle = async () => {
+        if (table === 'submission_webhook_deliveries' && patch) {
+          const id = String(filters.submission_id);
+          const row = claims.get(id);
+          if (!row) return { data: null, error: null };
+          if (filters.attempt_count !== undefined && row.attempt_count !== filters.attempt_count) {
+            return { data: null, error: null };
+          }
+          if (nullFilters.has('delivered_at') && row.delivered_at) {
+            return { data: null, error: null };
+          }
+          if (typeof filters.or === 'string' && row.retry_lock_until) {
+            const before = String(filters.or).split('retry_lock_until.lt.')[1];
+            if (before && Date.parse(row.retry_lock_until) >= Date.parse(before)) {
+              return { data: null, error: null };
+            }
+          }
+          Object.assign(row, patch);
+          return { data: { submission_id: id }, error: null };
+        }
+        return { data: null, error: null };
+      };
       api.single = async () => {
         if (table === 'submissions') {
           if (!submission || submission.id !== filters.id) {
@@ -119,6 +167,7 @@ function fakeSupabase(options: {
       api.then = (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) => {
         const run = async () => {
           if (table === 'submission_files') {
+            if (options.filesError) return { data: null, error: { message: 'file read failed' } };
             return { data: files, error: null };
           }
           if (table === 'submission_webhook_deliveries' && inserted) {
@@ -132,7 +181,15 @@ function fakeSupabase(options: {
             if (claims.has(id)) {
               return { data: null, error: { code: '23505', message: 'duplicate key value violates unique constraint' } };
             }
-            claims.set(id, inserted as DeliveryRow);
+            claims.set(id, {
+              submission_id: id,
+              brand_id: String(inserted.brand_id),
+              event_id: String(inserted.event_id),
+              claimed_at: String(inserted.claimed_at || '2026-12-29T15:00:00.000Z'),
+              delivered_at: null,
+              attempt_count: typeof inserted.attempt_count === 'number' ? inserted.attempt_count : 1,
+              last_attempt_at: typeof inserted.last_attempt_at === 'string' ? inserted.last_attempt_at : null,
+            });
             if (options.claimDelayMs) {
               await new Promise((wait) => setTimeout(wait, options.claimDelayMs));
             }
@@ -144,6 +201,12 @@ function fakeSupabase(options: {
             if (row) Object.assign(row, patch);
             return { data: null, error: null };
           }
+          if (table === 'submission_webhook_deliveries' && selecting) {
+            const rows = Array.from(claims.values()).filter((row) =>
+              nullFilters.has('delivered_at') ? !row.delivered_at : true
+            );
+            return { data: rows, error: null };
+          }
           return { data: null, error: null };
         };
         return run().then(resolve, reject);
@@ -152,7 +215,7 @@ function fakeSupabase(options: {
     },
   };
 
-  return { supabase, claims };
+  return { supabase, claims, submission };
 }
 
 async function readBody(req: IncomingMessage): Promise<string> {
@@ -238,6 +301,13 @@ describe('submission webhook payload and signature', () => {
       `${GALWAY_BRAND_ID}/GAL_261223_0002/2f332d9b-5978-4d44-a360-d9fb91d359b4.png`
     );
     expect(payload.files[0].dropbox_path).toContain('GAL_261223_0002');
+  });
+
+  it('treats only ad-code partnerships as code-only', () => {
+    expect(isCodeOnlyPartnership({ partnership_delivery: 'ad_code' })).toBe(true);
+    expect(isCodeOnlyPartnership({ ad_code: 'ABC123' })).toBe(true);
+    expect(isCodeOnlyPartnership({ partnership_delivery: 'files', ad_code: null })).toBe(false);
+    expect(isCodeOnlyPartnership({ ad_code: '  ' })).toBe(false);
   });
 });
 
@@ -351,6 +421,7 @@ describe('maybeDeliverSubmissionSyncedWebhook', () => {
       submission: sampleSubmission({
         drive_sync_status: 'skipped',
         is_whitelist: true,
+        partnership_delivery: 'ad_code',
         file_count: 0,
         ad_code: 'ABC123',
       }),
@@ -362,6 +433,35 @@ describe('maybeDeliverSubmissionSyncedWebhook', () => {
     });
     expect(receiver.received).toHaveLength(1);
     expect(JSON.parse(receiver.received[0].body).submission.drive_sync_status).toBe('skipped');
+  });
+
+  it('does not claim a skipped file batch that has no files yet', async () => {
+    const receiver = await withReceiver((_req, res) => {
+      res.writeHead(200);
+      res.end('ok');
+    });
+    servers.push(receiver);
+    const harness = fakeSupabase({
+      submission: sampleSubmission({
+        drive_sync_status: 'skipped',
+        file_count: 1,
+        partnership_delivery: null,
+        ad_code: null,
+      }),
+      files: [],
+    });
+
+    await maybeDeliverSubmissionSyncedWebhook(harness.supabase, SUBMISSION_ID, {
+      env: galwayEnv(receiver.url),
+    });
+    expect(receiver.received).toHaveLength(0);
+    expect(harness.claims.size).toBe(0);
+
+    harness.submission!.drive_sync_status = 'synced';
+    await maybeDeliverSubmissionSyncedWebhook(harness.supabase, SUBMISSION_ID, {
+      env: galwayEnv(receiver.url),
+    });
+    expect(receiver.received).toHaveLength(1);
   });
 
   it('swallows a failing receiver and keeps the claim', async () => {
@@ -380,6 +480,7 @@ describe('maybeDeliverSubmissionSyncedWebhook', () => {
     ).resolves.toBeUndefined();
 
     expect(claims.get(SUBMISSION_ID)?.last_error).toBe('HTTP 500');
+    expect(claims.get(SUBMISSION_ID)?.delivered_at).toBeFalsy();
     expect(warn.mock.calls.flat().join(' ')).not.toContain(TEST_SECRET);
     warn.mockRestore();
   });
@@ -415,5 +516,162 @@ describe('maybeDeliverSubmissionSyncedWebhook', () => {
 
     expect(fetchImpl).not.toHaveBeenCalled();
     warn.mockRestore();
+  });
+});
+
+describe('retryUndeliveredSubmissionWebhooks', () => {
+  it('retries a timeout with the same event_id', async () => {
+    const receiver = await withReceiver((_req, res) => {
+      res.writeHead(200);
+      res.end('ok');
+    });
+    servers.push(receiver);
+    const { supabase, claims } = fakeSupabase({
+      existingClaims: [
+        {
+          submission_id: SUBMISSION_ID,
+          brand_id: GALWAY_BRAND_ID,
+          event_id: SUBMISSION_ID,
+          claimed_at: '2026-12-29T15:00:00.000Z',
+          delivered_at: null,
+          last_status: null,
+          last_error: 'timeout',
+          attempt_count: 1,
+        },
+      ],
+    });
+
+    await retryUndeliveredSubmissionWebhooks(supabase, {
+      env: galwayEnv(receiver.url),
+      now: () => new Date('2026-12-29T15:05:00Z'),
+    });
+
+    expect(receiver.received).toHaveLength(1);
+    expect(JSON.parse(receiver.received[0].body).event_id).toBe(SUBMISSION_ID);
+    expect(claims.get(SUBMISSION_ID)?.delivered_at).toBe('2026-12-29T15:05:00.000Z');
+    expect(claims.get(SUBMISSION_ID)?.attempt_count).toBe(2);
+  });
+
+  it('retries a failed file read and a 429, and leaves a 400 alone', async () => {
+    expect(isRetryableWebhookFailure({ last_error: 'file read failed' })).toBe(true);
+    expect(isRetryableWebhookFailure({ last_status: 429, last_error: 'HTTP 429' })).toBe(true);
+    expect(isRetryableWebhookFailure({ last_status: 503, last_error: 'HTTP 503' })).toBe(true);
+    expect(isRetryableWebhookFailure({ last_status: 400, last_error: 'HTTP 400' })).toBe(false);
+    expect(isRetryableWebhookFailure({ last_status: 404, last_error: 'HTTP 404' })).toBe(false);
+  });
+
+  it('does not retry a 400 response', async () => {
+    const receiver = await withReceiver((_req, res) => {
+      res.writeHead(200);
+      res.end('ok');
+    });
+    servers.push(receiver);
+    const { supabase } = fakeSupabase({
+      existingClaims: [
+        {
+          submission_id: SUBMISSION_ID,
+          brand_id: GALWAY_BRAND_ID,
+          event_id: SUBMISSION_ID,
+          claimed_at: '2026-12-29T15:00:00.000Z',
+          delivered_at: null,
+          last_status: 400,
+          last_error: 'HTTP 400',
+          attempt_count: 1,
+        },
+      ],
+    });
+
+    await retryUndeliveredSubmissionWebhooks(supabase, {
+      env: galwayEnv(receiver.url),
+      now: () => new Date('2026-12-29T15:05:00Z'),
+    });
+    expect(receiver.received).toHaveLength(0);
+  });
+
+  it('stops after the attempt cap', async () => {
+    const receiver = await withReceiver((_req, res) => {
+      res.writeHead(200);
+      res.end('ok');
+    });
+    servers.push(receiver);
+    const { supabase } = fakeSupabase({
+      existingClaims: [
+        {
+          submission_id: SUBMISSION_ID,
+          brand_id: GALWAY_BRAND_ID,
+          event_id: SUBMISSION_ID,
+          claimed_at: '2026-12-29T15:00:00.000Z',
+          delivered_at: null,
+          last_error: 'timeout',
+          attempt_count: SUBMISSION_WEBHOOK_MAX_ATTEMPTS,
+        },
+      ],
+    });
+
+    await retryUndeliveredSubmissionWebhooks(supabase, {
+      env: galwayEnv(receiver.url),
+      now: () => new Date('2026-12-29T15:05:00Z'),
+    });
+    expect(receiver.received).toHaveLength(0);
+  });
+
+  it('lets only one of two concurrent cron retries send', async () => {
+    const receiver = await withReceiver((_req, res) => {
+      res.writeHead(200);
+      res.end('ok');
+    });
+    servers.push(receiver);
+    const { supabase } = fakeSupabase({
+      existingClaims: [
+        {
+          submission_id: SUBMISSION_ID,
+          brand_id: GALWAY_BRAND_ID,
+          event_id: SUBMISSION_ID,
+          claimed_at: '2026-12-29T15:00:00.000Z',
+          delivered_at: null,
+          last_error: 'timeout',
+          attempt_count: 1,
+        },
+      ],
+    });
+    const deps = {
+      env: galwayEnv(receiver.url),
+      now: () => new Date('2026-12-29T15:05:00Z'),
+    };
+
+    await Promise.all([
+      retryUndeliveredSubmissionWebhooks(supabase, deps),
+      retryUndeliveredSubmissionWebhooks(supabase, deps),
+    ]);
+
+    expect(receiver.received).toHaveLength(1);
+  });
+
+  it('does not send again while another retry still holds the lock', async () => {
+    const receiver = await withReceiver((_req, res) => {
+      res.writeHead(200);
+      res.end('ok');
+    });
+    servers.push(receiver);
+    const { supabase } = fakeSupabase({
+      existingClaims: [
+        {
+          submission_id: SUBMISSION_ID,
+          brand_id: GALWAY_BRAND_ID,
+          event_id: SUBMISSION_ID,
+          claimed_at: '2026-12-29T15:00:00.000Z',
+          delivered_at: null,
+          last_error: 'timeout',
+          attempt_count: 2,
+          retry_lock_until: '2026-12-29T15:05:10.000Z',
+        },
+      ],
+    });
+
+    await retryUndeliveredSubmissionWebhooks(supabase, {
+      env: galwayEnv(receiver.url),
+      now: () => new Date('2026-12-29T15:05:00Z'),
+    });
+    expect(receiver.received).toHaveLength(0);
   });
 });
