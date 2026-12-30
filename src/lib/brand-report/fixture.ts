@@ -61,7 +61,7 @@ function monthsFrom(spendByMonth: number[], purchasesByMonth: number[], cpm: num
 
 function mintierAds(): FixtureAd[] {
   return [
-    ad('t1', 'AlexaConlon_FOREHEADHALO_trybe=a1', 'trybe', 'Video', 'forehead-halo-collagen', 'Forehead Halo (collagen)', false, 'alexaconlon', 'Alexa Conlon',
+    ad('t1', 'AlexaConlon_FOREHEADHALO_trybe=a1', 'trybe', 'Video', 'forehead-halo-collagen', 'HYALURONIC ACID FACE TAPE TRIO', false, 'alexaconlon', 'alexaconlon',
       monthsFrom([0, 0, 0, 0, 0, 0, 40, 420, 780, 1200, 1450, 305], [0, 0, 0, 0, 0, 0, 1, 6, 11, 18, 22, 5], 32, 0.017, 1.87)),
     ad('t2', 'TaygenMcallister_EYEDREAM_trybe=b2', 'trybe', 'Video', 'eye-dream-ha', 'Eye Dream (HA)', false, 'taygen', 'Taygen Mcallister',
       monthsFrom([0, 0, 0, 0, 0, 0, 20, 180, 260, 310, 280, 152], [0, 0, 0, 0, 0, 0, 0, 3, 4, 5, 4, 2], 34, 0.016, 1.91)),
@@ -69,6 +69,10 @@ function mintierAds(): FixtureAd[] {
       monthsFrom([0, 0, 0, 0, 0, 0, 14, 90, 140, 180, 210, 41], [0, 0, 0, 0, 0, 0, 0, 1, 2, 2, 2, 0], 33, 0.015, 1.42)),
     ad('t4', 'KayleyWand_MOUTHTAPE_trybe=d4', 'trybe', 'Video', 'collagen-mouth-tape', 'Collagen Mouth Tape', false, 'kayley', 'Kayley Wand',
       monthsFrom([0, 0, 0, 0, 0, 0, 0, 40, 80, 90, 70, 18], [0, 0, 0, 0, 0, 0, 0, 1, 2, 2, 1, 0], 31, 0.018, 2.3)),
+    ad('t5', 'Sofiaand Stefan_MOUTHTAPE_trybe=e5', 'trybe', 'Video', 'other:creators.shopmintier.com/new-years-sale', 'Other: creators.shopmintier.com/new-years-sale', false, 'sofiaandstefan', 'sofiaandstefan',
+      monthsFrom([0, 0, 0, 0, 0, 0, 0, 0, 0, 30, 40, 12], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 30, 0.012, 0)),
+    ad('t6', 'ShannonNewlands_PATCHES_trybe=f6', 'trybe', 'Video', 'collection:ha-early-access', 'Collection: Ha Early Access', false, 'shannonnewlands', '',
+      monthsFrom([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 20, 8], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0], 28, 0.01, 0)),
     ad('u1', 'partner_creator_WHITELISTING_halo', 'ugc', 'Video', 'forehead-halo-ha', 'Forehead Halo (HA)', true, 'partnerone', 'Partner One',
       monthsFrom([80, 60, 90, 120, 70, 50, 90, 200, 280, 420, 510, 260], [1, 1, 1, 2, 1, 1, 1, 3, 4, 5, 6, 3], 33, 0.014, 1.6)),
     ad('u2', 'inhouse_ugc_selfie_dream', 'ugc', 'Video', 'eye-dream-ha', 'Eye Dream (HA)', false, null, 'In-house UGC',
@@ -117,7 +121,7 @@ function expand(ads: FixtureAd[], currency: string): { days: InsightDay[]; creat
       format: item.format,
       productKey: item.productKey,
       productLabel: item.productLabel,
-      productKind: 'product',
+      productKind: item.productKey.startsWith('other:') ? 'other' : item.productKey.startsWith('collection:') ? 'collection' : 'product',
       cardProducts: [],
       thumbnailUrl: item.adId === 't1' ? 'https://example.invalid/broken-thumb.jpg' : null,
       isPartnershipAd: item.partnership,

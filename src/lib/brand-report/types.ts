@@ -67,6 +67,7 @@ export interface ClassifiedAd {
   format: ReportFormat;
   productKey: string;
   productLabel: string;
+  realProduct: boolean;
   thumbnailUrl: string | null;
   isPartnershipAd: boolean;
   creatorKey: string;
@@ -123,6 +124,7 @@ export interface LeaderboardRow {
   cpa: number | null;
   purchases: number;
   roas: number | null;
+  purchaseValue: number;
   submissions: number;
   productLabel: string;
 }
@@ -130,11 +132,13 @@ export interface LeaderboardRow {
 export interface ProductBar {
   productKey: string;
   productLabel: string;
+  realProduct: boolean;
   spend: number;
   share: number;
   cpa: number | null;
   roas: number | null;
   purchases: number;
+  purchaseValue: number;
   ads: number;
 }
 

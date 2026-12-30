@@ -25,6 +25,7 @@ export default function ReportView({ report }: { report: BrandReport }) {
   const pct = (value: number | null | undefined) => (value == null ? 'n/a' : `${(value * 100).toFixed(2)}%`);
   const count = (value: number, one: string, many: string) => `${fmt.numFull(value)} ${value === 1 ? one : many}`;
   const roas = (value: number | null | undefined) => (value == null ? 'n/a' : `${value.toFixed(2)}×`);
+  const whole = (value: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: report.currency || 'USD', maximumFractionDigits: 0 }).format(value);
 
   return (
     <div
@@ -76,8 +77,8 @@ export default function ReportView({ report }: { report: BrandReport }) {
           <Kpi theme={theme} value={money(report.groups.ugc.cpa)} label="UGC cost per purchase" note={`In-house & partner UGC · ${money(report.groups.ugc.spend, true)} spend · ${roas(report.groups.ugc.roas)} ROAS`} />
           <Kpi theme={theme} value={fmt.numFull(report.trybeCreators)} label="Trybe creators with spend" note={`${count(report.trybeAds, 'Trybe ad', 'Trybe ads')} ran`} />
           <Kpi theme={theme} value={pct(topFiveShare(report))} label="Trybe spend on the top 5 creators" note="Share of all Trybe spend" />
-          <Kpi theme={theme} value={`${report.groups.trybe.winners} / ${report.groups.trybe.ads}`} label="Trybe winners" note={`${pct(report.groups.trybe.hitRate)} hit rate · past $500`} />
-          <Kpi theme={theme} value={`${report.groups.ugc.winners} / ${report.groups.ugc.ads}`} label="UGC winners" note={`${pct(report.groups.ugc.hitRate)} hit rate · past $500`} />
+          <Kpi theme={theme} value={`${fmt.numFull(report.groups.trybe.winners)} / ${fmt.numFull(report.groups.trybe.ads)}`} label="Trybe winners" note={`${pct(report.groups.trybe.hitRate)} hit rate · past ${whole(500)}`} />
+          <Kpi theme={theme} value={`${fmt.numFull(report.groups.ugc.winners)} / ${fmt.numFull(report.groups.ugc.ads)}`} label="UGC winners" note={`${pct(report.groups.ugc.hitRate)} hit rate · past ${whole(500)}`} />
         </section>
 
         <Section kicker="01 · The split · Meta, 7-day click only" title="Trybe, UGC and everything else," italic="side by side." theme={theme} fonts={fonts} body={report.summaries.split} />
@@ -144,8 +145,8 @@ export default function ReportView({ report }: { report: BrandReport }) {
                   </td>
                   <td className="whitespace-nowrap px-2 py-3 tabular-nums">{fmt.numFull(row.purchases)}</td>
                   <td className="whitespace-nowrap px-2 py-3 tabular-nums">{roas(row.roas)}</td>
-                  <td className="whitespace-nowrap px-2 py-3 tabular-nums">{row.submissions}</td>
-                  <td className="px-2 py-3"><span className="line-clamp-2">{row.productLabel}</span></td>
+                  <td className="whitespace-nowrap px-2 py-3 tabular-nums">{fmt.numFull(row.submissions)}</td>
+                  <td className="px-2 py-3"><span className="line-clamp-2 break-words" title={row.productLabel}>{row.productLabel}</span></td>
                 </tr>
               ))}
             </tbody>
@@ -169,9 +170,9 @@ export default function ReportView({ report }: { report: BrandReport }) {
                 <Stat label="Per purchase" value={row.purchases ? money(row.cpa) : '—'} muted={theme.muted} />
                 <Stat label="Purchases" value={fmt.numFull(row.purchases)} muted={theme.muted} />
                 <Stat label="ROAS" value={roas(row.roas)} muted={theme.muted} />
-                <Stat label="Submissions" value={String(row.submissions)} muted={theme.muted} />
+                <Stat label="Submissions" value={fmt.numFull(row.submissions)} muted={theme.muted} />
               </dl>
-              <p className="mt-2 text-xs" style={{ color: theme.muted }}>{row.productLabel}</p>
+              <p className="mt-2 line-clamp-2 text-xs" style={{ color: theme.muted }} title={row.productLabel}>{row.productLabel}</p>
             </article>
           ))}
         </div>
@@ -191,7 +192,9 @@ export default function ReportView({ report }: { report: BrandReport }) {
                 <div className="h-full rounded-full" style={{ width: `${Math.max(4, product.share * 100)}%`, background: theme.accent }} />
               </div>
               <p className="mt-1 text-xs" style={{ color: theme.muted }}>
-                {product.purchases ? `${money(product.cpa)} per purchase` : 'No purchases'} · {roas(product.roas)} ROAS · {count(product.purchases, 'purchase', 'purchases')} · {count(product.ads, 'ad', 'ads')}
+                {product.purchases
+                  ? `${money(product.cpa)} per purchase · ${product.purchaseValue === 0 ? 'purchase value missing' : `${roas(product.roas)} ROAS`} · ${count(product.purchases, 'purchase', 'purchases')} · ${count(product.ads, 'ad', 'ads')}`
+                  : `No purchases · ${count(product.ads, 'ad', 'ads')}`}
               </p>
             </div>
           ))}
@@ -274,12 +277,12 @@ function GroupCard({
       <dl className="mt-4 grid grid-cols-3 gap-3 text-sm">
         <Stat label="Spend" value={money(stats.spend, true)} muted={theme.muted} />
         <Stat label="ROAS" value={roas(stats.roas)} muted={theme.muted} />
-        <Stat label="Purchases" value={String(Math.round(stats.purchases))} muted={theme.muted} />
+        <Stat label="Purchases" value={new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(stats.purchases)} muted={theme.muted} />
         <Stat label="Outbound CTR" value={pct(stats.outboundCtr)} muted={theme.muted} />
         <Stat label="CPM" value={money(stats.cpm)} muted={theme.muted} />
-        <Stat label="Creatives" value={String(stats.ads)} muted={theme.muted} />
-        <Stat label="Past $500" value={pct(stats.pastFloorShare)} muted={theme.muted} />
-        <Stat label="Winners" value={String(stats.winners)} muted={theme.muted} />
+        <Stat label="Creatives" value={new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(stats.ads)} muted={theme.muted} />
+        <Stat label={`Past ${new Intl.NumberFormat('en-US', { style: 'currency', currency: report.currency || 'USD', maximumFractionDigits: 0 }).format(500)}`} value={pct(stats.pastFloorShare)} muted={theme.muted} />
+        <Stat label="Winners" value={new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(stats.winners)} muted={theme.muted} />
       </dl>
       <p className="mt-4 text-xs leading-5" style={{ color: theme.muted }}>{note}</p>
     </div>
@@ -311,9 +314,9 @@ function CheapCard({
       ) : (
         <ol className="mt-3 space-y-2">
           {rows.slice(0, 5).map((row, index) => (
-            <li key={row.key} className="flex items-baseline justify-between gap-3 text-sm">
-              <span>{index + 1}. {row.label}</span>
-              <span className="tabular-nums" style={{ color: theme.muted }}>{money(row.cpa)} · {row.ads === 1 ? '1 ad' : `${row.ads} ads`}</span>
+            <li key={row.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 text-sm">
+              <span className="min-w-0 break-words" title={row.label}>{index + 1}. {row.label}</span>
+              <span className="whitespace-nowrap tabular-nums" style={{ color: theme.muted }}>{money(row.cpa)} · {row.ads === 1 ? '1 ad' : `${new Intl.NumberFormat('en-US').format(row.ads)} ads`}</span>
             </li>
           ))}
         </ol>

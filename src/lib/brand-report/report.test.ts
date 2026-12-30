@@ -18,6 +18,35 @@ describe('report summaries and windows', () => {
     expect(report?.summaries.hero).toMatch(/\$|CA\$/);
     expect(report?.groups.trybe.ads).toBeGreaterThan(0);
     expect(report?.leaderboard[0]?.creatorName).toBeTruthy();
+    expect(report?.summaries.hero).toContain('CA$500');
+    expect(report?.summaries.hero).not.toContain('spent $500');
+    expect(report?.leaderboard.some((row) => row.creatorName === 'Alexa Conlon')).toBe(true);
+    expect(report?.leaderboard.some((row) => row.creatorName === 'Sofia and Stefan')).toBe(true);
+  });
+
+  it('counts distinct Trybe submission ids and leaves a missing purchase value out of ROAS', () => {
+    const report = buildBrandReport({
+      brandName: 'Mintier',
+      brandSlug: 'mintier',
+      theme: DEFAULT_REPORT_THEME,
+      range: { from: '2026-01-01', to: '2026-01-31', year: 2026, partialYear: true },
+      days: [
+        { adId: '1', day: '2026-01-02', adName: 'AlexaConlon_HALO_trybe=sub1', spend: 40, impressions: 100, outboundClicks: 2, purchases: 1, purchaseValue: 0, cpm: 10, currency: 'CAD' },
+        { adId: '2', day: '2026-01-03', adName: 'AlexaConlon_HALO_trybe=sub1', spend: 20, impressions: 80, outboundClicks: 1, purchases: 0, purchaseValue: 0, cpm: 10, currency: 'CAD' },
+        { adId: '3', day: '2026-01-04', adName: 'AlexaConlon_HALO_trybe=sub2', spend: 10, impressions: 40, outboundClicks: 1, purchases: 0, purchaseValue: 0, cpm: 10, currency: 'CAD' },
+      ],
+      creatives: [
+        { adId: '1', adName: 'AlexaConlon_HALO_trybe=sub1', format: 'Video', productKey: 'other:/pages/giveaway', productLabel: 'Other: /pages/giveaway', productKind: 'other', cardProducts: [], thumbnailUrl: null, isPartnershipAd: false, creatorHandle: 'alexaconlon' },
+      ],
+      submissions: [],
+      synced: true,
+    });
+    expect(report.leaderboard[0]?.creatorName).toBe('Alexa Conlon');
+    expect(report.leaderboard[0]?.submissions).toBe(2);
+    expect(report.leaderboard[0]?.purchases).toBe(1);
+    expect(report.leaderboard[0]?.roas).toBeNull();
+    expect(report.leaderboard[0]?.productLabel).toBe('Giveaway page');
+    expect(report.footnotes.leaderboard).toContain('distinct Trybe submission ids');
   });
 
   it('says so plainly when a section has too little data', () => {
