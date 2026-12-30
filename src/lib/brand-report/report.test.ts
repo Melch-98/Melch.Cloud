@@ -64,19 +64,30 @@ describe('report summaries and windows', () => {
     expect(parsed?.outboundClicks).toBe(8);
   });
 
-  it('does not fall back to the default attribution value when 7d_click is absent', () => {
+  it('counts a purchase with no 7d_click key as zero and keeps unwindowed outbound clicks', () => {
     const parsed = parseAdInsightDay({
-      ad_id: '9',
-      ad_name: 'Ad',
-      date_start: '2026-02-01',
-      spend: '12.5',
-      impressions: '1000',
-      actions: [{ action_type: 'purchase', value: '9', '1d_view': '7' }],
-      action_values: [{ action_type: 'purchase', value: '90', '1d_view': '70' }],
+      ad_id: '120249859187520762',
+      ad_name: 'Ig story with mom (text)_010926',
+      date_start: '2026-12-20',
+      date_stop: '2026-12-20',
+      spend: '18.40',
+      impressions: '920',
+      outbound_clicks: [{ action_type: 'outbound_click', value: '11' }],
+      actions: [
+        { action_type: 'link_click', value: '14', '7d_click': '14' },
+        { action_type: 'purchase', value: '1' },
+        { action_type: 'omni_purchase', value: '1' },
+        { action_type: 'offsite_conversion.fb_pixel_purchase', value: '1' },
+      ],
+      action_values: [
+        { action_type: 'purchase', value: '64.20' },
+        { action_type: 'omni_purchase', value: '64.20' },
+      ],
       account_currency: 'CAD',
     });
     expect(parsed?.purchases).toBe(0);
     expect(parsed?.purchaseValue).toBe(0);
+    expect(parsed?.outboundClicks).toBe(11);
   });
 
   it('backfills from 1 Jan 2026 in week chunks', () => {
