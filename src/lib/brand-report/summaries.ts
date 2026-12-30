@@ -9,7 +9,13 @@ function money(report: BrandReport, value: number | null | undefined, compact = 
 
 function pct(value: number | null | undefined): string {
   if (value == null || !Number.isFinite(value)) return 'n/a';
-  return `${Math.round(value * 100)}%`;
+  return `${(value * 100).toFixed(2)}%`;
+}
+
+function purchasesPhrase(report: BrandReport, spend: number, purchases: number, cpa: number | null): string {
+  if (!purchases) return `${money(report, spend, true)} and no purchases`;
+  const noun = purchases === 1 ? 'purchase' : 'purchases';
+  return `${money(report, spend, true)} at ${money(report, cpa)} per purchase (${Math.round(purchases)} ${noun})`;
 }
 
 function roas(value: number | null | undefined): string {
@@ -34,6 +40,7 @@ function formatDay(ymd: string): string {
 
 function groupLine(report: BrandReport, stats: GroupStats): string {
   if (stats.ads === 0) return `${stats.label} had no ads with spend`;
+  if (!stats.purchases) return `${stats.label} spent ${money(report, stats.spend, true)} and recorded no purchases`;
   return `${stats.label} spent ${money(report, stats.spend, true)} at ${money(report, stats.cpa)} per purchase and ${roas(stats.roas)} ROAS`;
 }
 
@@ -57,8 +64,8 @@ export function buildSummaries(report: BrandReport): BrandReport['summaries'] {
   const hero =
     `From ${rangeLabel(report)}, ${report.range.year}, Trybe and in-house or partner UGC together took ` +
     `${money(report, creatorSpend, true)} of ${report.brandName}'s ${money(report, report.accountSpend, true)} Meta spend, ${pct(creatorShare)}. ` +
-    `UGC spent ${money(report, report.groups.ugc.spend, true)} at ${money(report, report.groups.ugc.cpa)} per purchase against the account's ${money(report, report.accountCpa)}, ` +
-    `while Trybe creators spent ${money(report, report.groups.trybe.spend, true)} at ${money(report, report.groups.trybe.cpa)} per purchase, ` +
+    `UGC spent ${purchasesPhrase(report, report.groups.ugc.spend, report.groups.ugc.purchases, report.groups.ugc.cpa)} against the account's ${report.accountPurchases ? money(report, report.accountCpa) : 'no account purchases'}, ` +
+    `while Trybe creators spent ${purchasesPhrase(report, report.groups.trybe.spend, report.groups.trybe.purchases, report.groups.trybe.cpa)}, ` +
     `${report.groups.trybe.cpa != null && report.accountCpa != null && report.groups.trybe.cpa <= report.accountCpa ? 'at or below' : 'against'} the account. ` +
     `${report.groups.trybe.winners} of ${report.groups.trybe.ads} Trybe creatives spent $500 or more, against ${report.groups.ugc.winners} of ${report.groups.ugc.ads} UGC creatives.` +
     yearNote;
@@ -118,8 +125,10 @@ function leaderboardSummary(report: BrandReport): string {
   const topFiveShare = report.leaderboard.slice(0, 5).reduce((sum, row) => sum + row.share, 0);
   const cheaper = report.leaderboard.filter((row) => row.cpa != null && report.accountCpa != null && row.cpa < report.accountCpa);
   const parts = [
-    `${top.creatorName} took ${money(report, top.spend)} of Trybe spend, ${pct(top.share)}, at ${money(report, top.cpa)} per purchase against the account's ${money(report, report.accountCpa)}.`,
-    `Every other Trybe creator together ran at ${money(report, otherCpa(report))} .`.replace(' .', '.'),
+    `${top.creatorName} took ${money(report, top.spend)} of Trybe spend, ${pct(top.share)}, ${top.purchases ? `at ${money(report, top.cpa)} per purchase` : 'with no purchases'} against the account's ${report.accountPurchases ? money(report, report.accountCpa) : 'no purchases'}.`,
+    otherCpa(report) == null
+      ? 'The other Trybe creators recorded no purchases.'
+      : `Every other Trybe creator together ran at ${money(report, otherCpa(report))}.`,
     `The top five creators held ${pct(topFiveShare)} of Trybe spend.`,
   ];
   if (cheaper[1]) {
@@ -154,8 +163,8 @@ function cheapestSummary(report: BrandReport): string {
   }
   const parts = [`Among ads that spent at least $${report.cheapest.floor}:`];
   if (product) parts.push(`${product.label} bought purchases cheapest by product at ${money(report, product.cpa)}.`);
-  if (format) parts.push(`${format.label} was the cheapest format at ${money(report, format.cpa)}.`);
+  if (format) parts.push(`${format.label} was the cheapest known format at ${money(report, format.cpa)}.`);
   if (group) parts.push(`${group.label} was the cheapest creator group at ${money(report, group.cpa)}.`);
-  if (partnership) parts.push(`${partnership.label}s were cheaper than the other partnership split at ${money(report, partnership.cpa)}.`);
+  if (partnership) parts.push(`${partnership.label} was cheaper on this split at ${money(report, partnership.cpa)}.`);
   return parts.join(' ');
 }

@@ -44,6 +44,8 @@ export interface CreativeMeta {
   format: string | null;
   productKey: string | null;
   productLabel: string | null;
+  productKind: string | null;
+  cardProducts: Array<{ productKey: string; productLabel: string; productKind: string }>;
   thumbnailUrl: string | null;
   isPartnershipAd: boolean;
   creatorHandle: string | null;

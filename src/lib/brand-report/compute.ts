@@ -232,7 +232,7 @@ export function buildBrandReport(input: {
   const cheapest = {
     floor: CHEAP_SPEND_FLOOR,
     byProduct: cheapRows(ads, (ad) => ({ key: ad.productKey, label: ad.productLabel }), CHEAP_SPEND_FLOOR),
-    byFormat: cheapRows(ads, (ad) => ({ key: ad.format, label: formatLabel(ad.format) }), CHEAP_SPEND_FLOOR),
+    byFormat: cheapRows(ads.filter((ad) => ad.format !== 'unknown'), (ad) => ({ key: ad.format, label: formatLabel(ad.format) }), CHEAP_SPEND_FLOOR),
     byGroup: cheapRows(ads, (ad) => ({ key: ad.group, label: GROUP_LABEL[ad.group] }), CHEAP_SPEND_FLOOR),
     byPartnership: cheapRows(
       ads,
@@ -274,7 +274,7 @@ export function buildBrandReport(input: {
       leaderboard:
         `Top ${LEADERBOARD_LIMIT} Trybe creators by spend. Creators are read from submissions and creator_handle first, then the ad name. Green cost per purchase is at or below the account average; orange is above it. The thumbnail is each creator's highest-spend ad.`,
       cheapest:
-        `Cheapest cost per purchase among ads that spent at least $${CHEAP_SPEND_FLOOR}. Product comes from the landing-page tag on live creatives. Format is the stored creative format (Image shown as Static). Partnership is Meta's partnership flag.`,
+        `Cheapest cost per purchase among ads that spent at least $${CHEAP_SPEND_FLOOR}. Product uses the live creative product when one is known, and otherwise the landing page, labeled as a landing page. Format is the stored creative format (Image shown as Static). Ads with no stored format are left out of the format ranking. Partnership is Meta's partnership flag.`,
     },
     emptyReason: null,
   };

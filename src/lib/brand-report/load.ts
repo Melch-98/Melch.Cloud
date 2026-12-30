@@ -98,7 +98,7 @@ async function assemble(
   const creativesRaw = await pageAll<Record<string, unknown>>((from, to) =>
     supabase
       .from('live_creatives')
-      .select('ad_id, ad_name, format, product_key, product_label, manual_product_key, manual_product_label, thumbnail_url, is_partnership_ad, creator_handle')
+      .select('ad_id, ad_name, format, product_key, product_label, product_kind, manual_product_key, manual_product_label, manual_product_kind, card_products, thumbnail_url, is_partnership_ad, creator_handle')
       .eq('brand_id', brand.id)
       .range(from, to),
   );
@@ -136,6 +136,18 @@ async function assemble(
     format: typeof row.format === 'string' ? row.format : null,
     productKey: String(row.manual_product_key || row.product_key || '') || null,
     productLabel: String(row.manual_product_label || row.product_label || '') || null,
+    productKind: String(row.manual_product_kind || row.product_kind || '') || null,
+    cardProducts: Array.isArray(row.card_products)
+      ? row.card_products.flatMap((card) => {
+        if (!card || typeof card !== 'object') return [];
+        const item = card as Record<string, unknown>;
+        return [{
+          productKey: String(item.product_key || ''),
+          productLabel: String(item.product_label || ''),
+          productKind: String(item.product_kind || ''),
+        }];
+      })
+      : [],
     thumbnailUrl: typeof row.thumbnail_url === 'string' ? row.thumbnail_url : null,
     isPartnershipAd: row.is_partnership_ad === true,
     creatorHandle: typeof row.creator_handle === 'string' ? row.creator_handle : null,

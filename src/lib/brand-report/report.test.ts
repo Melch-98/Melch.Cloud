@@ -55,13 +55,28 @@ describe('report summaries and windows', () => {
       spend: '12.5',
       impressions: '1000',
       outbound_clicks: [{ action_type: 'outbound_click', value: '8' }],
-      actions: [{ action_type: 'purchase', value: '2' }],
-      action_values: [{ action_type: 'purchase', value: '40' }],
+      actions: [{ action_type: 'purchase', value: '9', '7d_click': '2' }],
+      action_values: [{ action_type: 'purchase', value: '90', '7d_click': '40' }],
       account_currency: 'CAD',
     });
     expect(parsed?.purchases).toBe(2);
     expect(parsed?.purchaseValue).toBe(40);
     expect(parsed?.outboundClicks).toBe(8);
+  });
+
+  it('does not fall back to the default attribution value when 7d_click is absent', () => {
+    const parsed = parseAdInsightDay({
+      ad_id: '9',
+      ad_name: 'Ad',
+      date_start: '2026-02-01',
+      spend: '12.5',
+      impressions: '1000',
+      actions: [{ action_type: 'purchase', value: '9', '1d_view': '7' }],
+      action_values: [{ action_type: 'purchase', value: '90', '1d_view': '70' }],
+      account_currency: 'CAD',
+    });
+    expect(parsed?.purchases).toBe(0);
+    expect(parsed?.purchaseValue).toBe(0);
   });
 
   it('backfills from 1 Jan 2026 in week chunks', () => {
