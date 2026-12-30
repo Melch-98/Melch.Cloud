@@ -72,12 +72,30 @@ export function classifyGroup(input: {
   return { group: 'other', reason: 'no Trybe tag and no stored creator signal' };
 }
 
-function titleCaseHandle(handle: string): string {
-  return handle
-    .split(/[._-]+/)
+export function splitCamelName(value: string): string {
+  const spaced = value
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+    .replace(/[._-]+/g, ' ')
+    .trim();
+  return spaced
+    .split(/\s+/)
     .filter(Boolean)
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(' ');
+}
+
+function titleCaseHandle(handle: string): string {
+  return splitCamelName(handle);
+}
+
+export function submissionHandleIndex(submissions: SubmissionMeta[]): Map<string, SubmissionMeta> {
+  const map = new Map<string, SubmissionMeta>();
+  for (const row of submissions) {
+    const handle = normalizeCreatorHandle(row.creatorHandle);
+    if (handle && !map.has(handle)) map.set(handle, row);
+  }
+  return map;
 }
 
 export function creatorIdentity(input: {
@@ -96,11 +114,33 @@ export function creatorIdentity(input: {
   if (stored) {
     return { key: stored, name: titleCaseHandle(stored), handle: stored };
   }
+  const rawPrefix = (input.adName || '').split('_')[0] || '';
   const fromName = creatorHandleFromAdName(input.adName) || firstTokenHandle(input.adName);
   if (fromName) {
-    return { key: fromName, name: titleCaseHandle(fromName), handle: fromName };
+    const display = /[a-z][A-Z]/.test(rawPrefix) ? splitCamelName(rawPrefix) : titleCaseHandle(fromName);
+    return { key: fromName, name: display, handle: fromName };
   }
   return { key: `ad:${input.adName || 'unknown'}`, name: 'Unnamed creator', handle: null };
+}
+
+export function reportProduct(
+  creative: CreativeMeta | null,
+  submission: SubmissionMeta | null,
+): { key: string; label: string } {
+  const card = (creative?.cardProducts || []).find((item) => item.productKind === 'product' && item.productLabel);
+  if (creative?.productKind === 'product' && (creative.productLabel || creative.productKey)) {
+    return {
+      key: creative.productKey || creative.productLabel || 'product',
+      label: creative.productLabel || creative.productKey || 'Product',
+    };
+  }
+  if (card) return { key: card.productKey || card.productLabel, label: card.productLabel };
+  if ((submission?.productName || '').trim()) {
+    return { key: `submission:${submission?.productName}`, label: submission!.productName.trim() };
+  }
+  const landing = (creative?.productLabel || '').trim();
+  if (landing) return { key: `landing:${creative?.productKey || landing}`, label: `Landing page: ${landing}` };
+  return { key: 'unspecified', label: 'Landing page: unknown' };
 }
 
 function firstTokenHandle(adName: string): string | null {
@@ -127,22 +167,27 @@ export function rollupAds(input: {
       format: current.format || row.format,
       productKey: current.productKey || row.productKey,
       productLabel: current.productLabel || row.productLabel,
+      productKind: current.productKind || row.productKind,
+      cardProducts: current.cardProducts.length ? current.cardProducts : row.cardProducts,
       thumbnailUrl: current.thumbnailUrl || row.thumbnailUrl,
       isPartnershipAd: current.isPartnershipAd || row.isPartnershipAd,
       creatorHandle: current.creatorHandle || row.creatorHandle,
     });
   }
   const submissions = submissionAdIndex(input.submissions);
+  const submissionsByHandle = submissionHandleIndex(input.submissions);
   const totals = new Map<string, ClassifiedAd>();
 
   for (const day of input.days) {
     const creative = creativeByAd.get(day.adId) || null;
-    const submission = submissions.get(day.adId) || null;
     const adName = day.adName || creative?.adName || '';
+    const handleGuess = normalizeCreatorHandle(creative?.creatorHandle || '') || creatorHandleFromAdName(adName) || '';
+    const submission = submissions.get(day.adId) || (handleGuess ? submissionsByHandle.get(handleGuess) : null) || null;
     const classified = classifyGroup({ adName, creative, submission });
     const creator = creatorIdentity({ adName, creative, submission });
-    const productLabel = (creative?.productLabel || submission?.productName || '').trim() || 'Unspecified';
-    const productKey = (creative?.productKey || productLabel).trim() || 'unspecified';
+    const product = reportProduct(creative, submission);
+    const productLabel = product.label;
+    const productKey = product.key;
     const existing = totals.get(day.adId);
     if (!existing) {
       totals.set(day.adId, {

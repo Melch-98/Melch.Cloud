@@ -117,7 +117,9 @@ function expand(ads: FixtureAd[], currency: string): { days: InsightDay[]; creat
       format: item.format,
       productKey: item.productKey,
       productLabel: item.productLabel,
-      thumbnailUrl: null,
+      productKind: 'product',
+      cardProducts: [],
+      thumbnailUrl: item.adId === 't1' ? 'https://example.invalid/broken-thumb.jpg' : null,
       isPartnershipAd: item.partnership,
       creatorHandle: item.handle,
     });
