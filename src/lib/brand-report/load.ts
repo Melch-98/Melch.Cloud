@@ -111,6 +111,14 @@ async function assemble(
       .range(from, to),
   );
 
+  const catalogRaw = await pageAll<Record<string, unknown>>((from, to) =>
+    supabase
+      .from('shopify_products')
+      .select('title, handle')
+      .eq('brand_id', brand.id)
+      .range(from, to),
+  );
+
   const { data: sync } = await supabase
     .from('meta_ad_insights_sync')
     .select('last_success_at, backfill_complete')
@@ -134,9 +142,12 @@ async function assemble(
     adId: String(row.ad_id || ''),
     adName: String(row.ad_name || ''),
     format: typeof row.format === 'string' ? row.format : null,
-    productKey: String(row.manual_product_key || row.product_key || '') || null,
-    productLabel: String(row.manual_product_label || row.product_label || '') || null,
-    productKind: String(row.manual_product_kind || row.product_kind || '') || null,
+    productKey: String(row.product_key || '') || null,
+    productLabel: String(row.product_label || '') || null,
+    productKind: String(row.product_kind || '') || null,
+    manualProductKey: String(row.manual_product_key || '') || null,
+    manualProductLabel: String(row.manual_product_label || '') || null,
+    manualProductKind: String(row.manual_product_kind || '') || null,
     cardProducts: Array.isArray(row.card_products)
       ? row.card_products.flatMap((card) => {
         if (!card || typeof card !== 'object') return [];
@@ -169,6 +180,11 @@ async function assemble(
     days: insightDays,
     creatives,
     submissions,
+    catalog: catalogRaw.flatMap((row) => {
+      const title = String(row.title || '').trim();
+      const handle = String(row.handle || '').trim();
+      return title && handle ? [{ title, handle }] : [];
+    }),
     fixture,
     synced: Boolean(sync?.last_success_at),
   });

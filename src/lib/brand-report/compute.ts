@@ -1,5 +1,6 @@
 import { eachMonth, lastDayOfMonth, monthKey, monthLabel } from '@/lib/brand-report/range';
 import { GROUP_FOOTNOTE, formatLabel, rollupAds, trybeSubmissionId } from '@/lib/brand-report/classify';
+import type { CatalogProduct } from '@/lib/brand-report/product-resolve';
 import { buildSummaries } from '@/lib/brand-report/summaries';
 import {
   CHEAP_SPEND_FLOOR,
@@ -132,8 +133,12 @@ function leaderboard(ads: ClassifiedAd[]): LeaderboardRow[] {
     const purchaseValue = list.reduce((sum, ad) => sum + ad.purchaseValue, 0);
     const submissionIds = new Set(list.map((ad) => trybeSubmissionId(ad.adName)).filter((id): id is string => Boolean(id)));
     const productSpend = new Map<string, number>();
-    for (const ad of list) productSpend.set(ad.productLabel, (productSpend.get(ad.productLabel) || 0) + ad.spend);
-    const productLabel = Array.from(productSpend.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] || 'Unspecified';
+    for (const ad of list) {
+      for (const share of ad.productShares) {
+        productSpend.set(share.label, (productSpend.get(share.label) || 0) + ad.spend * share.weight);
+      }
+    }
+    const productLabel = Array.from(productSpend.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] || 'Unknown';
     rows.push({
       creatorKey,
       creatorName: named.creatorName,
@@ -158,29 +163,49 @@ function productBars(ads: ClassifiedAd[]): ProductBar[] {
   const total = trybe.reduce((sum, ad) => sum + ad.spend, 0);
   const map = new Map<string, ProductBar>();
   for (const ad of trybe) {
-    const current = map.get(ad.productKey) || {
-      productKey: ad.productKey,
-      productLabel: ad.productLabel,
-      realProduct: ad.realProduct,
-      spend: 0,
-      share: 0,
-      cpa: null,
-      roas: null,
-      purchases: 0,
-      purchaseValue: 0,
-      ads: 0,
-    };
-    current.spend += ad.spend;
-    current.purchases += ad.purchases;
-    current.purchaseValue += ad.purchaseValue;
-    current.ads += 1;
-    current.cpa = ratio(current.spend, current.purchases);
-    current.roas = current.purchases > 0 && current.purchaseValue === 0 ? null : ratio(current.purchaseValue, current.spend);
-    map.set(ad.productKey, current);
+    for (const share of ad.productShares) {
+      const current = map.get(share.key) || {
+        productKey: share.key,
+        productLabel: share.label,
+        realProduct: ad.realProduct,
+        spend: 0,
+        share: 0,
+        cpa: null,
+        roas: null,
+        purchases: 0,
+        purchaseValue: 0,
+        ads: 0,
+      };
+      current.spend += ad.spend * share.weight;
+      current.purchases += ad.purchases * share.weight;
+      current.purchaseValue += ad.purchaseValue * share.weight;
+      current.ads += 1;
+      current.cpa = ratio(current.spend, current.purchases);
+      current.roas = current.purchases > 0 && current.purchaseValue === 0 ? null : ratio(current.purchaseValue, current.spend);
+      map.set(share.key, current);
+    }
   }
   return Array.from(map.values())
     .map((row) => ({ ...row, share: total > 0 ? row.spend / total : 0 }))
     .sort((a, b) => b.spend - a.spend);
+}
+
+function cheapProductRows(ads: ClassifiedAd[], floor: number): CheapRow[] {
+  const map = new Map<string, CheapRow>();
+  for (const ad of ads) {
+    if (!ad.realProduct || ad.spend < floor) continue;
+    for (const share of ad.productShares) {
+      const current = map.get(share.key) || { key: share.key, label: share.label, spend: 0, purchases: 0, cpa: null, ads: 0 };
+      current.spend += ad.spend * share.weight;
+      current.purchases += ad.purchases * share.weight;
+      current.ads += 1;
+      current.cpa = ratio(current.spend, current.purchases);
+      map.set(share.key, current);
+    }
+  }
+  return Array.from(map.values())
+    .filter((row) => row.purchases > 0 && row.cpa != null)
+    .sort((a, b) => (a.cpa || 0) - (b.cpa || 0));
 }
 
 function cheapRows(
@@ -212,10 +237,11 @@ export function buildBrandReport(input: {
   days: InsightDay[];
   creatives: CreativeMeta[];
   submissions: SubmissionMeta[];
+  catalog?: CatalogProduct[];
   fixture?: boolean;
   synced: boolean;
 }): BrandReport {
-  const ads = rollupAds({ days: input.days, creatives: input.creatives, submissions: input.submissions });
+  const ads = rollupAds({ days: input.days, creatives: input.creatives, submissions: input.submissions, catalog: input.catalog || [] });
   const accountSpend = ads.reduce((sum, ad) => sum + ad.spend, 0);
   const accountPurchases = ads.reduce((sum, ad) => sum + ad.purchases, 0);
   const accountValue = ads.reduce((sum, ad) => sum + ad.purchaseValue, 0);
@@ -233,7 +259,7 @@ export function buildBrandReport(input: {
   const products = productBars(ads);
   const cheapest = {
     floor: CHEAP_SPEND_FLOOR,
-    byProduct: cheapRows(ads.filter((ad) => ad.realProduct), (ad) => ({ key: ad.productKey, label: ad.productLabel }), CHEAP_SPEND_FLOOR),
+    byProduct: cheapProductRows(ads, CHEAP_SPEND_FLOOR),
     byFormat: cheapRows(ads.filter((ad) => ad.format !== 'unknown'), (ad) => ({ key: ad.format, label: formatLabel(ad.format) }), CHEAP_SPEND_FLOOR),
     byGroup: cheapRows(ads, (ad) => ({ key: ad.group, label: GROUP_LABEL[ad.group] }), CHEAP_SPEND_FLOOR),
     byPartnership: cheapRows(
@@ -276,7 +302,7 @@ export function buildBrandReport(input: {
       leaderboard:
         `Top ${LEADERBOARD_LIMIT} Trybe creators by spend. The display name is the submission creator name when that name is more than a handle, otherwise the CamelCase prefix of the ad name, otherwise the handle. Submissions counts distinct Trybe submission ids (the trybe= value in the ad name). One submission can run as more than one ad, so this is not an ad count and not a count of Melch upload rows. Green cost per purchase is at or below the account average; orange is above it. The thumbnail is each creator's highest-spend ad. ROAS is n/a when the creator has purchases and Meta stored no purchase value.`,
       cheapest:
-        `Cheapest cost per purchase among ads that spent at least ${cheapFloor}. The product ranking uses real products only. Landing pages, collections, and unknown destinations stay in the spend-by-product list and are left out of that ranking. Format is the stored creative format (Image shown as Static). Ads with no stored format are left out of the format ranking. Partnership is Meta's partnership flag.`,
+        `Cheapest cost per purchase among ads that spent at least ${cheapFloor}. The product ranking uses real products only. Product credit comes from a manual override, then a matched submission, then ad-name tokens matched to the Shopify catalog, then the live creative product, and only then the landing page. A multi-product ad splits spend, purchases, and purchase value evenly across the products named in the ad. The spend floor is applied to the ad before that split. Landing pages, collections, and unknown destinations stay in the spend-by-product list and are left out of that ranking. Format is the stored creative format (Image shown as Static). Ads with no stored format are left out of the format ranking. Partnership is Meta's partnership flag.`,
     },
     emptyReason: null,
   };

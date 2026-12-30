@@ -1,4 +1,5 @@
 import { isTrybeAdName, adNameUsesPartnerConvention, creatorHandleFromAdName } from '@/lib/live-creatives/partnership';
+import { resolveAdProduct, type CatalogProduct } from '@/lib/brand-report/product-resolve';
 import { normalizeCreatorHandle } from '@/lib/partnership-approval';
 import type {
   ClassifiedAd,
@@ -282,6 +283,7 @@ export function rollupAds(input: {
   days: InsightDay[];
   creatives: CreativeMeta[];
   submissions: SubmissionMeta[];
+  catalog?: CatalogProduct[];
 }): ClassifiedAd[] {
   const creativeByAd = new Map<string, CreativeMeta>();
   for (const row of input.creatives) {
@@ -297,6 +299,9 @@ export function rollupAds(input: {
       productKey: current.productKey || row.productKey,
       productLabel: current.productLabel || row.productLabel,
       productKind: current.productKind || row.productKind,
+      manualProductKey: current.manualProductKey || row.manualProductKey,
+      manualProductLabel: current.manualProductLabel || row.manualProductLabel,
+      manualProductKind: current.manualProductKind || row.manualProductKind,
       cardProducts: current.cardProducts.length ? current.cardProducts : row.cardProducts,
       thumbnailUrl: current.thumbnailUrl || row.thumbnailUrl,
       isPartnershipAd: current.isPartnershipAd || row.isPartnershipAd,
@@ -314,10 +319,16 @@ export function rollupAds(input: {
     const submission = submissions.get(day.adId) || (handleGuess ? submissionsByHandle.get(handleGuess) : null) || null;
     const classified = classifyGroup({ adName, creative, submission });
     const creator = creatorIdentity({ adName, creative, submission });
-    const product = reportProduct(creative, submission);
+    const product = resolveAdProduct({
+      adId: day.adId,
+      adName,
+      creative,
+      submission,
+      catalog: input.catalog || [],
+    });
     const productLabel = product.label;
     const productKey = product.key;
-    const realProduct = creative?.productKind === 'product' || productKey.startsWith('product:');
+    const realProduct = product.realProduct;
     const existing = totals.get(day.adId);
     if (!existing) {
       totals.set(day.adId, {
@@ -329,6 +340,10 @@ export function rollupAds(input: {
         productKey,
         productLabel,
         realProduct,
+        productSource: product.source,
+        productConfidence: product.confidence,
+        productEvidence: product.evidence,
+        productShares: product.shares,
         thumbnailUrl: creative?.thumbnailUrl || null,
         isPartnershipAd: Boolean(creative?.isPartnershipAd),
         creatorKey: creator.key,

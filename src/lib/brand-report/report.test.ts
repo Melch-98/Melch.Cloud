@@ -45,7 +45,7 @@ describe('report summaries and windows', () => {
     expect(report.leaderboard[0]?.submissions).toBe(2);
     expect(report.leaderboard[0]?.purchases).toBe(1);
     expect(report.leaderboard[0]?.roas).toBeNull();
-    expect(report.leaderboard[0]?.productLabel).toBe('Giveaway page');
+    expect(report.leaderboard[0]?.productLabel).toBe('Giveaway page landing page');
     expect(report.footnotes.leaderboard).toContain('distinct Trybe submission ids');
   });
 
