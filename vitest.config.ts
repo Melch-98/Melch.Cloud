@@ -52,6 +52,7 @@ export default defineConfig({
       'src/lib/optimization-batch1-sql.test.ts',
       'src/lib/ticker-stats-cache.test.ts',
       'src/app/admin/dropbox/**/*.test.ts',
+      'src/lib/brand-report/**/*.test.ts',
     ],
   },
   resolve: {

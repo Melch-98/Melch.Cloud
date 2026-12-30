@@ -19,5 +19,9 @@ export function securityHeaders() {
       source: '/',
       headers: [...SHARED_SECURITY_HEADERS, ...FRAME_DENY_HEADERS],
     },
+    {
+      source: '/r/:path*',
+      headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' }],
+    },
   ];
 }
