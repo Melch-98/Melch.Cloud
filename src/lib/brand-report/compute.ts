@@ -18,6 +18,7 @@ import {
   type ProductBar,
   type ReportGroup,
   type ReportTheme,
+  type SubmissionMeta,
 } from '@/lib/brand-report/types';
 
 const GROUP_LABEL: Record<ReportGroup, string> = {
@@ -143,7 +144,7 @@ function leaderboard(ads: ClassifiedAd[]): LeaderboardRow[] {
       share: total > 0 ? spend / total : 0,
       cpa: ratio(spend, purchases),
       purchases,
-      roas: purchases > 0 && purchaseValue === 0 ? null : ratio(purchaseValue, spend),
+      roas: purchases === 0 || purchaseValue === 0 ? null : ratio(purchaseValue, spend),
       purchaseValue,
       submissions: submissionIds.size,
       productLabel,

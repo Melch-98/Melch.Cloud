@@ -253,10 +253,6 @@ export function reportProduct(
       label: humanizeProductLabel(card.productLabel),
     };
   }
-  if ((submission?.productName || '').trim()) {
-    const label = humanizeProductLabel(submission!.productName.trim());
-    return { key: `submission:${submission?.productName}`, label };
-  }
   const landing = reportProductLabel({
     productKind: creative?.productKind,
     productKey: creative?.productKey,
@@ -264,6 +260,14 @@ export function reportProduct(
   });
   if ((creative?.productLabel || '').trim() || creative?.productKind) {
     return { key: landing.key.startsWith('product:') ? landing.key : `landing:${landing.key}`, label: landing.label };
+  }
+  if ((submission?.productName || '').trim()) {
+    const labeled = reportProductLabel({
+      productKind: null,
+      productKey: `submission:${submission?.productName}`,
+      productLabel: submission!.productName.trim(),
+    });
+    return { key: labeled.key, label: labeled.label };
   }
   return { key: 'unspecified', label: 'Unknown' };
 }
@@ -313,7 +317,7 @@ export function rollupAds(input: {
     const product = reportProduct(creative, submission);
     const productLabel = product.label;
     const productKey = product.key;
-    const realProduct = creative?.productKind === 'product' || productKey.startsWith('product:') || productKey.startsWith('submission:');
+    const realProduct = creative?.productKind === 'product' || productKey.startsWith('product:');
     const existing = totals.get(day.adId);
     if (!existing) {
       totals.set(day.adId, {

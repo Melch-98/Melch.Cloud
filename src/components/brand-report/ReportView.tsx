@@ -144,7 +144,7 @@ export default function ReportView({ report }: { report: BrandReport }) {
                     {row.purchases ? money(row.cpa) : '—'}
                   </td>
                   <td className="whitespace-nowrap px-2 py-3 tabular-nums">{fmt.numFull(row.purchases)}</td>
-                  <td className="whitespace-nowrap px-2 py-3 tabular-nums">{roas(row.roas)}</td>
+                  <td className="whitespace-nowrap px-2 py-3 tabular-nums">{row.purchases ? roas(row.roas) : '—'}</td>
                   <td className="whitespace-nowrap px-2 py-3 tabular-nums">{fmt.numFull(row.submissions)}</td>
                   <td className="px-2 py-3"><span className="line-clamp-2 break-words" title={row.productLabel}>{row.productLabel}</span></td>
                 </tr>
@@ -169,7 +169,7 @@ export default function ReportView({ report }: { report: BrandReport }) {
                 <Stat label="Share of Trybe" value={pct(row.share)} muted={theme.muted} />
                 <Stat label="Per purchase" value={row.purchases ? money(row.cpa) : '—'} muted={theme.muted} />
                 <Stat label="Purchases" value={fmt.numFull(row.purchases)} muted={theme.muted} />
-                <Stat label="ROAS" value={roas(row.roas)} muted={theme.muted} />
+                <Stat label="ROAS" value={row.purchases ? roas(row.roas) : '—'} muted={theme.muted} />
                 <Stat label="Submissions" value={fmt.numFull(row.submissions)} muted={theme.muted} />
               </dl>
               <p className="mt-2 line-clamp-2 text-xs" style={{ color: theme.muted }} title={row.productLabel}>{row.productLabel}</p>

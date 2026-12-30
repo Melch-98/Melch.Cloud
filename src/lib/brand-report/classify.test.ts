@@ -77,6 +77,9 @@ describe('report groups', () => {
       productLabel: 'Collection: Ha Early Access',
     }).label).toBe('HA Early Access collection');
     expect(reportProduct({
+      adId: '1', adName: 'Ad', format: 'Video', productKey: 'other:/pages/giveaway', productLabel: 'Other: /pages/giveaway', productKind: 'other', cardProducts: [], thumbnailUrl: null, isPartnershipAd: false, creatorHandle: null,
+    }, { creatorName: 'Ada', creatorHandle: 'ada', productName: 'Other: /pages/giveaway', isWhitelist: false, metaAdIds: ['1'] }).label).toBe('Giveaway page');
+    expect(reportProduct({
       adId: '1', adName: 'Ad', format: 'Video', productKey: null, productLabel: null, productKind: null, cardProducts: [], thumbnailUrl: null, isPartnershipAd: false, creatorHandle: null,
     }, null).label).toBe('Unknown');
   });
