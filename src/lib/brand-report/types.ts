@@ -45,6 +45,9 @@ export interface CreativeMeta {
   productKey: string | null;
   productLabel: string | null;
   productKind: string | null;
+  manualProductKey?: string | null;
+  manualProductLabel?: string | null;
+  manualProductKind?: string | null;
   cardProducts: Array<{ productKey: string; productLabel: string; productKind: string }>;
   thumbnailUrl: string | null;
   isPartnershipAd: boolean;
@@ -68,6 +71,10 @@ export interface ClassifiedAd {
   productKey: string;
   productLabel: string;
   realProduct: boolean;
+  productSource: string;
+  productConfidence: string;
+  productEvidence: string;
+  productShares: Array<{ key: string; label: string; weight: number }>;
   thumbnailUrl: string | null;
   isPartnershipAd: boolean;
   creatorKey: string;
