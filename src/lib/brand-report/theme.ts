@@ -4,7 +4,7 @@ export const DEFAULT_REPORT_THEME: ReportTheme = {
   bg: '#0D0D0D',
   surface: '#1A1A1A',
   text: '#F4F1EA',
-  muted: '#A39E94',
+  muted: '#C4BDB0',
   accent: '#C8B89A',
   chartTrybe: '#C8B89A',
   chartUgc: '#8FAF86',

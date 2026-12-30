@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyGroup, reportProduct, rollupAds, splitCamelName } from '@/lib/brand-report/classify';
+import { classifyGroup, creatorIdentity, reportProduct, reportProductLabel, rollupAds, splitCamelName } from '@/lib/brand-report/classify';
 
 describe('report groups', () => {
   it('puts trybe= ads in Trybe even when they also look like UGC', () => {
@@ -38,14 +38,49 @@ describe('report groups', () => {
   it('splits a CamelCase ad-name prefix into a readable creator name', () => {
     expect(splitCamelName('AlexaConlon')).toBe('Alexa Conlon');
     expect(splitCamelName('TaygenMcallister')).toBe('Taygen Mcallister');
+    expect(splitCamelName('AimeePeñarubia')).toBe('Aimee Peñarubia');
+    expect(splitCamelName('Sofiaand Stefan')).toBe('Sofia and Stefan');
+  });
+
+  it('prefers a CamelCase ad-name prefix over a lowercased creator handle', () => {
+    expect(creatorIdentity({
+      adName: 'AlexaConlon_FOREHEADHALO_trybe=abc',
+      creative: { adId: '1', adName: 'AlexaConlon_FOREHEADHALO_trybe=abc', format: 'Video', productKey: null, productLabel: null, productKind: null, cardProducts: [], thumbnailUrl: null, isPartnershipAd: false, creatorHandle: 'alexaconlon' },
+      submission: { creatorName: 'alexaconlon', creatorHandle: 'alexaconlon', productName: '', isWhitelist: false, metaAdIds: ['1'] },
+    }).name).toBe('Alexa Conlon');
+    expect(creatorIdentity({
+      adName: 'AlexaConlon_FOREHEADHALO_trybe=abc',
+      submission: { creatorName: 'Alexa Conlon', creatorHandle: 'alexaconlon', productName: '', isWhitelist: false, metaAdIds: ['1'] },
+    }).name).toBe('Alexa Conlon');
   });
 
   it('uses a known product and labels a landing-page fallback', () => {
     expect(reportProduct({
-      adId: '1', adName: 'Ad', format: 'Video', productKey: 'product:halo', productLabel: 'Forehead Halo', productKind: 'product', cardProducts: [], thumbnailUrl: null, isPartnershipAd: false, creatorHandle: null,
-    }, null).label).toBe('Forehead Halo');
+      adId: '1', adName: 'Ad', format: 'Video', productKey: 'product:halo', productLabel: 'HYALURONIC ACID FACE TAPE TRIO', productKind: 'product', cardProducts: [], thumbnailUrl: null, isPartnershipAd: false, creatorHandle: null,
+    }, null).label).toBe('Hyaluronic Acid Face Tape Trio');
     expect(reportProduct({
       adId: '1', adName: 'Ad', format: 'Video', productKey: 'homepage', productLabel: 'Homepage', productKind: 'homepage', cardProducts: [], thumbnailUrl: null, isPartnershipAd: false, creatorHandle: null,
-    }, null).label).toBe('Landing page: Homepage');
+    }, null).label).toBe('Homepage');
+    expect(reportProductLabel({
+      productKind: 'other',
+      productKey: 'other:creators.shopmintier.com/new-years-sale',
+      productLabel: 'Other: creators.shopmintier.com/new-years-sale',
+    }).label).toBe("New Year's Sale page");
+    expect(reportProductLabel({
+      productKind: 'other',
+      productKey: 'other:/pages/giveaway',
+      productLabel: 'Other: /pages/giveaway',
+    }).label).toBe('Giveaway page');
+    expect(reportProductLabel({
+      productKind: 'collection',
+      productKey: 'collection:ha-early-access',
+      productLabel: 'Collection: Ha Early Access',
+    }).label).toBe('HA Early Access collection');
+    expect(reportProduct({
+      adId: '1', adName: 'Ad', format: 'Video', productKey: 'other:/pages/giveaway', productLabel: 'Other: /pages/giveaway', productKind: 'other', cardProducts: [], thumbnailUrl: null, isPartnershipAd: false, creatorHandle: null,
+    }, { creatorName: 'Ada', creatorHandle: 'ada', productName: 'Other: /pages/giveaway', isWhitelist: false, metaAdIds: ['1'] }).label).toBe('Giveaway page');
+    expect(reportProduct({
+      adId: '1', adName: 'Ad', format: 'Video', productKey: null, productLabel: null, productKind: null, cardProducts: [], thumbnailUrl: null, isPartnershipAd: false, creatorHandle: null,
+    }, null).label).toBe('Unknown');
   });
 });

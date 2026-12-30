@@ -74,19 +74,135 @@ export function classifyGroup(input: {
 
 export function splitCamelName(value: string): string {
   const spaced = value
-    .replace(/([a-z])([A-Z])/g, '$1 $2')
-    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+    .replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2')
+    .replace(/(\p{Lu}+)(\p{Lu}\p{Ll})/gu, '$1 $2')
     .replace(/[._-]+/g, ' ')
     .trim();
-  return spaced
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(' ');
+  const parts = spaced.split(/\s+/).filter(Boolean);
+  const words: string[] = [];
+  for (let i = 0; i < parts.length; i += 1) {
+    const part = parts[i];
+    const gluedAnd = part.match(/^(\p{L}{3,})and$/iu);
+    if (gluedAnd && parts[i + 1]) {
+      words.push(titleWord(gluedAnd[1]), 'and');
+      continue;
+    }
+    words.push(titleWord(part));
+  }
+  return words.join(' ');
+}
+
+function titleWord(part: string): string {
+  if (!part) return part;
+  if (part === 'and') return 'and';
+  return part.charAt(0).toUpperCase() + part.slice(1);
 }
 
 function titleCaseHandle(handle: string): string {
   return splitCamelName(handle);
+}
+
+function compactName(value: string): string {
+  return value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+}
+
+/** A stored creator name is usable when it is not just the lowercased handle. */
+export function looksLikeDisplayName(name: string, handle: string | null): boolean {
+  const trimmed = name.trim();
+  if (!trimmed) return false;
+  if (/\s/.test(trimmed)) return true;
+  if (/\p{Ll}\p{Lu}/u.test(trimmed)) return true;
+  if (handle && compactName(trimmed) === compactName(handle)) return false;
+  return trimmed !== trimmed.toLowerCase();
+}
+
+export function creatorNameFromAd(adName: string): string | null {
+  const prefix = ((adName || '').split('_')[0] || '').trim();
+  if (!prefix) return null;
+  if (/\p{Ll}\p{Lu}/u.test(prefix) || /\s/.test(prefix)) return splitCamelName(prefix);
+  return null;
+}
+
+export function trybeSubmissionId(adName: string): string | null {
+  const match = /trybe=([^\s_]+)/i.exec(adName || '');
+  return match?.[1] || null;
+}
+
+const SHORT_WORDS = new Set(['a', 'an', 'and', 'at', 'by', 'for', 'in', 'of', 'on', 'or', 'the', 'to']);
+
+export function humanizeProductLabel(label: string): string {
+  const trimmed = label.trim();
+  if (!trimmed) return trimmed;
+  const letters = trimmed.replace(/[^A-Za-z]/g, '');
+  const shouting = letters.length > 0 && letters === letters.toUpperCase();
+  const words = trimmed.split(/(\s+|[&/])/);
+  return words.map((word, index) => {
+    if (!/[A-Za-z]/.test(word)) return word;
+    const lower = word.toLowerCase();
+    if (word.length === 2 && !SHORT_WORDS.has(lower) && (shouting || word === titleWord(lower))) {
+      return word.toUpperCase();
+    }
+    if (!shouting) return word;
+    if (index > 0 && SHORT_WORDS.has(lower)) return lower;
+    return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+  }).join('');
+}
+
+function pageNameFromPath(raw: string): string {
+  const withoutHost = raw.replace(/^https?:\/\//i, '').replace(/^[^/]+\.[^/]+\//, '');
+  const path = withoutHost.replace(/^\/+/, '');
+  const segment = path.split('/').filter(Boolean).pop() || path;
+  if (!segment || segment === 'unknown') return 'Unknown';
+  const titled = segment
+    .replace(/[-_]+/g, ' ')
+    .replace(/\bnew years\b/i, "New Year's")
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word, index) => {
+      const lower = word.toLowerCase();
+      if (lower === "new year's") return "New Year's";
+      if (index > 0 && SHORT_WORDS.has(lower)) return lower;
+      if (word.length === 2 && !SHORT_WORDS.has(lower)) return word.toUpperCase();
+      return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+    })
+    .join(' ');
+  return `${titled} page`;
+}
+
+export function reportProductLabel(input: {
+  productKind: string | null | undefined;
+  productKey: string | null | undefined;
+  productLabel: string | null | undefined;
+}): { key: string; label: string; realProduct: boolean } {
+  const kind = (input.productKind || '').trim();
+  const key = (input.productKey || '').trim();
+  const raw = (input.productLabel || '').trim();
+  if (!raw || /^unknown$/i.test(raw) || kind === 'none' || /^no landing page$/i.test(raw)) {
+    return { key: key || 'unspecified', label: 'Unknown', realProduct: false };
+  }
+  if (kind === 'product' || key.startsWith('product:')) {
+    return { key: key || raw, label: humanizeProductLabel(raw), realProduct: true };
+  }
+  if (kind === 'homepage' || /^homepage$/i.test(raw)) {
+    return { key: key || 'homepage', label: 'Homepage', realProduct: false };
+  }
+  if (kind === 'shop_all' || /^shop all$/i.test(raw)) {
+    return { key: key || 'shop_all', label: 'Shop All', realProduct: false };
+  }
+  if (kind === 'collection' || /^collection:/i.test(raw) || key.startsWith('collection:')) {
+    const name = humanizeProductLabel(raw.replace(/^Collection:\s*/i, ''));
+    return { key: key || raw, label: `${name} collection`, realProduct: false };
+  }
+  if (kind === 'other' || /^other:/i.test(raw) || key.startsWith('other:') || key.startsWith('landing:')) {
+    const path = raw.replace(/^Other:\s*/i, '').replace(/^Landing page:\s*/i, '');
+    return { key: key || raw, label: pageNameFromPath(path), realProduct: false };
+  }
+  if (/^landing page:/i.test(raw)) {
+    const rest = raw.replace(/^Landing page:\s*/i, '');
+    if (!rest || /^unknown$/i.test(rest)) return { key: key || 'unspecified', label: 'Unknown', realProduct: false };
+    return { key: key || raw, label: reportProductLabel({ productKind: null, productKey: key, productLabel: rest }).label, realProduct: false };
+  }
+  return { key: key || raw, label: humanizeProductLabel(raw), realProduct: kind === 'product' };
 }
 
 export function submissionHandleIndex(submissions: SubmissionMeta[]): Map<string, SubmissionMeta> {
@@ -105,20 +221,15 @@ export function creatorIdentity(input: {
 }): { key: string; name: string; handle: string | null } {
   const submissionName = (input.submission?.creatorName || '').trim();
   const submissionHandle = normalizeCreatorHandle(input.submission?.creatorHandle || '');
-  if (submissionName || submissionHandle) {
-    const handle = submissionHandle || null;
-    const name = submissionName || titleCaseHandle(submissionHandle);
-    return { key: (handle || name).toLowerCase(), name, handle };
-  }
   const stored = normalizeCreatorHandle(input.creative?.creatorHandle || '');
-  if (stored) {
-    return { key: stored, name: titleCaseHandle(stored), handle: stored };
-  }
-  const rawPrefix = (input.adName || '').split('_')[0] || '';
   const fromName = creatorHandleFromAdName(input.adName) || firstTokenHandle(input.adName);
-  if (fromName) {
-    const display = /[a-z][A-Z]/.test(rawPrefix) ? splitCamelName(rawPrefix) : titleCaseHandle(fromName);
-    return { key: fromName, name: display, handle: fromName };
+  const handle = submissionHandle || stored || fromName || null;
+  const fromAd = creatorNameFromAd(input.adName) || creatorNameFromAd(input.creative?.adName || '');
+  const name = looksLikeDisplayName(submissionName, handle)
+    ? submissionName
+    : fromAd || (handle ? titleCaseHandle(handle) : '');
+  if (name || handle) {
+    return { key: (handle || name).toLowerCase(), name: name || 'Unnamed creator', handle };
   }
   return { key: `ad:${input.adName || 'unknown'}`, name: 'Unnamed creator', handle: null };
 }
@@ -129,18 +240,36 @@ export function reportProduct(
 ): { key: string; label: string } {
   const card = (creative?.cardProducts || []).find((item) => item.productKind === 'product' && item.productLabel);
   if (creative?.productKind === 'product' && (creative.productLabel || creative.productKey)) {
+    const labeled = reportProductLabel({
+      productKind: 'product',
+      productKey: creative.productKey,
+      productLabel: creative.productLabel || creative.productKey,
+    });
+    return { key: labeled.key, label: labeled.label };
+  }
+  if (card) {
     return {
-      key: creative.productKey || creative.productLabel || 'product',
-      label: creative.productLabel || creative.productKey || 'Product',
+      key: card.productKey || card.productLabel,
+      label: humanizeProductLabel(card.productLabel),
     };
   }
-  if (card) return { key: card.productKey || card.productLabel, label: card.productLabel };
-  if ((submission?.productName || '').trim()) {
-    return { key: `submission:${submission?.productName}`, label: submission!.productName.trim() };
+  const landing = reportProductLabel({
+    productKind: creative?.productKind,
+    productKey: creative?.productKey,
+    productLabel: creative?.productLabel,
+  });
+  if ((creative?.productLabel || '').trim() || creative?.productKind) {
+    return { key: landing.key.startsWith('product:') ? landing.key : `landing:${landing.key}`, label: landing.label };
   }
-  const landing = (creative?.productLabel || '').trim();
-  if (landing) return { key: `landing:${creative?.productKey || landing}`, label: `Landing page: ${landing}` };
-  return { key: 'unspecified', label: 'Landing page: unknown' };
+  if ((submission?.productName || '').trim()) {
+    const labeled = reportProductLabel({
+      productKind: null,
+      productKey: `submission:${submission?.productName}`,
+      productLabel: submission!.productName.trim(),
+    });
+    return { key: labeled.key, label: labeled.label };
+  }
+  return { key: 'unspecified', label: 'Unknown' };
 }
 
 function firstTokenHandle(adName: string): string | null {
@@ -188,6 +317,7 @@ export function rollupAds(input: {
     const product = reportProduct(creative, submission);
     const productLabel = product.label;
     const productKey = product.key;
+    const realProduct = creative?.productKind === 'product' || productKey.startsWith('product:');
     const existing = totals.get(day.adId);
     if (!existing) {
       totals.set(day.adId, {
@@ -198,6 +328,7 @@ export function rollupAds(input: {
         format: formatFromLive(creative?.format),
         productKey,
         productLabel,
+        realProduct,
         thumbnailUrl: creative?.thumbnailUrl || null,
         isPartnershipAd: Boolean(creative?.isPartnershipAd),
         creatorKey: creator.key,
@@ -217,6 +348,10 @@ export function rollupAds(input: {
     existing.purchases += day.purchases;
     existing.purchaseValue += day.purchaseValue;
     if (!existing.adName && adName) existing.adName = adName;
+    if (creatorNameFromAd(adName) && !creatorNameFromAd(existing.adName)) {
+      existing.creatorName = creator.name;
+      existing.adName = adName;
+    }
   }
 
   return Array.from(totals.values()).filter((ad) => ad.spend > 0 || ad.impressions > 0 || ad.purchases > 0);
