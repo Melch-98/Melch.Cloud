@@ -4,7 +4,9 @@ import { fixtureReport } from '@/lib/brand-report/fixture';
 import { parseAdInsightDay, insightsUrl } from '@/lib/brand-report/insights-parse';
 import { parseReportRange } from '@/lib/brand-report/range';
 import { nextInsightsWindow } from '@/lib/brand-report/windows';
-import { DEFAULT_REPORT_THEME } from '@/lib/brand-report/theme';
+import { DEFAULT_REPORT_THEME, REPORT_FONTS, fontStack } from '@/lib/brand-report/theme';
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 describe('report summaries and windows', () => {
   it('builds fixture summaries from computed numbers', () => {
@@ -64,19 +66,63 @@ describe('report summaries and windows', () => {
     expect(parsed?.outboundClicks).toBe(8);
   });
 
-  it('does not fall back to the default attribution value when 7d_click is absent', () => {
+  it('counts a purchase with no 7d_click key as zero and keeps unwindowed outbound clicks', () => {
     const parsed = parseAdInsightDay({
-      ad_id: '9',
-      ad_name: 'Ad',
-      date_start: '2026-02-01',
-      spend: '12.5',
-      impressions: '1000',
-      actions: [{ action_type: 'purchase', value: '9', '1d_view': '7' }],
-      action_values: [{ action_type: 'purchase', value: '90', '1d_view': '70' }],
+      ad_id: '120249859187520762',
+      ad_name: 'Ig story with mom (text)_010926',
+      date_start: '2026-12-20',
+      date_stop: '2026-12-20',
+      spend: '18.40',
+      impressions: '920',
+      outbound_clicks: [{ action_type: 'outbound_click', value: '11' }],
+      actions: [
+        { action_type: 'link_click', value: '14', '7d_click': '14' },
+        { action_type: 'purchase', value: '1' },
+        { action_type: 'omni_purchase', value: '1' },
+        { action_type: 'offsite_conversion.fb_pixel_purchase', value: '1' },
+      ],
+      action_values: [
+        { action_type: 'purchase', value: '64.20' },
+        { action_type: 'omni_purchase', value: '64.20' },
+      ],
       account_currency: 'CAD',
     });
     expect(parsed?.purchases).toBe(0);
     expect(parsed?.purchaseValue).toBe(0);
+    expect(parsed?.outboundClicks).toBe(11);
+  });
+
+  it('maps every team display-font choice onto a self-hosted report font', () => {
+    const stacks = Object.fromEntries(REPORT_FONTS.map((font) => [font, fontStack(font)]));
+    expect(stacks.poppins.display).toContain('--font-report-poppins');
+    expect(stacks.inter.display).toContain('--font-report-inter');
+    expect(stacks.playfair.display).toContain('--font-report-playfair');
+    expect(stacks['dm-sans'].display).toContain('--font-report-dm-sans');
+    expect(stacks['source-serif'].display).toContain('--font-report-source-serif');
+    expect(stacks.playfair.body).toContain('--font-report-inter');
+    expect(stacks['source-serif'].body).toContain('--font-report-inter');
+    expect(stacks['dm-sans'].body).toContain('--font-report-dm-sans');
+  });
+
+  it('keeps the committed report and app font files in the repo', () => {
+    const files = [
+      'src/app/fonts/inter-latin.woff2',
+      'src/app/fonts/poppins-latin-400.woff2',
+      'src/app/fonts/poppins-latin-500.woff2',
+      'src/app/fonts/poppins-latin-600.woff2',
+      'src/app/fonts/poppins-latin-700.woff2',
+      'src/app/fonts/playfair-display-latin.woff2',
+      'src/app/fonts/dm-sans-latin.woff2',
+      'src/app/fonts/source-serif-4-latin.woff2',
+      'src/app/fonts/jetbrains-mono-latin.woff2',
+    ];
+    for (const file of files) {
+      expect(existsSync(resolve(file))).toBe(true);
+    }
+    const layout = readFileSync(resolve('src/app/layout.tsx'), 'utf8');
+    const reportPage = readFileSync(resolve('src/app/r/[slugToken]/page.tsx'), 'utf8');
+    expect(layout).not.toContain('next/font/google');
+    expect(reportPage).not.toContain('next/font/google');
   });
 
   it('backfills from 1 Jan 2026 in week chunks', () => {

@@ -7,21 +7,37 @@ function num(value: unknown): number {
   return Number.isFinite(n) ? n : 0;
 }
 
+function hasAttributionWindow(row: Record<string, unknown>): boolean {
+  return Object.keys(row).some((key) => /^\d+d_(click|view)$/.test(key) || key === '1d_ev');
+}
+
 /**
- * Meta still puts the account default attribution in `value` even when
- * action_attribution_windows asks for 7-day click. That default includes
- * view-through purchases. Read `7d_click` when the window was returned.
- * A missing window on a row that has other window keys is zero, not `value`.
+ * Purchases are requested with action_attribution_windows=['7d_click'].
+ * Meta omits `7d_click` when that ad-day had only non-click conversions, and
+ * still fills `value` with the account default, which includes views.
+ * A missing key on a windowed request is zero.
  */
-export function attributionValue(row: Record<string, unknown> | null | undefined): number {
+export function clickWindowValue(row: Record<string, unknown> | null | undefined): number {
   if (!row) return 0;
   if (Object.prototype.hasOwnProperty.call(row, CLICK_WINDOW)) return num(row[CLICK_WINDOW]);
-  const hasWindow = Object.keys(row).some((key) => /^\d+d_(click|view)$/.test(key) || key === '1d_ev');
-  if (hasWindow) return 0;
+  return 0;
+}
+
+/**
+ * Outbound clicks on this insights request come back with `value` only.
+ * Use `7d_click` only when Meta actually attached a window key.
+ */
+export function unwindowedActionValue(row: Record<string, unknown> | null | undefined): number {
+  if (!row) return 0;
+  if (hasAttributionWindow(row)) return clickWindowValue(row);
   return num(row.value);
 }
 
-function pickWindowAction(actions: unknown, chain: readonly string[]): { value: number; type: string | null } {
+function pickAction(
+  actions: unknown,
+  chain: readonly string[],
+  read: (row: Record<string, unknown>) => number,
+): { value: number; type: string | null } {
   const byType = new Map<string, Record<string, unknown>>();
   if (Array.isArray(actions)) {
     for (const row of actions) {
@@ -34,17 +50,17 @@ function pickWindowAction(actions: unknown, chain: readonly string[]): { value: 
   }
   for (const type of chain) {
     const row = byType.get(type);
-    if (row) return { value: attributionValue(row), type };
+    if (row) return { value: read(row), type };
   }
   return { value: 0, type: null };
 }
 
-function sumActionList(arr: unknown): number {
+function sumActionList(arr: unknown, read: (row: Record<string, unknown>) => number): number {
   if (typeof arr === 'number' || typeof arr === 'string') return num(arr);
   if (!Array.isArray(arr)) return 0;
   return arr.reduce((sum, row) => {
     if (!row || typeof row !== 'object') return sum;
-    return sum + attributionValue(row as Record<string, unknown>);
+    return sum + read(row as Record<string, unknown>);
   }, 0);
 }
 
@@ -68,16 +84,16 @@ export function parseAdInsightDay(row: Record<string, unknown>): ParsedInsightDa
   const spend = Math.round(num(row.spend) * 10000) / 10000;
   const impressions = Math.max(0, Math.trunc(num(row.impressions)));
   const outboundClicks = row.outbound_clicks != null
-    ? Math.max(0, Math.trunc(sumActionList(row.outbound_clicks)))
-    : Math.max(0, Math.trunc(pickWindowAction(row.actions, ['outbound_click']).value));
-  const purchase = pickWindowAction(row.actions, PURCHASE_TYPES);
+    ? Math.max(0, Math.trunc(sumActionList(row.outbound_clicks, unwindowedActionValue)))
+    : Math.max(0, Math.trunc(pickAction(row.actions, ['outbound_click'], unwindowedActionValue).value));
+  const purchase = pickAction(row.actions, PURCHASE_TYPES, clickWindowValue);
   const purchases = Math.max(0, purchase.value);
   let purchaseValue = 0;
   if (purchase.type) {
-    const matched = pickWindowAction(row.action_values, [purchase.type]);
-    purchaseValue = matched.type ? matched.value : pickWindowAction(row.action_values, PURCHASE_TYPES).value;
+    const matched = pickAction(row.action_values, [purchase.type], clickWindowValue);
+    purchaseValue = matched.type ? matched.value : pickAction(row.action_values, PURCHASE_TYPES, clickWindowValue).value;
   } else {
-    purchaseValue = pickWindowAction(row.action_values, PURCHASE_TYPES).value;
+    purchaseValue = pickAction(row.action_values, PURCHASE_TYPES, clickWindowValue).value;
   }
   const cpmRaw = row.cpm != null ? num(row.cpm) : impressions > 0 ? (spend / impressions) * 1000 : null;
   const currency = typeof row.account_currency === 'string' && /^[A-Z]{3}$/.test(row.account_currency)

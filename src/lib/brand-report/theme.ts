@@ -94,10 +94,14 @@ export function themeColumnsFromInput(input: Record<string, unknown>): ThemeColu
   return out;
 }
 
+const REPORT_INTER = 'var(--font-report-inter), ui-sans-serif, system-ui, sans-serif';
+const REPORT_POPPINS = 'var(--font-report-poppins), ui-sans-serif, system-ui, sans-serif';
+const REPORT_DM_SANS = 'var(--font-report-dm-sans), ui-sans-serif, system-ui, sans-serif';
+
 export function fontStack(font: ReportFont): { display: string; body: string } {
-  if (font === 'inter') return { display: 'Inter, ui-sans-serif, system-ui, sans-serif', body: 'Inter, ui-sans-serif, system-ui, sans-serif' };
-  if (font === 'playfair') return { display: '"Playfair Display", Georgia, serif', body: 'Inter, ui-sans-serif, system-ui, sans-serif' };
-  if (font === 'dm-sans') return { display: '"DM Sans", ui-sans-serif, system-ui, sans-serif', body: '"DM Sans", ui-sans-serif, system-ui, sans-serif' };
-  if (font === 'source-serif') return { display: '"Source Serif 4", Georgia, serif', body: 'Inter, ui-sans-serif, system-ui, sans-serif' };
-  return { display: 'Poppins, ui-sans-serif, system-ui, sans-serif', body: 'Inter, ui-sans-serif, system-ui, sans-serif' };
+  if (font === 'inter') return { display: REPORT_INTER, body: REPORT_INTER };
+  if (font === 'playfair') return { display: 'var(--font-report-playfair), Georgia, serif', body: REPORT_INTER };
+  if (font === 'dm-sans') return { display: REPORT_DM_SANS, body: REPORT_DM_SANS };
+  if (font === 'source-serif') return { display: 'var(--font-report-source-serif), Georgia, serif', body: REPORT_INTER };
+  return { display: REPORT_POPPINS, body: REPORT_INTER };
 }
