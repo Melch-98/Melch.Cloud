@@ -23,6 +23,7 @@ import {
 import Link from 'next/link';
 import Navbar from '@/components/Navbar';
 import BrandIntegrationsGrid from '@/components/team/BrandIntegrationsGrid';
+import BrandReportSettings from '@/components/team/BrandReportSettings';
 import { createClient } from '@/lib/supabase';
 import { BRAND_PUBLIC_COLUMNS } from '@/lib/brand-public-columns';
 import type { HealthChip } from '@/lib/brand-integrations';
@@ -531,6 +532,10 @@ function TeamCard({
                 </div>
               ))}
             </div>
+          </div>
+
+          <div className="pt-3 mt-3" style={{ borderTop: '1px solid rgba(255,255,255,0.04)' }}>
+            <BrandReportSettings brandId={brand.id} brandName={brand.name} />
           </div>
 
           {/* LTV Assumptions + Creative Costs */}
