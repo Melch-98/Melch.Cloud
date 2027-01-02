@@ -1,3 +1,5 @@
+import os
+
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
@@ -84,10 +86,9 @@ services = [
     ['Vercel Blob (CDN)', 'Included', 0, '=C7*12', 0, '$0.023/GB storage + $0.05/GB transfer. Minimal at current volume'],
     ['Resend (Email)', 'Free', 0, '=C8*12', 0, 'Free: 3,000 emails/mo (100/day). More than enough for notifications'],
     ['BetterStack (Uptime)', 'Free', 0, '=C9*12', 0, 'Free: 10 monitors, 3-min checks, status page. Currently sufficient'],
-    ['Anthropic API (Claude)', 'Pay-as-you-go', 5, '=C10*12', 5, 'Sonnet 4: $3/$15 per 1M tokens. ~$5/mo estimate for Ad Lab usage'],
-    ['Meta Marketing API', 'Free', 0, '=C11*12', 0, 'No API cost — included with Meta Business account'],
-    ['Klaviyo API', 'Free', 0, '=C12*12', 0, 'API access included with client Klaviyo accounts'],
-    ['Domain (melch.cloud)', 'Annual', 1.50, '=C13*12', 1.50, '~$18/yr via Porkbun (.cloud TLD)'],
+    ['Meta Marketing API', 'Free', 0, '=C10*12', 0, 'No API cost — included with Meta Business account'],
+    ['Klaviyo API', 'Free', 0, '=C11*12', 0, 'API access included with client Klaviyo accounts'],
+    ['Domain (melch.cloud)', 'Annual', 1.50, '=C12*12', 1.50, '~$18/yr via Porkbun (.cloud TLD)'],
 ]
 
 for i, row_data in enumerate(services):
@@ -105,19 +106,19 @@ for i, row_data in enumerate(services):
             cell.font = muted_font
 
 # Totals row
-r = 14
+r = 13
 ws.cell(row=r, column=1, value='TOTAL MONTHLY').font = gold_font
 ws.cell(row=r, column=1).fill = PatternFill('solid', fgColor='1C1A16')
 ws.cell(row=r, column=2).fill = PatternFill('solid', fgColor='1C1A16')
-ws.cell(row=r, column=3, value='=SUM(C5:C13)').font = Font(name='Arial', bold=True, size=11, color=GREEN)
+ws.cell(row=r, column=3, value='=SUM(C5:C12)').font = Font(name='Arial', bold=True, size=11, color=GREEN)
 ws.cell(row=r, column=3).fill = PatternFill('solid', fgColor='1C1A16')
 ws.cell(row=r, column=3).number_format = '$#,##0.00'
 ws.cell(row=r, column=3).alignment = Alignment(horizontal='right')
-ws.cell(row=r, column=4, value='=SUM(D5:D13)').font = Font(name='Arial', bold=True, size=11, color=GREEN)
+ws.cell(row=r, column=4, value='=SUM(D5:D12)').font = Font(name='Arial', bold=True, size=11, color=GREEN)
 ws.cell(row=r, column=4).fill = PatternFill('solid', fgColor='1C1A16')
 ws.cell(row=r, column=4).number_format = '$#,##0.00'
 ws.cell(row=r, column=4).alignment = Alignment(horizontal='right')
-ws.cell(row=r, column=5, value='=SUM(E5:E13)').font = Font(name='Arial', bold=True, size=11, color=BLUE)
+ws.cell(row=r, column=5, value='=SUM(E5:E12)').font = Font(name='Arial', bold=True, size=11, color=BLUE)
 ws.cell(row=r, column=5).fill = PatternFill('solid', fgColor='1C1A16')
 ws.cell(row=r, column=5).number_format = '$#,##0.00'
 ws.cell(row=r, column=5).alignment = Alignment(horizontal='right')
@@ -127,24 +128,24 @@ for c in range(1, 7):
     ws.cell(row=r, column=c).border = gold_border
 
 # Annual totals
-r = 15
+r = 14
 ws.cell(row=r, column=1, value='TOTAL ANNUAL').font = gold_font
 ws.cell(row=r, column=1).fill = dark_fill
-ws.cell(row=r, column=3, value='=C14*12').font = Font(name='Arial', bold=True, size=11, color=GREEN)
+ws.cell(row=r, column=3, value='=C13*12').font = Font(name='Arial', bold=True, size=11, color=GREEN)
 ws.cell(row=r, column=3).fill = dark_fill
 ws.cell(row=r, column=3).number_format = '$#,##0.00'
 ws.cell(row=r, column=3).alignment = Alignment(horizontal='right')
-ws.cell(row=r, column=5, value='=E14*12').font = Font(name='Arial', bold=True, size=11, color=BLUE)
+ws.cell(row=r, column=5, value='=E13*12').font = Font(name='Arial', bold=True, size=11, color=BLUE)
 ws.cell(row=r, column=5).fill = dark_fill
 ws.cell(row=r, column=5).number_format = '$#,##0.00'
 ws.cell(row=r, column=5).alignment = Alignment(horizontal='right')
 
 # ── Section 2: What You Get ──
-r = 18
+r = 17
 ws.cell(row=r, column=1, value='FULL FEATURE INVENTORY').font = Font(name='Arial', bold=True, size=13, color=GOLD)
 ws.cell(row=r, column=1).fill = dark_fill
 
-r = 19
+r = 18
 for i, h in enumerate(['Feature', 'Category', 'Status', 'Powered By'], 1):
     cell = ws.cell(row=r, column=i, value=h)
     cell.font = hfont
@@ -158,7 +159,6 @@ features = [
     ['Creative detail sidecar (video + image)', 'Analytics', 'Live', 'Meta API + Vercel Blob'],
     ['Full-res thumbnails via CDN', 'Analytics', 'Live', 'Vercel Blob'],
     ['CSV export (Ad Perspective + Copy Analysis)', 'Analytics', 'Live', 'Client-side'],
-    ['Ad Lab (AI copy generation)', 'Creative', 'Live', 'Anthropic Claude'],
     ['Creative upload pipeline', 'Operations', 'Live', 'Supabase'],
     ['Submission tracking + batch management', 'Operations', 'Live', 'Supabase'],
     ['Klaviyo email/SMS campaign calendar', 'Calendar', 'Live', 'Klaviyo API'],
@@ -174,7 +174,7 @@ features = [
 ]
 
 for i, feat in enumerate(features):
-    r = 20 + i
+    r = 19 + i
     fill = card_fill if i % 2 == 0 else alt_fill
     for j, val in enumerate(feat):
         cell = ws.cell(row=r, column=j+1, value=val)
@@ -215,7 +215,7 @@ ws2.cell(row=r, column=5).border = gold_border
 # Pricing section
 rows = [
     ['Monthly add-on price (suggested)', 250, 500, 1000, 'Price to client on top of retainer'],
-    ['Your infrastructure cost', '=\'Infrastructure Costs\'!C14', '=\'Infrastructure Costs\'!C14', '=\'Infrastructure Costs\'!E14', 'Current free-tier or Pro-tier cost'],
+    ['Your infrastructure cost', '=\'Infrastructure Costs\'!C13', '=\'Infrastructure Costs\'!C13', '=\'Infrastructure Costs\'!E13', 'Current free-tier or Pro-tier cost'],
     ['Your margin', '=B5-B6', '=C5-C6', '=D5-D6', ''],
     ['Margin %', '=B7/B5', '=C7/C5', '=D7/D5', '98%+ margin on Starter/Growth, 95%+ on Premium'],
     ['', '', '', '', ''],
@@ -225,7 +225,6 @@ rows = [
     ['Copy Analysis', 'No', 'Yes', 'Yes', 'Upsell from Starter to Growth'],
     ['Creative sidecar (video + image)', 'Yes', 'Yes', 'Yes', 'Full-res via CDN'],
     ['CSV exports', 'No', 'Yes', 'Yes', 'Data portability'],
-    ['Ad Lab (AI copy generation)', 'No', 'No', 'Yes', 'Premium-only differentiator'],
     ['Klaviyo calendar integration', 'No', 'Yes', 'Yes', 'Email/SMS campaign visibility'],
     ['Creative upload pipeline', 'No', 'No', 'Yes', 'Full ops workflow'],
     ['Feature request access', 'Yes', 'Yes', 'Yes', 'Community engagement'],
@@ -235,11 +234,11 @@ rows = [
     ['', '', '', '', ''],
     ['REVENUE PROJECTIONS', '', '', '', ''],
     ['Clients on this tier', 3, 5, 2, 'Example allocation across 10 clients'],
-    ['Monthly revenue per tier', '=B5*B25', '=C5*C25', '=D5*D25', ''],
-    ['Total monthly platform revenue', '', '', '=B26+C26+D26', ''],
-    ['Total annual platform revenue', '', '', '=D27*12', ''],
-    ['Annual infrastructure cost', '', '', '=\'Infrastructure Costs\'!C15', ''],
-    ['Annual net profit from platform', '', '', '=D28-D29', ''],
+    ['Monthly revenue per tier', '=B5*B24', '=C5*C24', '=D5*D24', ''],
+    ['Total monthly platform revenue', '', '', '=B25+C25+D25', ''],
+    ['Total annual platform revenue', '', '', '=D26*12', ''],
+    ['Annual infrastructure cost', '', '', '=\'Infrastructure Costs\'!C14', ''],
+    ['Annual net profit from platform', '', '', '=D27-D28', ''],
 ]
 
 for i, row_data in enumerate(rows):
@@ -285,7 +284,7 @@ for i, row_data in enumerate(rows):
             cell.alignment = Alignment(horizontal='right')
 
 # Format currency cells
-for r_idx in [5, 6, 7, 26, 27, 28, 29, 30]:
+for r_idx in [5, 6, 7, 25, 26, 27, 28, 29]:
     for c in range(2, 5):
         cell = ws2.cell(row=r_idx, column=c)
         cell.number_format = '$#,##0.00'
@@ -295,12 +294,12 @@ for c in range(2, 5):
     ws2.cell(row=8, column=c).number_format = '0.0%'
 
 # Highlight the totals
-for r_idx in [27, 28, 30]:
+for r_idx in [26, 27, 29]:
     cell = ws2.cell(row=r_idx, column=4)
     cell.font = Font(name='Arial', bold=True, size=11, color=GREEN)
 
-ws2.cell(row=30, column=1).font = gold_font
+ws2.cell(row=29, column=1).font = gold_font
 
-out = '/sessions/quirky-relaxed-archimedes/mnt/Melch.Cloud/melch-cloud-cost-breakdown.xlsx'
+out = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'melch-cloud-cost-breakdown.xlsx')
 wb.save(out)
 print(f'Saved to {out}')
