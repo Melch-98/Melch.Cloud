@@ -155,7 +155,7 @@
 │   │   └── create_feature_requests.sql
 │   ├── sync-tallow-twins.sql         # Seed data for Tallow Twins
 │   └── update-ad-spend.sql           # Manual ad spend backfill
-├── CLAUDE_CODE_PROMPT_*.md           # Pending/documented changes (see section 10)
+├── (removed)                         # Former CLAUDE_CODE_PROMPT_*.md files (see section 10)
 ├── next.config.mjs                   # Next.js config (Sentry, CSP for Shopify)
 ├── vercel.json                       # Cron: /api/cron/sync-pending every 5 min
 ├── shopify.app.toml                  # Shopify app manifest
@@ -806,25 +806,27 @@ Files are tracked individually. Each `submission_file` has `dropbox_path` (final
 
 1. **MTE Shopify Connection**: The MTE (More Than Essentials) brand exists in the database but has no Shopify credentials configured. No `shopify_store_domain`, `shopify_client_id`, or `shopify_client_secret`. Cannot sync orders or products.
 
-2. **Spend Sync Dual-Upsert Bug**: Documented in `CLAUDE_CODE_PROMPT_fix_spend_sync.md`. The fix has been implemented in the current code (spend is fetched in parallel with orders and merged into a single upsert). However, verify that the fix is deployed and working -- historical data from May 27-June 2 may still show zero spend.
+2. **Spend Sync Dual-Upsert Bug**: Documented in a Claude Code prompt file that has since been removed from the repo. The fix has been implemented in the current code (spend is fetched in parallel with orders and merged into a single upsert). However, verify that the fix is deployed and working -- historical data from May 27-June 2 may still show zero spend.
 
 3. **User Account for MTE**: `carlislestuder@gmail.com` needs a user account created and associated with the MTE brand.
 
-### Pending Feature Work (Documented in CLAUDE_CODE_PROMPT_*.md)
+### Pending Feature Work (formerly documented in Claude Code prompt files)
 
-| File | Status | Description |
+Those prompt files have been removed from the repo. The June 2026 snapshot listed:
+
+| Former file | Status at dump | Description |
 |------|--------|-------------|
-| `CLAUDE_CODE_PROMPT_fix_spend_sync.md` | Likely implemented | Fix dual-upsert race condition in P&L sync |
-| `CLAUDE_CODE_PROMPT_remove_batch_defaults.md` | Pending | Remove batch defaults bar from upload form, move sync button |
-| `CLAUDE_CODE_PROMPT_file_dedup.md` | Pending | Add duplicate file detection warnings to upload form |
-| `CLAUDE_CODE_PROMPT_creative_tagging.md` | Partially done | Creative tagging schema (columns added, product dropdown WIP) |
-| `CLAUDE_CODE_PROMPT_creative_matrix.md` | Pending | Creative diversity matrix page |
-| `CLAUDE_CODE_PROMPT_upload_ui_cleanup.md` | Pending | Upload UI polish |
-| `CLAUDE_CODE_PROMPT_upload_ui_redesign.md` | Pending | Upload UI redesign |
-| `CLAUDE_CODE_PROMPT_upload_v2.md` | Pending | Upload v2 flow |
-| `CLAUDE_CODE_PROMPT_fix_product_dropdown.md` | Pending | Product dropdown fixes |
-| `CLAUDE_CODE_PROMPT_fix_product_id_bigint.md` | Pending | Fix product_id type (bigint vs text) |
-| `CLAUDE_CODE_PROMPT_sync_products_button.md` | Pending | Standalone product sync button |
+| fix spend sync | Likely implemented | Fix dual-upsert race condition in P&L sync |
+| remove batch defaults | Pending | Remove batch defaults bar from upload form, move sync button |
+| file dedup | Pending | Add duplicate file detection warnings to upload form |
+| creative tagging | Partially done | Creative tagging schema (columns added, product dropdown WIP) |
+| creative matrix | Pending | Creative diversity matrix page |
+| upload UI cleanup | Pending | Upload UI polish |
+| upload UI redesign | Pending | Upload UI redesign |
+| upload v2 | Pending | Upload v2 flow |
+| fix product dropdown | Pending | Product dropdown fixes |
+| fix product id bigint | Pending | Fix product_id type (bigint vs text) |
+| sync products button | Pending | Standalone product sync button |
 
 ---
 
