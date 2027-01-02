@@ -3,6 +3,7 @@ import { createServiceClient } from '@/lib/supabase-server';
 import { authenticateRequest } from '@/lib/auth';
 import { syncSubmissionToDropbox } from '@/lib/dropbox-sync';
 import { notifySubmissionNamed } from '@/lib/creative-upload-notify';
+import { maybeDeliverSubmissionSyncedWebhook } from '@/lib/submission-webhook';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
@@ -95,6 +96,11 @@ export async function POST(req: NextRequest) {
       .from('submissions')
       .update({ drive_sync_status: 'skipped', drive_sync_error: null })
       .eq('id', submissionId);
+    try {
+      await maybeDeliverSubmissionSyncedWebhook(supabase, submissionId);
+    } catch (err) {
+      console.warn('Submission webhook error:', err instanceof Error ? err.message : err);
+    }
     return NextResponse.json({ ok: true, skipped: 'ad_code', uploaded: 0 });
   }
 
@@ -123,7 +129,20 @@ export async function POST(req: NextRequest) {
   }
 
   if (result.status === 'skipped') {
+    try {
+      await maybeDeliverSubmissionSyncedWebhook(supabase, submissionId);
+    } catch (err) {
+      console.warn('Submission webhook error:', err instanceof Error ? err.message : err);
+    }
     return NextResponse.json({ ok: true, skipped: 'ad_code', uploaded: 0 });
+  }
+
+  if (result.status === 'synced') {
+    try {
+      await maybeDeliverSubmissionSyncedWebhook(supabase, submissionId);
+    } catch (err) {
+      console.warn('Submission webhook error:', err instanceof Error ? err.message : err);
+    }
   }
 
   return NextResponse.json({

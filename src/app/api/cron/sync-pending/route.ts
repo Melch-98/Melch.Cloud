@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase-server';
 import { syncSubmissionToDropbox } from '@/lib/dropbox-sync';
+import {
+  maybeDeliverSubmissionSyncedWebhook,
+  retryUndeliveredSubmissionWebhooks,
+} from '@/lib/submission-webhook';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
@@ -57,6 +61,7 @@ async function runSync() {
   }
 
   if (!stuck || stuck.length === 0) {
+    await retryWebhookDeliveries(supabase);
     return NextResponse.json({ ok: true, message: 'No pending batches', processed: 0 });
   }
 
@@ -122,6 +127,7 @@ async function runSync() {
   // Surface a total failure (every batch errored) as a non-200 so Vercel logs
   // and alerts on it. Partial progress still returns 200 but logs the failures.
   const totalFailure = results.length > 0 && failures.length === results.length;
+  await retryWebhookDeliveries(supabase);
   return NextResponse.json(
     {
       ok: !totalFailure,
@@ -132,6 +138,19 @@ async function runSync() {
     },
     { status: totalFailure ? 500 : 200 }
   );
+}
+
+async function retryWebhookDeliveries(
+  supabase: ReturnType<typeof createServiceClient>
+): Promise<void> {
+  try {
+    await retryUndeliveredSubmissionWebhooks(supabase);
+  } catch (err) {
+    console.warn(
+      '[sync-pending] submission webhook retry failed:',
+      err instanceof Error ? err.message : err
+    );
+  }
 }
 
 /**
@@ -170,6 +189,13 @@ async function syncOneBatch(
   }
 
   const result = await syncSubmissionToDropbox(supabase, sub, { deadlineMs });
+  if (result.status === 'synced' || result.status === 'skipped') {
+    try {
+      await maybeDeliverSubmissionSyncedWebhook(supabase, submissionId);
+    } catch (err) {
+      console.warn('Submission webhook error:', err instanceof Error ? err.message : err);
+    }
+  }
   return {
     status: result.status,
     uploaded: result.uploaded,
